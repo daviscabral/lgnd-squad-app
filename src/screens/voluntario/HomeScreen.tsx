@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -32,14 +32,14 @@ export function HomeScreen() {
     staleTime: Infinity,
   });
 
-  useQuery({
+  const { data: eventoAtivoData } = useQuery({
     queryKey: ['evento', 'ativo'],
     queryFn: eventoService.ativo,
     enabled: !eventoAtivo,
-    onSuccess: (evento: { id: number; nome: string } | null) => {
-      if (evento) setEventoAtivo(evento);
-    },
   });
+  useEffect(() => {
+    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
+  }, [eventoAtivoData]);
 
   const { data: estadoData, isLoading: estadoLoading } = useQuery({
     queryKey: ['checkin', 'estado', eventoAtivo?.id],

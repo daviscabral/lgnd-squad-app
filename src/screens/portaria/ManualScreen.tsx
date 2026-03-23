@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -35,14 +35,14 @@ export function ManualScreen() {
   const [voluntario, setVoluntario] = useState<PortariaLookupResponse['voluntario'] | null>(null);
   const [lastCheckin, setLastCheckin] = useState<'IN' | 'OUT' | null>(null);
 
-  useQuery({
+  const { data: eventoAtivoData } = useQuery({
     queryKey: ['evento', 'ativo'],
     queryFn: eventoService.ativo,
     enabled: !eventoAtivo,
-    onSuccess: (evento: { id: number; nome: string } | null) => {
-      if (evento) setEventoAtivo(evento);
-    },
   });
+  useEffect(() => {
+    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
+  }, [eventoAtivoData]);
 
   const {
     control,

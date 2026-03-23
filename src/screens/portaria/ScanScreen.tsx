@@ -34,14 +34,14 @@ export function ScanScreen() {
 
   const { eventoAtivo, setEventoAtivo } = useEventoStore();
 
-  useQuery({
+  const { data: eventoAtivoData } = useQuery({
     queryKey: ['evento', 'ativo'],
     queryFn: eventoService.ativo,
     enabled: !eventoAtivo,
-    onSuccess: (evento: { id: number; nome: string } | null) => {
-      if (evento) setEventoAtivo(evento);
-    },
   });
+  useEffect(() => {
+    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
+  }, [eventoAtivoData]);
 
   // Reset to idle after success feedback
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -28,14 +28,14 @@ export function CheckinScreen() {
   const [comVeiculo, setComVeiculo] = useState(false);
 
   // Resolve evento if not set
-  useQuery({
+  const { data: eventoAtivoData } = useQuery({
     queryKey: ['evento', 'ativo'],
     queryFn: eventoService.ativo,
     enabled: !eventoAtivo,
-    onSuccess: (evento: { id: number; nome: string } | null) => {
-      if (evento) setEventoAtivo(evento);
-    },
   });
+  useEffect(() => {
+    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
+  }, [eventoAtivoData]);
 
   // Current checkin state
   const { data: estadoData, isLoading: estadoLoading } = useQuery({

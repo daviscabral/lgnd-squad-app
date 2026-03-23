@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -20,14 +20,14 @@ import { spacing } from '@/theme/spacing';
 export function MissoesScreen() {
   const { eventoAtivo, setEventoAtivo } = useEventoStore();
 
-  useQuery({
+  const { data: eventoAtivoData } = useQuery({
     queryKey: ['evento', 'ativo'],
     queryFn: eventoService.ativo,
     enabled: !eventoAtivo,
-    onSuccess: (evento: { id: number; nome: string } | null) => {
-      if (evento) setEventoAtivo(evento);
-    },
   });
+  useEffect(() => {
+    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
+  }, [eventoAtivoData]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['me', 'alocacoes', eventoAtivo?.id],
