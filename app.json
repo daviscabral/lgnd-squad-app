@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "LGND Squad",
+    "slug": "lgnd-squad-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D0D1A"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lgnd.squad",
+      "infoPlist": {
+        "NSCameraUsageDescription": "A câmera é usada para escanear QR codes de voluntários na portaria.",
+        "NSLocationWhenInUseUsageDescription": "A localização é usada para registrar o ponto de checkin do voluntário."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0D0D1A"
+      },
+      "package": "com.lgnd.squad",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "A câmera é usada para escanear QR codes de voluntários na portaria."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "A localização é usada para registrar o ponto de checkin."
+        }
+      ]
+    ]
+  }
+}
