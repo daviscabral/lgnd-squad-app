@@ -1,0 +1,80 @@
+import { api } from './api';
+
+export type CheckinTipo = 'IN' | 'OUT';
+
+export interface CheckinEstadoResponse {
+  estado: CheckinTipo;
+  evento_id: number;
+  usuario_id: number;
+}
+
+export interface CheckinPayload {
+  evento_id: number;
+  tipo: CheckinTipo;
+  com_veiculo?: number;
+  lat?: number;
+  lng?: number;
+  acc?: number;
+}
+
+export interface CheckinResponse {
+  estado: CheckinTipo;
+  com_veiculo: boolean;
+  gps: boolean;
+}
+
+export interface PortariaLookupResponse {
+  voluntario: {
+    id: number;
+    nome: string;
+    cpf: string;
+    numero_legendario: string;
+    telefone: string;
+    profissao: string;
+    foto: string;
+    role: string;
+  };
+}
+
+export interface PortariaCheckinPayload {
+  usuario_id: number;
+  evento_id: number;
+  tipo: CheckinTipo;
+  com_veiculo?: number;
+}
+
+export const checkinService = {
+  async estado(eventoId: number): Promise<CheckinEstadoResponse> {
+    const { data } = await api.get<{ ok: boolean; data: CheckinEstadoResponse }>('/checkin/estado', {
+      params: { evento_id: eventoId },
+    });
+    return data.data;
+  },
+
+  async checkin(payload: CheckinPayload): Promise<CheckinResponse> {
+    const { data } = await api.post<{ ok: boolean; data: CheckinResponse }>('/checkin', payload);
+    return data.data;
+  },
+
+  async lookupQr(qrPayload: string): Promise<PortariaLookupResponse> {
+    const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse }>('/portaria/lookup', {
+      payload: qrPayload,
+    });
+    return data.data;
+  },
+
+  async lookupManual(termo: string): Promise<PortariaLookupResponse> {
+    const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse }>('/portaria/lookup-manual', {
+      termo,
+    });
+    return data.data;
+  },
+
+  async portariaCheckin(payload: PortariaCheckinPayload): Promise<CheckinResponse & { usuario_id: number }> {
+    const { data } = await api.post<{ ok: boolean; data: CheckinResponse & { usuario_id: number } }>(
+      '/portaria/checkin',
+      payload,
+    );
+    return data.data;
+  },
+};
