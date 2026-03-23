@@ -1,17 +1,219 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '@/theme/colors';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Alert,
+} from 'react-native';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-// TODO Fase 5: implementar CheckinScreen
+import { useEventoStore } from '@/store/evento.store';
+import { checkinService, CheckinTipo } from '@/services/checkin.service';
+import { eventoService } from '@/services/evento.service';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+
 export function CheckinScreen() {
+  const insets      = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { eventoAtivo, setEventoAtivo } = useEventoStore();
+  const [comVeiculo, setComVeiculo] = useState(false);
+
+  // Resolve evento if not set
+  useQuery({
+    queryKey: ['evento', 'ativo'],
+    queryFn: eventoService.ativo,
+    enabled: !eventoAtivo,
+    onSuccess: (evento: { id: number; nome: string } | null) => {
+      if (evento) setEventoAtivo(evento);
+    },
+  });
+
+  // Current checkin state
+  const { data: estadoData, isLoading: estadoLoading } = useQuery({
+    queryKey: ['checkin', 'estado', eventoAtivo?.id],
+    queryFn: () => checkinService.estado(eventoAtivo!.id),
+    enabled: !!eventoAtivo,
+  });
+
+  const estado: CheckinTipo = estadoData?.estado ?? 'OUT';
+
+  // Checkin mutation
+  const mutation = useMutation({
+    mutationFn: async (tipo: CheckinTipo) => {
+      let lat: number | undefined;
+      let lng: number | undefined;
+      let acc: number | undefined;
+
+      // Request GPS (best-effort — won't block checkin if denied)
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          const loc = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          lat = loc.coords.latitude;
+          lng = loc.coords.longitude;
+          acc = loc.coords.accuracy ?? undefined;
+        }
+      } catch { /* GPS optional */ }
+
+      return checkinService.checkin({
+        evento_id: eventoAtivo!.id,
+        tipo,
+        com_veiculo: comVeiculo ? 1 : 0,
+        lat,
+        lng,
+        acc,
+      });
+    },
+    onSuccess: (result) => {
+      // Update cache immediately
+      queryClient.setQueryData(['checkin', 'estado', eventoAtivo?.id], {
+        estado: result.estado,
+        evento_id: eventoAtivo!.id,
+        usuario_id: 0,
+      });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível registrar. Tente novamente.';
+      Alert.alert('Erro', msg);
+    },
+  });
+
+  const handleCheckin = (tipo: CheckinTipo) => {
+    const label = tipo === 'IN' ? 'ENTRADA' : 'SAÍDA';
+    Alert.alert(
+      `Registrar ${label}?`,
+      eventoAtivo?.nome,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Confirmar', style: tipo === 'IN' ? 'default' : 'destructive', onPress: () => mutation.mutate(tipo) },
+      ],
+    );
+  };
+
+  if (!eventoAtivo) {
+    return (
+      <View style={styles.empty}>
+        <MaterialCommunityIcons name="calendar-remove" size={48} color={colors.text.muted} />
+        <Text style={styles.emptyTitle}>Sem missão ativa</Text>
+        <Text style={styles.emptyText}>Você não está alocado em nenhuma missão no momento.</Text>
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>CheckinScreen — em construção</Text>
+    <View style={styles.flex}>
+      <ScreenHeader title="Checkin" subtitle={eventoAtivo.nome} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
+      >
+        {/* Current state */}
+        <Card style={styles.stateCard}>
+          <Text style={styles.stateLabel}>SITUAÇÃO ATUAL</Text>
+          {estadoLoading ? (
+            <Text style={styles.stateLoading}>Verificando...</Text>
+          ) : (
+            <View style={styles.stateRow}>
+              <StatusBadge status={estado === 'IN' ? 'IN' : 'OUT'} />
+              <Text style={styles.stateDescription}>
+                {estado === 'IN'
+                  ? 'Você está registrado como presente.'
+                  : 'Você não está registrado como presente.'}
+              </Text>
+            </View>
+          )}
+        </Card>
+
+        {/* Vehicle toggle */}
+        <Card>
+          <Text style={styles.toggleLabel}>Estou com veículo</Text>
+          <View style={styles.toggleRow}>
+            <Button
+              label="Sim"
+              variant={comVeiculo ? 'primary' : 'secondary'}
+              size="sm"
+              onPress={() => setComVeiculo(true)}
+              style={styles.toggleBtn}
+            />
+            <Button
+              label="Não"
+              variant={!comVeiculo ? 'primary' : 'secondary'}
+              size="sm"
+              onPress={() => setComVeiculo(false)}
+              style={styles.toggleBtn}
+            />
+          </View>
+          <Text style={styles.toggleHint}>
+            Esta informação ajuda na logística da operação.
+          </Text>
+        </Card>
+
+        {/* Action buttons */}
+        <View style={styles.actions}>
+          <Button
+            label="REGISTRAR ENTRADA"
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={estado === 'IN' || estadoLoading}
+            loading={mutation.isPending && mutation.variables === 'IN'}
+            onPress={() => handleCheckin('IN')}
+          />
+          <Button
+            label="REGISTRAR SAÍDA"
+            variant="danger"
+            size="lg"
+            fullWidth
+            disabled={estado === 'OUT' || estadoLoading}
+            loading={mutation.isPending && mutation.variables === 'OUT'}
+            onPress={() => handleCheckin('OUT')}
+          />
+        </View>
+
+        <Text style={styles.gpsNote}>
+          A localização GPS é registrada automaticamente se disponível, para fins de segurança.
+        </Text>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background.primary, justifyContent: 'center', alignItems: 'center' },
-  text: { color: colors.text.secondary },
+  flex:    { flex: 1, backgroundColor: colors.background.primary },
+  content: { padding: spacing.lg, gap: spacing.md },
+
+  empty: {
+    flex: 1, backgroundColor: colors.background.primary,
+    alignItems: 'center', justifyContent: 'center',
+    padding: spacing.xl, gap: spacing.md,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.text.primary },
+  emptyText:  { fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20 },
+
+  stateCard:  { gap: spacing.sm },
+  stateLabel: { fontSize: 11, fontWeight: '700', color: colors.text.muted, letterSpacing: 1.2, textTransform: 'uppercase' },
+  stateRow:   { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
+  stateDescription: { fontSize: 14, color: colors.text.secondary, flex: 1 },
+  stateLoading:     { color: colors.text.muted, fontSize: 14 },
+
+  toggleLabel: { fontSize: 15, fontWeight: '600', color: colors.text.primary, marginBottom: spacing.sm },
+  toggleRow:   { flexDirection: 'row', gap: spacing.sm },
+  toggleBtn:   { flex: 1 },
+  toggleHint:  { fontSize: 12, color: colors.text.muted, marginTop: spacing.xs },
+
+  actions: { gap: spacing.sm },
+  gpsNote: {
+    fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
+    paddingHorizontal: spacing.md,
+  },
 });
