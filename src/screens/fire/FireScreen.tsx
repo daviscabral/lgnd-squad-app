@@ -1,0 +1,473 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState,
+} from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+
+import { fireService, FireExercicioData, FireScanResult, FirePassage, FireStation } from '@/services/fire.service';
+import { Button }       from '@/components/ui/Button';
+import { Card }         from '@/components/ui/Card';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { colors }       from '@/theme/colors';
+import { spacing }      from '@/theme/spacing';
+
+// ── Internal state machine ────────────────────────────────────────────────────
+
+type ScreenMode =
+  | { mode: 'overview' }
+  | { mode: 'scanning' }
+  | { mode: 'result'; result: FireScanResult };
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const SQUAD_STATUS_LABEL: Record<string, string> = {
+  aguardando:       'Aguardando início',
+  em_deslocamento:  'Em deslocamento',
+  em_estacao:       'Em estação',
+  finalizado:       'Finalizado!',
+};
+
+const SQUAD_STATUS_COLOR: Record<string, string> = {
+  aguardando:       colors.text.muted,
+  em_deslocamento:  '#4FC3F7',
+  em_estacao:       colors.status.standby,
+  finalizado:       colors.status.active,
+};
+
+function formatElapsed(sec: number | null): string {
+  if (sec === null || sec < 0) return '';
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s > 0 ? `${m}min ${s}s` : `${m}min`;
+}
+
+function stationStatus(
+  stationId: number,
+  passages: FirePassage[],
+  openPassage: FirePassage | null,
+): 'visited' | 'current' | 'pending' {
+  if (openPassage?.station_id === stationId) return 'current';
+  if (passages.some(p => p.station_id === stationId && p.closed_at !== null)) return 'visited';
+  return 'pending';
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
+export function FireScreen() {
+  const insets      = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+
+  const [screenMode, setScreenMode] = useState<ScreenMode>({ mode: 'overview' });
+  const [scanPaused, setScanPaused]  = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const appState = useRef(AppState.currentState);
+
+  // Request GPS permission on mount
+  useEffect(() => {
+    Location.requestForegroundPermissionsAsync();
+  }, []);
+
+  // Refetch when app comes back to foreground
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (appState.current.match(/inactive|background/) && next === 'active') {
+        queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+      }
+      appState.current = next;
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Auto-dismiss result after 3 seconds
+  useEffect(() => {
+    if (screenMode.mode === 'result') {
+      const t = setTimeout(() => {
+        setScreenMode({ mode: 'overview' });
+        queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+      }, 3000);
+      return () => clearTimeout(t);
+    }
+  }, [screenMode.mode]);
+
+  // ── Data ─────────────────────────────────────────────────────────────────
+
+  const { data, isLoading, isError, refetch, isFetching } = useQuery<FireExercicioData>({
+    queryKey: ['fire', 'exercicio'],
+    queryFn:  fireService.exercicio,
+    refetchInterval: screenMode.mode === 'overview' ? 30_000 : false,
+  });
+
+  // ── Scan mutation ─────────────────────────────────────────────────────────
+
+  const scanMutation = useMutation({
+    mutationFn: async (stationCode: string) => {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        throw new Error('Permissão de localização necessária para o check-in/check-out.');
+      }
+
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+
+      return fireService.scan(stationCode, loc.coords.latitude, loc.coords.longitude);
+    },
+    onSuccess: (result) => {
+      setScreenMode({ mode: 'result', result });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Erro ao registrar scan. Tente novamente.';
+      Alert.alert('Erro', msg, [
+        { text: 'OK', onPress: () => { setScreenMode({ mode: 'overview' }); setScanPaused(false); } },
+      ]);
+    },
+  });
+
+  const handleBarCode = useCallback(({ data: qrData }: { data: string }) => {
+    if (scanPaused) return;
+    setScanPaused(true);
+    scanMutation.mutate(qrData);
+  }, [scanPaused]);
+
+  const startScan = () => {
+    setScanPaused(false);
+    scanMutation.reset();
+    setScreenMode({ mode: 'scanning' });
+  };
+
+  // ── No exercise ───────────────────────────────────────────────────────────
+
+  if (isLoading) {
+    return (
+      <View style={styles.center}>
+        <MaterialCommunityIcons name="fire" size={40} color={colors.brand.primary} />
+        <Text style={styles.emptyText}>Carregando exercício...</Text>
+      </View>
+    );
+  }
+
+  if (isError || !data?.exercicio) {
+    return (
+      <View style={styles.center}>
+        <MaterialCommunityIcons name="fire-off" size={48} color={colors.text.muted} />
+        <Text style={styles.emptyTitle}>Sem exercício ativo</Text>
+        <Text style={styles.emptyText}>Nenhum exercício FIRE está em andamento no momento.</Text>
+        <Button
+          label="Tentar novamente"
+          variant="secondary"
+          onPress={() => queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] })}
+          style={{ marginTop: spacing.md }}
+        />
+      </View>
+    );
+  }
+
+  if (!data.squad) {
+    return (
+      <View style={styles.center}>
+        <MaterialCommunityIcons name="account-group-outline" size={48} color={colors.text.muted} />
+        <Text style={styles.emptyTitle}>Sem equipe</Text>
+        <Text style={styles.emptyText}>
+          Você não está associado a nenhuma equipe no exercício "{data.exercicio.nome}".
+          Fale com o coordenador.
+        </Text>
+      </View>
+    );
+  }
+
+  const { exercicio, stations, squad, passages, open_passage } = data;
+  const visitedIds = new Set(passages.filter(p => p.closed_at !== null).map(p => p.station_id));
+  const visitedCount = visitedIds.size;
+  const totalCount   = stations.length;
+  const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
+
+  // ── Scan mode ─────────────────────────────────────────────────────────────
+
+  if (screenMode.mode === 'scanning') {
+    if (!permission?.granted) {
+      return (
+        <View style={styles.center}>
+          <MaterialCommunityIcons name="camera-off" size={48} color={colors.text.muted} />
+          <Text style={styles.emptyTitle}>Câmera necessária</Text>
+          <Text style={styles.emptyText}>Permita o acesso à câmera para escanear as estações.</Text>
+          <Button label="PERMITIR" onPress={requestPermission} style={{ marginTop: spacing.lg }} />
+          <Button label="Voltar" variant="ghost" onPress={() => setScreenMode({ mode: 'overview' })} />
+        </View>
+      );
+    }
+
+    return (
+      <View style={[styles.flex, { paddingTop: insets.top }]}>
+        <View style={styles.scanBanner}>
+          <Text style={styles.scanBannerLabel}>FIRE</Text>
+          <Text style={styles.scanBannerText}>{exercicio.nome}</Text>
+          <TouchableOpacity onPress={() => setScreenMode({ mode: 'overview' })} style={styles.scanClose}>
+            <MaterialCommunityIcons name="close" size={22} color={colors.text.secondary} />
+          </TouchableOpacity>
+        </View>
+
+        {scanMutation.isPending ? (
+          <View style={styles.center}>
+            <MaterialCommunityIcons name="map-marker-radius" size={48} color={colors.brand.primary} />
+            <Text style={styles.emptyText}>Registrando scan...</Text>
+          </View>
+        ) : (
+          <CameraView
+            style={styles.camera}
+            onBarcodeScanned={handleBarCode}
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          >
+            <View style={styles.cameraOverlay}>
+              <View style={styles.scanFrame} />
+              <Text style={styles.scanHint}>Aponte para o QR code da estação</Text>
+              {open_passage && (
+                <View style={styles.currentStationBadge}>
+                  <MaterialCommunityIcons name="map-marker" size={14} color={colors.status.standby} />
+                  <Text style={styles.currentStationText}>
+                    Em: {open_passage.station_nome ?? `Estação ${open_passage.station_id}`}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </CameraView>
+        )}
+      </View>
+    );
+  }
+
+  // ── Result mode ───────────────────────────────────────────────────────────
+
+  if (screenMode.mode === 'result') {
+    const { result } = screenMode;
+    const isFinished = result.squad_status === 'finalizado';
+    const iconName =
+      isFinished            ? 'trophy'          :
+      result.event === 'checkin'     ? 'map-marker-check' :
+      result.event === 'checkout'    ? 'map-marker-remove-outline' :
+      'map-marker-path';
+    const iconColor =
+      isFinished            ? '#FFD700'              :
+      result.event === 'checkin'     ? colors.status.active  :
+      result.event === 'checkout'    ? colors.status.standby :
+      '#4FC3F7';
+    const eventLabel =
+      isFinished            ? 'EXERCÍCIO CONCLUÍDO!'  :
+      result.event === 'checkin'     ? 'ENTRADA REGISTRADA'    :
+      result.event === 'checkout'    ? 'SAÍDA REGISTRADA'      :
+      'TRANSFERIDO';
+
+    return (
+      <View style={styles.resultBox}>
+        <MaterialCommunityIcons name={iconName as any} size={72} color={iconColor} />
+        <Text style={[styles.resultLabel, { color: iconColor }]}>{eventLabel}</Text>
+        <Text style={styles.resultStation}>{result.station_nome}</Text>
+        {result.elapsed_sec !== null && result.elapsed_sec > 0 && (
+          <Text style={styles.resultElapsed}>Tempo: {formatElapsed(result.elapsed_sec)}</Text>
+        )}
+        {result.gps_distance_m !== null && (
+          <Text style={styles.resultGps}>GPS: {result.gps_distance_m.toFixed(0)} m da estação</Text>
+        )}
+        {!isFinished && (
+          <Text style={styles.resultSquadStatus}>{SQUAD_STATUS_LABEL[result.squad_status]}</Text>
+        )}
+        <Text style={styles.resultDismiss}>Voltando em instantes...</Text>
+      </View>
+    );
+  }
+
+  // ── Overview mode ─────────────────────────────────────────────────────────
+
+  const squadStatusColor = SQUAD_STATUS_COLOR[squad.status] ?? colors.text.muted;
+  const canScan = squad.status !== 'finalizado';
+
+  return (
+    <View style={styles.flex}>
+      <ScreenHeader
+        title="FIRE"
+        subtitle={exercicio.nome}
+        right={
+          <TouchableOpacity onPress={() => refetch()} disabled={isFetching} style={styles.refreshBtn}>
+            <MaterialCommunityIcons
+              name="refresh"
+              size={20}
+              color={isFetching ? colors.text.muted : colors.text.secondary}
+            />
+          </TouchableOpacity>
+        }
+      />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+      >
+        {/* Squad card */}
+        <Card style={styles.squadCard}>
+          <View style={styles.squadHeader}>
+            {squad.cor ? (
+              <View style={[styles.squadDot, { backgroundColor: squad.cor }]} />
+            ) : (
+              <MaterialCommunityIcons name="shield-sword" size={20} color={colors.brand.primary} />
+            )}
+            <Text style={styles.squadName}>{squad.nome}</Text>
+          </View>
+          <View style={[styles.statusPill, { borderColor: squadStatusColor }]}>
+            <Text style={[styles.statusPillText, { color: squadStatusColor }]}>
+              {SQUAD_STATUS_LABEL[squad.status] ?? squad.status}
+            </Text>
+          </View>
+          {open_passage && (
+            <View style={styles.currentStationRow}>
+              <MaterialCommunityIcons name="map-marker-radius" size={16} color={colors.status.standby} />
+              <Text style={styles.currentStationLabel}>
+                Estação atual: {open_passage.station_nome ?? `#${open_passage.station_id}`}
+              </Text>
+            </View>
+          )}
+        </Card>
+
+        {/* Progress */}
+        <Card>
+          <View style={styles.progressHeader}>
+            <Text style={styles.progressLabel}>PROGRESSO</Text>
+            <Text style={styles.progressCount}>{visitedCount} / {totalCount}</Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${Math.round(progressPct * 100)}%` as any }]} />
+          </View>
+        </Card>
+
+        {/* Stations list */}
+        <Card style={styles.stationsCard}>
+          <Text style={styles.stationsTitle}>Estações</Text>
+          {stations.map((st) => {
+            const status = stationStatus(st.id, passages, open_passage ?? null);
+            const stColor =
+              status === 'visited' ? colors.status.active  :
+              status === 'current' ? colors.status.standby :
+              colors.text.muted;
+            const stIcon =
+              status === 'visited' ? 'check-circle'      :
+              status === 'current' ? 'map-marker-radius'  :
+              'circle-outline';
+            return (
+              <View key={st.id} style={styles.stationRow}>
+                <MaterialCommunityIcons name={stIcon as any} size={18} color={stColor} />
+                <View style={styles.stationInfo}>
+                  <Text style={[styles.stationName, { color: stColor }]}>{st.nome}</Text>
+                  {st.descricao ? (
+                    <Text style={styles.stationDesc} numberOfLines={1}>{st.descricao}</Text>
+                  ) : null}
+                </View>
+                <Text style={styles.stationCode}>{st.code.replace('ST-', '')}</Text>
+              </View>
+            );
+          })}
+        </Card>
+
+        {/* Scan button */}
+        {canScan && (
+          <Button
+            label="ESCANEAR ESTAÇÃO"
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={startScan}
+          />
+        )}
+
+        {squad.status === 'finalizado' && (
+          <View style={styles.finishedBanner}>
+            <MaterialCommunityIcons name="trophy" size={28} color="#FFD700" />
+            <Text style={styles.finishedText}>Exercício concluído!</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  flex:    { flex: 1, backgroundColor: colors.background.primary },
+  content: { padding: spacing.lg, gap: spacing.md },
+
+  center: {
+    flex: 1, backgroundColor: colors.background.primary,
+    alignItems: 'center', justifyContent: 'center',
+    padding: spacing.xl, gap: spacing.md,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.text.primary, textAlign: 'center' },
+  emptyText:  { fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20 },
+
+  // Squad card
+  squadCard:    { gap: spacing.sm },
+  squadHeader:  { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  squadDot:     { width: 14, height: 14, borderRadius: 7 },
+  squadName:    { fontSize: 18, fontWeight: '700', color: colors.text.primary, flex: 1 },
+  statusPill:   { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 20, paddingHorizontal: spacing.md, paddingVertical: 3 },
+  statusPillText: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
+  currentStationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
+  currentStationLabel: { fontSize: 13, color: colors.status.standby },
+
+  // Progress
+  progressHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.sm },
+  progressLabel:  { fontSize: 11, fontWeight: '700', color: colors.text.muted, letterSpacing: 1.2, textTransform: 'uppercase' },
+  progressCount:  { fontSize: 13, fontWeight: '700', color: colors.text.primary },
+  progressTrack:  { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+  progressFill:   { height: '100%', backgroundColor: colors.status.active, borderRadius: 3 },
+
+  // Stations
+  stationsCard:  { gap: spacing.sm },
+  stationsTitle: { fontSize: 13, fontWeight: '700', color: colors.text.muted, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: spacing.xs },
+  stationRow:    { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
+  stationInfo:   { flex: 1 },
+  stationName:   { fontSize: 14, fontWeight: '600' },
+  stationDesc:   { fontSize: 11, color: colors.text.muted, marginTop: 1 },
+  stationCode:   { fontSize: 10, color: colors.text.muted, fontFamily: 'monospace' },
+
+  refreshBtn: { padding: spacing.xs },
+
+  // Finished
+  finishedBanner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: spacing.sm, padding: spacing.lg,
+    backgroundColor: 'rgba(255,215,0,0.08)', borderRadius: 12,
+    borderWidth: 1, borderColor: 'rgba(255,215,0,0.25)',
+  },
+  finishedText: { fontSize: 18, fontWeight: '800', color: '#FFD700' },
+
+  // Scan
+  scanBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.lg,
+    backgroundColor: colors.background.surface,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
+  scanBannerLabel: { fontSize: 10, fontWeight: '800', color: colors.brand.primary, letterSpacing: 1.2 },
+  scanBannerText:  { fontSize: 13, fontWeight: '600', color: colors.text.primary, flex: 1 },
+  scanClose:       { padding: spacing.xs },
+
+  camera:        { flex: 1 },
+  cameraOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg, backgroundColor: 'rgba(0,0,0,0.45)' },
+  scanFrame:     { width: 220, height: 220, borderRadius: 12, borderWidth: 3, borderColor: colors.brand.primary, backgroundColor: 'transparent' },
+  scanHint:      { color: '#fff', fontSize: 14, fontWeight: '600', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: 20 },
+  currentStationBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 12 },
+  currentStationText:  { color: colors.status.standby, fontSize: 12, fontWeight: '600' },
+
+  // Result
+  resultBox: {
+    flex: 1, backgroundColor: colors.background.primary,
+    alignItems: 'center', justifyContent: 'center',
+    padding: spacing.xl, gap: spacing.md,
+  },
+  resultLabel:      { fontSize: 22, fontWeight: '800', letterSpacing: 1, textAlign: 'center' },
+  resultStation:    { fontSize: 18, fontWeight: '700', color: colors.text.primary, textAlign: 'center' },
+  resultElapsed:    { fontSize: 15, color: colors.text.secondary },
+  resultGps:        { fontSize: 13, color: colors.text.muted },
+  resultSquadStatus:{ fontSize: 14, color: colors.text.secondary, fontStyle: 'italic' },
+  resultDismiss:    { fontSize: 12, color: colors.text.muted, marginTop: spacing.md },
+});

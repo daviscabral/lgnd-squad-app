@@ -15,6 +15,9 @@ import { PerfilScreen }  from '@/screens/voluntario/PerfilScreen';
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';
 import { ManualScreen } from '@/screens/portaria/ManualScreen';
 
+// Fire screens
+import { FireScreen } from '@/screens/fire/FireScreen';
+
 const Tab = createBottomTabNavigator();
 
 const tabBarStyle = {
@@ -34,6 +37,8 @@ const tabBarLabelStyle = {
 export function AppNavigator() {
   const { user } = useAuthStore();
   const role = user?.role ?? 'voluntario';
+  const roles = user?.roles ?? [role];
+  const hasFire = roles.includes('fire') || roles.includes('admin_fire') || roles.includes('admin');
 
   if (role === 'portaria') {
     return (
@@ -111,6 +116,18 @@ export function AppNavigator() {
           ),
         }}
       />
+      {hasFire && (
+        <Tab.Screen
+          name="Fire"
+          component={FireScreen}
+          options={{
+            tabBarLabel: 'FIRE',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialCommunityIcons name="fire" color={color} size={size} />
+            ),
+          }}
+        />
+      )}
       <Tab.Screen
         name="Perfil"
         component={PerfilScreen}

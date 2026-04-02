@@ -1,18 +1,24 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 
-export type UserRole = 'admin' | 'portaria' | 'voluntario';
+export type UserRole = 'admin' | 'portaria' | 'voluntario' | 'admin_fire' | 'fire';
 
 export interface AuthUser {
   id: number;
   nome: string;
   cpf: string;
   role: UserRole;
+  roles: UserRole[];   // all roles — use this for feature access checks
   numero_legendario: string;
   telefone: string;
   foto: string;
   profissao: string;
   ativo: boolean;
+}
+
+export function hasRole(user: AuthUser | null, role: UserRole): boolean {
+  if (!user) return false;
+  return user.roles?.includes(role) ?? user.role === role;
 }
 
 interface AuthState {

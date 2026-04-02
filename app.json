@@ -28,10 +28,22 @@
       "permissions": [
         "CAMERA",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25"
+          }
+        }
+      ],
       "expo-secure-store",
       [
         "expo-camera",
@@ -45,6 +57,11 @@
           "locationWhenInUsePermission": "A localização é usada para registrar o ponto de checkin."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0385b871-ff4b-4b9b-b5f5-bdc745d75b18"
+      }
+    }
   }
 }

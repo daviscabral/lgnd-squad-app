@@ -10,7 +10,7 @@ WORKDIR /app
 
 # Install dependencies separately to leverage layer cache
 COPY package.json package-lock.json* ./
-RUN npm install
+RUN npm install --legacy-peer-deps
 
 # Source is mounted as a volume at runtime — do not COPY here
 # to keep hot-reload working without rebuilds.
