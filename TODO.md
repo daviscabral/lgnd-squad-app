@@ -7,176 +7,141 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 
 ## Status geral
 
-- [ ] Fase 1 — Fundação do backend API (PHP)
-- [ ] Fase 2 — Auth endpoints (PHP)
-- [ ] Fase 3 — Endpoints de checkin e portaria (PHP)
-- [ ] Fase 4 — Scaffold do app React Native
-- [ ] Fase 5 — Telas do MVP integradas
+- [x] Fase 1 — Fundação do backend API (PHP)
+- [x] Fase 2 — Auth endpoints (PHP)
+- [x] Fase 3 — Endpoints de checkin e portaria (PHP)
+- [x] Fase 4 — Scaffold do app React Native
+- [x] Fase 5 — Telas do MVP integradas
 - [ ] Fase 6 — Validação e edge cases
 
 ---
 
-## Fase 1 — Fundação do backend API
+## Fase 1 — Fundação do backend API ✅
 
-**Objetivo:** Preparar o PHP para expor APIs consumíveis por mobile sem quebrar nada existente.
-
-- [ ] Adicionar `firebase/php-jwt` ao `composer.json` do lgnd-squad
-- [ ] Criar migration `sql/updates_api_tokens.sql` com tabela `user_tokens`
-- [ ] Criar `config/cors.php` com headers CORS
-- [ ] Adicionar helper `json_response()` em `config/config.php`
-- [ ] Criar `src/Middleware/JwtMiddleware.php`
-- [ ] Registrar grupo de rotas `/api/v1/*` no `index.php`
-
-**Resultado esperado:** infraestrutura de API funcional com JWT.
+- [x] Adicionar `firebase/php-jwt` ao `composer.json` do lgnd-squad
+- [x] Migration `sql/updates_api_tokens.sql` com tabela `user_tokens`
+- [x] `config/cors.php` com headers CORS
+- [x] Helper `json_response()` em `config/config.php`
+- [x] `src/Middleware/JwtMiddleware.php`
+- [x] Grupo de rotas `/api/v1/*` em `index.php`
 
 ---
 
-## Fase 2 — Auth endpoints
+## Fase 2 — Auth endpoints ✅
 
-**Objetivo:** Login, refresh, logout e dados do usuário via JWT.
-
-- [ ] Criar `src/Api/AuthApiController.php`
-  - `POST /api/v1/auth/login` → retorna `access_token` + `refresh_token`
-  - `POST /api/v1/auth/refresh` → retorna novo `access_token`
-  - `POST /api/v1/auth/logout` → revoga `refresh_token`
-  - `POST /api/v1/auth/forgot` → gera código de reset
-  - `POST /api/v1/auth/reset` → aplica novo password
-- [ ] Criar `src/Api/MeApiController.php`
-  - `GET /api/v1/me` → dados do usuário logado
-  - `GET /api/v1/me/qrcode` → QR code do voluntário
-  - `GET /api/v1/me/alocacoes` → missões alocadas
-- [ ] Adicionar métodos `createToken()`, `revokeToken()`, `findByRefreshToken()` em `UserRepository.php`
-
-**Resultado esperado:** app consegue autenticar e buscar perfil.
+- [x] `src/Api/AuthApiController.php`
+  - `POST /api/v1/auth/login`
+  - `POST /api/v1/auth/refresh`
+  - `POST /api/v1/auth/logout`
+  - `POST /api/v1/auth/forgot`
+  - `POST /api/v1/auth/reset`
+- [x] `src/Api/MeApiController.php`
+  - `GET /api/v1/me`
+  - `GET /api/v1/me/qrcode`
+  - `GET /api/v1/me/alocacoes`
+  - `GET /api/v1/me/missoes` ← adicionado além do plano original
+- [x] Métodos `createToken()`, `revokeToken()`, `findByRefreshToken()` em `UserRepository.php`
 
 ---
 
-## Fase 3 — Endpoints de checkin e portaria
+## Fase 3 — Endpoints de checkin e portaria ✅
 
-**Objetivo:** Migrar funções inline de `index.php` para controllers versionados.
-
-- [ ] Criar `src/Api/EventoApiController.php`
-  - `GET /api/v1/eventos` → eventos ativos
-  - `GET /api/v1/eventos/ativo` → evento ativo do usuário logado
-- [ ] Criar `src/Api/CheckinApiController.php`
-  - `GET /api/v1/checkin/estado` → estado atual (IN/OUT)
-  - `POST /api/v1/checkin` → self-checkin (IN ou OUT)
-- [ ] Criar `src/Api/PortariaApiController.php`
-  - `POST /api/v1/portaria/lookup` → lookup por QR code
-  - `POST /api/v1/portaria/lookup-manual` → lookup por CPF/número legendário
-  - `POST /api/v1/portaria/checkin` → checkin feito pela portaria
-
-**Nota:** funções inline antigas em `index.php` passam a chamar os novos controllers internamente — portaria web continua funcionando.
-
-**Resultado esperado:** todos os endpoints do MVP disponíveis.
+- [x] `src/Api/EventoApiController.php`
+  - `GET /api/v1/eventos`
+  - `GET /api/v1/eventos/ativo` (inclui campo `fase`)
+- [x] `src/Api/CheckinApiController.php`
+  - `GET /api/v1/checkin/estado`
+  - `POST /api/v1/checkin`
+- [x] `src/Api/PortariaApiController.php`
+  - `POST /api/v1/portaria/lookup`
+  - `POST /api/v1/portaria/lookup-manual`
+  - `POST /api/v1/portaria/checkin`
 
 ---
 
-## Fase 4 — Scaffold do app React Native
+## Fase 4 — Scaffold do app React Native ✅
 
-**Objetivo:** base do projeto, navegação, tema, serviço HTTP.
-
-### Stack
-- Expo (bare workflow) — câmera + QR scanner sem eject manual
+### Stack implementada
+- Expo 52 (bare workflow)
 - React Navigation 6 (Stack + Tab)
-- Zustand — state global (auth, evento ativo)
-- Axios — HTTP com interceptors JWT
+- Zustand — state global (auth, evento ativo com `fase`)
+- Axios — HTTP com interceptors JWT + refresh automático
 - TanStack Query v5 — cache de server state
-- Expo SecureStore — armazenamento seguro de tokens
-- React Hook Form + Zod — formulários e validação
-- react-native-qrcode-svg — exibir QR do voluntário
-- expo-barcode-scanner — escanear QR na portaria
-- @expo/vector-icons — ícones operacionais
+- Expo SecureStore — tokens
+- react-native-qrcode-svg — QR do voluntário
+- expo-barcode-scanner — câmera portaria
+- @expo/vector-icons
 
-### Estrutura de pastas
+### Estrutura de pastas (estado atual)
 ```
 src/
 ├── navigation/
-│   ├── RootNavigator.tsx        ← raiz: Auth | App
-│   ├── AuthNavigator.tsx        ← Login, EsqueciSenha
-│   └── AppNavigator.tsx         ← TabNavigator por role
+│   ├── RootNavigator.tsx
+│   ├── AuthNavigator.tsx
+│   └── AppNavigator.tsx         ← tabs por role + badge de notificações
 ├── screens/
 │   ├── auth/
 │   │   ├── LoginScreen.tsx
 │   │   └── ForgotPasswordScreen.tsx
 │   ├── voluntario/
-│   │   ├── HomeScreen.tsx       ← credencial + estado checkin
-│   │   ├── CheckinScreen.tsx
-│   │   ├── MissoesScreen.tsx
+│   │   ├── HomeScreen.tsx       ← credencial QR + banner de fase do evento
+│   │   ├── CheckinScreen.tsx    ← self-checkin, bloqueado se evento encerrado
+│   │   ├── MissoesScreen.tsx    ← missões pessoais + missões da equipe
+│   │   ├── NotificacoesScreen.tsx ← alertas de fase + missões ativas
 │   │   └── PerfilScreen.tsx
-│   └── portaria/
-│       ├── ScanScreen.tsx       ← câmera QR
-│       ├── ManualScreen.tsx     ← busca por CPF
-│       └── DashboardScreen.tsx
+│   ├── portaria/
+│   │   ├── ScanScreen.tsx
+│   │   └── ManualScreen.tsx
+│   └── fire/
+│       └── FireScreen.tsx
 ├── components/
-│   ├── ui/
-│   │   ├── Button.tsx
-│   │   ├── Input.tsx
-│   │   ├── Card.tsx
-│   │   ├── Badge.tsx            ← status operacional (IN/OUT/STANDBY)
-│   │   └── StatusDot.tsx
-│   ├── checkin/
-│   │   └── CheckinCard.tsx
-│   └── mission/
-│       └── MissionCard.tsx
+│   └── ui/
+│       ├── Button.tsx
+│       ├── Card.tsx
+│       ├── Input.tsx
+│       ├── ScreenHeader.tsx
+│       └── StatusBadge.tsx
 ├── services/
-│   ├── api.ts                   ← Axios instance + interceptors
+│   ├── api.ts
 │   ├── auth.service.ts
 │   ├── checkin.service.ts
 │   ├── evento.service.ts
-│   └── me.service.ts
+│   ├── fire.service.ts
+│   └── me.service.ts            ← inclui Missao interface + missoes()
 ├── store/
-│   ├── auth.store.ts            ← user, tokens, role
-│   └── evento.store.ts          ← evento ativo
-├── hooks/
-│   ├── useCheckinStatus.ts
-│   └── useEventoAtivo.ts
-├── theme/
-│   ├── colors.ts                ← paleta FIRE (dark-first, vermelho/azul escuro)
-│   ├── typography.ts
-│   └── spacing.ts
-└── utils/
-    ├── formatters.ts            ← CPF mask, datas, duração
-    └── validators.ts            ← Zod schemas
+│   ├── auth.store.ts
+│   └── evento.store.ts          ← Evento com campo `fase`
+└── theme/
+    ├── colors.ts
+    ├── typography.ts
+    └── spacing.ts
 ```
-
-### Tarefas
-- [ ] `npx create-expo-app lgnd-squad-app --template bare-minimum`
-- [ ] Configurar TypeScript (`tsconfig.json`)
-- [ ] Instalar dependências de navegação, estado, HTTP
-- [ ] Criar `src/theme/` com paleta FIRE
-- [ ] Criar `src/navigation/RootNavigator.tsx`
-- [ ] Criar `src/services/api.ts` com Axios + refresh interceptor
-- [ ] Criar `src/store/auth.store.ts` com Zustand
-
-**Resultado esperado:** app abre com splash, navega entre Auth e App, sem telas reais.
 
 ---
 
-## Fase 5 — Telas do MVP
+## Fase 5 — Telas do MVP ✅
 
-**Ordem de implementação:**
-
-1. [ ] `LoginScreen` + `AuthNavigator`
-2. [ ] `HomeScreen` — credencial digital (QR) + estado de checkin
-3. [ ] `CheckinScreen` — self-service entrada/saída
-4. [ ] `MissoesScreen` — equipe, turno, evento
-5. [ ] `ScanScreen` — portaria, câmera QR
-6. [ ] `ManualScreen` — portaria, busca por CPF
-
-**Resultado esperado:** MVP funcional end-to-end.
+- [x] `LoginScreen` + `AuthNavigator`
+- [x] `HomeScreen` — credencial digital (QR) + estado de checkin + banner de fase
+- [x] `CheckinScreen` — self-service entrada/saída, desabilitado quando `fase = encerrado`
+- [x] `MissoesScreen` — missões pessoais + seção "Tarefas da Equipe" (equipe_missoes)
+- [x] `NotificacoesScreen` — alertas de fase + missões ativas com badge na tab
+- [x] `PerfilScreen`
+- [x] `ScanScreen` — portaria, câmera QR
+- [x] `ManualScreen` — portaria, busca por CPF
+- [x] `FireScreen` — exercício ativo FIRE
 
 ---
 
 ## Fase 6 — Validação e edge cases
 
 - [ ] Estado offline / sem rede
-- [ ] Token expirado durante uso
 - [ ] GPS negado pelo usuário
 - [ ] Permissão de câmera negada
 - [ ] Evento sem alocação ativa
 - [ ] Teste em dispositivo físico iOS
 - [ ] Teste em dispositivo físico Android
+- [x] Token expirado durante uso (refresh interceptor em `api.ts`)
 
 ---
 
@@ -195,7 +160,7 @@ Texto:       #FFFFFF / #A0AEC0
 
 ---
 
-## Endpoints do MVP (referência rápida)
+## Endpoints (referência rápida)
 
 ```
 POST  /api/v1/auth/login
@@ -207,6 +172,7 @@ POST  /api/v1/auth/reset
 GET   /api/v1/me
 GET   /api/v1/me/qrcode
 GET   /api/v1/me/alocacoes
+GET   /api/v1/me/missoes
 
 GET   /api/v1/eventos
 GET   /api/v1/eventos/ativo

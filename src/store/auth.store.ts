@@ -44,12 +44,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   login: async (user, accessToken, refreshToken) => {
     await SecureStore.setItemAsync('access_token', accessToken);
     await SecureStore.setItemAsync('refresh_token', refreshToken);
+    await SecureStore.setItemAsync('auth_user', JSON.stringify(user));
     set({ user, accessToken, refreshToken, isAuthenticated: true });
   },
 
   logout: async () => {
     await SecureStore.deleteItemAsync('access_token');
     await SecureStore.deleteItemAsync('refresh_token');
+    await SecureStore.deleteItemAsync('auth_user');
     set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false });
   },
 
@@ -57,12 +59,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const accessToken  = await SecureStore.getItemAsync('access_token');
       const refreshToken = await SecureStore.getItemAsync('refresh_token');
+      const userJson     = await SecureStore.getItemAsync('auth_user');
 
       if (accessToken && refreshToken) {
+        const user = userJson ? (JSON.parse(userJson) as AuthUser) : null;
         // Tokens exist — the API interceptor will handle refresh if needed.
         // We set isAuthenticated optimistically; the first API call will
         // clear tokens and force re-login if the refresh token is also expired.
-        set({ accessToken, refreshToken, isAuthenticated: true });
+        set({ user, accessToken, refreshToken, isAuthenticated: true });
       }
     } catch {
       // SecureStore unavailable (e.g. simulator without keychain)
