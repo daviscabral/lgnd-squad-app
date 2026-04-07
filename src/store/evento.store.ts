@@ -3,6 +3,7 @@ import { create } from 'zustand';
 export interface Evento {
   id: number;
   nome: string;
+  fase: 'pre_evento' | 'em_andamento' | 'encerrado';
 }
 
 interface EventoState {

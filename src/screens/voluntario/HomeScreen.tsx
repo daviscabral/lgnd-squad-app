@@ -21,6 +21,22 @@ import { Card } from '@/components/ui/Card';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
+function faseLabel(fase: string): string {
+  if (fase === 'em_andamento') return 'EM ANDAMENTO';
+  if (fase === 'encerrado')    return 'ENCERRADO';
+  return 'PRÉ-EVENTO';
+}
+function faseBannerStyle(fase: string) {
+  if (fase === 'em_andamento') return { backgroundColor: 'rgba(0,200,81,0.1)', borderLeftColor: colors.status.active };
+  if (fase === 'encerrado')    return { backgroundColor: 'rgba(108,117,125,0.15)', borderLeftColor: colors.status.out };
+  return {};
+}
+function faseTextStyle(fase: string) {
+  if (fase === 'em_andamento') return { color: colors.status.active };
+  if (fase === 'encerrado')    return { color: colors.status.out };
+  return {};
+}
+
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuthStore();
@@ -71,8 +87,10 @@ export function HomeScreen() {
 
       {/* Evento ativo */}
       {eventoAtivo && (
-        <View style={styles.eventoBanner}>
-          <Text style={styles.eventoLabel}>MISSÃO ATIVA</Text>
+        <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
+          <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
+            {faseLabel(eventoAtivo.fase)}
+          </Text>
           <Text style={styles.eventoNome}>{eventoAtivo.nome}</Text>
         </View>
       )}

@@ -21,6 +21,22 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
+function faseLabel(fase: string): string {
+  if (fase === 'em_andamento') return 'EM ANDAMENTO';
+  if (fase === 'encerrado')    return 'ENCERRADO';
+  return 'PRÉ-EVENTO';
+}
+function faseBannerStyle(fase: string) {
+  if (fase === 'em_andamento') return { backgroundColor: 'rgba(0,200,81,0.1)', borderLeftColor: colors.status.active };
+  if (fase === 'encerrado')    return { backgroundColor: 'rgba(108,117,125,0.15)', borderLeftColor: colors.status.out };
+  return {};
+}
+function faseTextStyle(fase: string) {
+  if (fase === 'em_andamento') return { color: colors.status.active };
+  if (fase === 'encerrado')    return { color: colors.status.out };
+  return {};
+}
+
 export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -111,12 +127,21 @@ export function CheckinScreen() {
     );
   }
 
+  const encerrado = eventoAtivo.fase === 'encerrado';
+
   return (
     <View style={styles.flex}>
       <ScreenHeader title="Checkin" subtitle={eventoAtivo.nome} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
       >
+        {/* Phase banner */}
+        <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>
+          <Text style={[styles.faseLabel, faseTextStyle(eventoAtivo.fase)]}>
+            {faseLabel(eventoAtivo.fase)}
+          </Text>
+        </View>
+
         {/* Current state */}
         <Card style={styles.stateCard}>
           <Text style={styles.stateLabel}>SITUAÇÃO ATUAL</Text>
@@ -165,7 +190,7 @@ export function CheckinScreen() {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={estado === 'IN' || estadoLoading}
+            disabled={encerrado || estado === 'IN' || estadoLoading}
             loading={mutation.isPending && mutation.variables === 'IN'}
             onPress={() => handleCheckin('IN')}
           />
@@ -174,10 +199,15 @@ export function CheckinScreen() {
             variant="danger"
             size="lg"
             fullWidth
-            disabled={estado === 'OUT' || estadoLoading}
+            disabled={encerrado || estado === 'OUT' || estadoLoading}
             loading={mutation.isPending && mutation.variables === 'OUT'}
             onPress={() => handleCheckin('OUT')}
           />
+          {encerrado && (
+            <Text style={styles.encerradoNote}>
+              Esta missão foi encerrada. Checkin não está mais disponível.
+            </Text>
+          )}
         </View>
 
         <Text style={styles.gpsNote}>
@@ -215,5 +245,19 @@ const styles = StyleSheet.create({
   gpsNote: {
     fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
     paddingHorizontal: spacing.md,
+  },
+  faseBanner: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: 6,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.08)',
+  },
+  faseLabel: {
+    fontSize: 11, fontWeight: '700', letterSpacing: 1.5, color: colors.brand.primary,
+  },
+  encerradoNote: {
+    fontSize: 12, color: colors.status.out, textAlign: 'center', lineHeight: 16,
   },
 });

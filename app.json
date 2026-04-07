@@ -56,6 +56,14 @@
         {
           "locationWhenInUsePermission": "A localização é usada para registrar o ponto de checkin."
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "react-native",
+          "organization": "lgnd-squad"
+        }
       ]
     ],
     "extra": {

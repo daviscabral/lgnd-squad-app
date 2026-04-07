@@ -1,15 +1,19 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/store/auth.store';
+import { useEventoStore } from '@/store/evento.store';
+import { meService } from '@/services/me.service';
 import { colors } from '@/theme/colors';
 
 // Volunteer screens
-import { HomeScreen }    from '@/screens/voluntario/HomeScreen';
-import { CheckinScreen } from '@/screens/voluntario/CheckinScreen';
-import { MissoesScreen } from '@/screens/voluntario/MissoesScreen';
-import { PerfilScreen }  from '@/screens/voluntario/PerfilScreen';
+import { HomeScreen }          from '@/screens/voluntario/HomeScreen';
+import { CheckinScreen }       from '@/screens/voluntario/CheckinScreen';
+import { MissoesScreen }       from '@/screens/voluntario/MissoesScreen';
+import { NotificacoesScreen }  from '@/screens/voluntario/NotificacoesScreen';
+import { PerfilScreen }        from '@/screens/voluntario/PerfilScreen';
 
 // Portaria screens
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';
@@ -39,6 +43,16 @@ export function AppNavigator() {
   const role = user?.role ?? 'voluntario';
   const roles = user?.roles ?? [role];
   const hasFire = roles.includes('fire') || roles.includes('admin_fire') || roles.includes('admin');
+
+  const { eventoAtivo } = useEventoStore();
+  const { data: missoes = [] } = useQuery({
+    queryKey: ['me', 'missoes', eventoAtivo?.id],
+    queryFn: () => meService.missoes(eventoAtivo?.id),
+    enabled: !!eventoAtivo,
+    staleTime: 60_000,
+  });
+  const pendingCount = missoes.filter((m) => m.status === 'ATIVA').length;
+  const notifBadge = pendingCount > 0 ? String(pendingCount) : undefined;
 
   if (role === 'portaria') {
     return (
@@ -113,6 +127,17 @@ export function AppNavigator() {
           tabBarLabel: 'Missões',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="flag-variant" color={color} size={size} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Notificacoes"
+        component={NotificacoesScreen}
+        options={{
+          tabBarLabel: 'Avisos',
+          tabBarBadge: notifBadge,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="bell-outline" color={color} size={size} />
           ),
         }}
       />

@@ -11,6 +11,15 @@ export interface AlocacoesResponse {
   alocacoes: Alocacao[];
 }
 
+export interface Missao {
+  id: number;
+  titulo: string;
+  descricao: string;
+  status: 'ATIVA' | 'CONCLUIDA';
+  equipe_nome: string;
+  concluded_at: string | null;
+}
+
 export interface QrCodeResponse {
   payload: string;
   qr_code: string;
@@ -31,5 +40,11 @@ export const meService = {
     const params = eventoId ? { evento_id: eventoId } : {};
     const { data } = await api.get<{ ok: boolean; data: AlocacoesResponse }>('/me/alocacoes', { params });
     return data.data;
+  },
+
+  async missoes(eventoId?: number): Promise<Missao[]> {
+    const params = eventoId ? { evento_id: eventoId } : {};
+    const { data } = await api.get<{ ok: boolean; data: { missoes: Missao[] } }>('/me/missoes', { params });
+    return data.data.missoes;
   },
 };
