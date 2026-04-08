@@ -57,19 +57,37 @@ export function CheckinScreen() {
       let lat: number | undefined;
       let lng: number | undefined;
       let acc: number | undefined;
+      let gpsCidade: string | undefined;
+      let gpsEstado: string | undefined;
 
-      // Request GPS (best-effort — won't block checkin if denied)
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status === 'granted') {
-          const loc = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          lat = loc.coords.latitude;
-          lng = loc.coords.longitude;
-          acc = loc.coords.accuracy ?? undefined;
+        if (status !== 'granted') {
+          throw new Error('Permissão de localização é obrigatória para registrar check-in.');
         }
-      } catch { /* GPS optional */ }
+
+        const loc = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        lat = loc.coords.latitude;
+        lng = loc.coords.longitude;
+        acc = loc.coords.accuracy ?? undefined;
+
+        const reverse = await Location.reverseGeocodeAsync({
+          latitude: lat,
+          longitude: lng,
+        });
+
+        const geo = reverse[0];
+        gpsCidade = geo?.city ?? geo?.district ?? geo?.subregion ?? undefined;
+        gpsEstado = geo?.region ?? undefined;
+
+        if (!gpsCidade) {
+          throw new Error('Não foi possível confirmar sua cidade atual pelo GPS.');
+        }
+      } catch (error: any) {
+        throw new Error(error?.message ?? 'Não foi possível validar sua localização atual.');
+      }
 
       return checkinService.checkin({
         evento_id: eventoAtivo!.id,
@@ -78,6 +96,8 @@ export function CheckinScreen() {
         lat,
         lng,
         acc,
+        gps_cidade: gpsCidade,
+        gps_estado: gpsEstado,
       });
     },
     onSuccess: (result) => {

@@ -4,6 +4,8 @@ export interface Evento {
   id: number;
   nome: string;
   fase: 'pre_evento' | 'em_andamento' | 'encerrado';
+  end_cidade?: string;
+  end_estado?: string;
 }
 
 interface EventoState {

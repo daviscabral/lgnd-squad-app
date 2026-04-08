@@ -15,6 +15,8 @@ export interface CheckinPayload {
   lat?: number;
   lng?: number;
   acc?: number;
+  gps_cidade?: string;
+  gps_estado?: string;
 }
 
 export interface CheckinResponse {
