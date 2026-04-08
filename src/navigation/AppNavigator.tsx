@@ -15,7 +15,6 @@ import { colors } from '@/theme/colors';
 import { HomeScreen }          from '@/screens/pessoas/HomeScreen';
 import { CheckinScreen }       from '@/screens/pessoas/CheckinScreen';
 import { MissoesScreen }       from '@/screens/pessoas/MissoesScreen';
-import { NotificacoesScreen }  from '@/screens/pessoas/NotificacoesScreen';
 
 // Portaria screens
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';
@@ -97,16 +96,6 @@ export function AppNavigator() {
       }}
     >
       <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{
-          tabBarLabel: 'Credencial',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="shield-account" color={color} size={size} />
-          ),
-        }}
-      />
-      <Tab.Screen
         name="Checkin"
         component={CheckinScreen}
         options={{
@@ -121,19 +110,19 @@ export function AppNavigator() {
         component={MissoesScreen}
         options={{
           tabBarLabel: 'Missões',
+          tabBarBadge: notifBadge,
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="flag-variant" color={color} size={size} />
           ),
         }}
       />
       <Tab.Screen
-        name="Notificacoes"
-        component={NotificacoesScreen}
+        name="Home"
+        component={HomeScreen}
         options={{
-          tabBarLabel: 'Avisos',
-          tabBarBadge: notifBadge,
+          tabBarLabel: 'Credencial',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="bell-outline" color={color} size={size} />
+            <MaterialCommunityIcons name="shield-account" color={color} size={size} />
           ),
         }}
       />
