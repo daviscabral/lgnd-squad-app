@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,14 +6,13 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useEventoStore } from '@/store/evento.store';
+import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { checkinService, CheckinTipo } from '@/services/checkin.service';
-import { eventoService } from '@/services/evento.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -40,27 +39,10 @@ function faseTextStyle(fase: string) {
 export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { eventoAtivo, setEventoAtivo } = useEventoStore();
+  const { eventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
   const [comVeiculo, setComVeiculo] = useState(false);
-
-  // Resolve evento if not set
-  const { data: eventoAtivoData } = useQuery({
-    queryKey: ['evento', 'ativo'],
-    queryFn: eventoService.ativo,
-    enabled: !eventoAtivo,
-  });
-  useEffect(() => {
-    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
-  }, [eventoAtivoData]);
-
-  // Current checkin state
-  const { data: estadoData, isLoading: estadoLoading } = useQuery({
-    queryKey: ['checkin', 'estado', eventoAtivo?.id],
-    queryFn: () => checkinService.estado(eventoAtivo!.id),
-    enabled: !!eventoAtivo,
-  });
-
-  const estado: CheckinTipo = estadoData?.estado ?? 'OUT';
+  const estado: CheckinTipo = checkinEstado;
+  const estadoLoading = checkinEstadoQuery.isLoading;
 
   // Checkin mutation
   const mutation = useMutation({

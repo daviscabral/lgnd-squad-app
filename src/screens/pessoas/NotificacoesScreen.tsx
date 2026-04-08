@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -6,102 +6,18 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useEventoStore } from '@/store/evento.store';
-import { meService, Missao } from '@/services/me.service';
-import { eventoService } from '@/services/evento.service';
+import { useOperationalContext, OperationalAlert } from '@/hooks/useOperationalContext';
 import { Card } from '@/components/ui/Card';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
-interface NotifItem {
-  id: string;
-  icon: string;
-  iconColor: string;
-  title: string;
-  body: string;
-  tag: string;
-  tagColor: string;
-}
-
-function buildNotifs(
-  fase: string | undefined,
-  eventoNome: string | undefined,
-  missoes: Missao[],
-): NotifItem[] {
-  const items: NotifItem[] = [];
-
-  if (fase === 'em_andamento') {
-    items.push({
-      id: 'fase_andamento',
-      icon: 'flag-checkered',
-      iconColor: colors.status.active,
-      title: 'Missão em andamento',
-      body: eventoNome ?? 'Evento ativo',
-      tag: 'EVENTO',
-      tagColor: colors.status.active,
-    });
-  } else if (fase === 'encerrado') {
-    items.push({
-      id: 'fase_encerrado',
-      icon: 'flag-off',
-      iconColor: colors.status.out,
-      title: 'Missão encerrada',
-      body: eventoNome ?? 'Evento encerrado',
-      tag: 'EVENTO',
-      tagColor: colors.status.out,
-    });
-  } else if (fase === 'pre_evento') {
-    items.push({
-      id: 'fase_pre',
-      icon: 'clock-outline',
-      iconColor: colors.brand.accent,
-      title: 'Aguardando início',
-      body: eventoNome ? `${eventoNome} ainda não começou.` : 'Nenhuma missão ativa.',
-      tag: 'EVENTO',
-      tagColor: colors.brand.accent,
-    });
-  }
-
-  const ativas = missoes.filter((m) => m.status === 'ATIVA');
-  ativas.forEach((m) => {
-    items.push({
-      id: `missao_${m.id}`,
-      icon: 'clipboard-alert-outline',
-      iconColor: colors.brand.primary,
-      title: m.titulo,
-      body: `Equipe: ${m.equipe_nome}`,
-      tag: 'TAREFA',
-      tagColor: colors.brand.primary,
-    });
-  });
-
-  return items;
-}
-
 export function NotificacoesScreen() {
-  const { eventoAtivo, setEventoAtivo } = useEventoStore();
-
-  const { data: eventoAtivoData } = useQuery({
-    queryKey: ['evento', 'ativo'],
-    queryFn: eventoService.ativo,
-    enabled: !eventoAtivo,
-  });
-  useEffect(() => {
-    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
-  }, [eventoAtivoData]);
-
-  const { data: missoes = [], isLoading } = useQuery({
-    queryKey: ['me', 'missoes', eventoAtivo?.id],
-    queryFn: () => meService.missoes(eventoAtivo?.id),
-    enabled: !!eventoAtivo,
-    refetchInterval: 60_000,
-  });
-
-  const notifs = buildNotifs(eventoAtivo?.fase, eventoAtivo?.nome, missoes);
+  const { eventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
+  const notifs = alerts;
+  const isLoading = missoesQuery.isLoading;
 
   return (
     <View style={styles.flex}>
@@ -123,7 +39,7 @@ export function NotificacoesScreen() {
           </View>
         )}
 
-        {notifs.map((n) => (
+        {notifs.map((n: OperationalAlert) => (
           <Card key={n.id} style={styles.notifCard}>
             <View style={styles.notifRow}>
               <View style={[styles.notifIcon, { backgroundColor: `${n.iconColor}18` }]}>

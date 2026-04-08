@@ -20,6 +20,9 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - app já aceita `role` e `roles` com `civil`, `legendario`, `voluntario`, `portaria`, `admin`, `admin_fire`, `fire`
 - lookups da portaria já normalizam payload para `pessoa`
 - acesso do app agora considera `roles[]` como fonte principal para liberar funcionalidades
+- `eventoAtivo` já foi centralizado em hook compartilhado e reaproveitado na área de pessoas e na portaria
+- check-in, missões, status do evento e notificações já usam contexto operacional compartilhado
+- perfil do participante já usa hook compartilhado com sincronização de `/me` para o store local
 
 ## Pendências atuais
 
@@ -27,10 +30,11 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - [ ] revisar contratos menos usados da API para garantir que o app não dependa de payload legado além do fallback controlado em portaria
 - [x] validar que o modo `portaria` continua exclusivo por `roles[]`, com acesso híbrido liberando a área de pessoas quando houver outros papéis operacionais
 - [x] executar revisão estrutural do app com o mesmo rigor aplicado ao backend e consolidar o que ainda vale deste plano
-- [ ] corrigir resolução de `eventoAtivo` para civis sem `alocacoes`
-  - hoje `eventoService.ativo()` depende de `/api/v1/eventos/ativo`
-  - o backend resolve esse endpoint só por `alocacoes`
-  - efeito observado: civis podem ficar sem evento ativo no app e, na prática, sem fluxo de check-in utilizável
+- [x] corrigir resolução de `eventoAtivo` para civis sem `alocacoes`
+- [ ] validar funcionalmente o caso reportado em campo:
+  - botão de check-in aparece desabilitado para civis
+  - confirmar se o app já passa a receber `eventoAtivo` e `checkinEstado` corretamente depois do ajuste no backend
+  - validar em dispositivo e com base real de civis/legendários
 - [ ] decidir se o fallback `data.data.voluntario` em `checkin.service.ts` pode ser removido ou se continua como compatibilidade temporária de API
 - [ ] revisar nomes internos residuais (`volLegend`, `volNome`, `ROLE_LABELS.voluntario`) para decidir se são apenas detalhe técnico ou se merecem renomeação completa
 - [ ] confirmar se `fire` e `admin_fire` devem continuar vendo a área de pessoas no app além da aba FIRE
@@ -53,16 +57,14 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - `checkin.service.ts` ainda aceita `data.data.voluntario` como fallback de payload
 - componentes de portaria ainda têm nomes internos como `volNome`, `volLegend` e `volProfissao`
 - a decisão de produto para navegação híbrida (`portaria` + outro papel) já está implementada, mas ainda precisa validação funcional
-- `eventoAtivo` é resolvido por tela e depende de `/eventos/ativo`, o que hoje acopla o app a `alocacoes`
-- `HomeScreen`, `CheckinScreen`, `MissoesScreen` e `NotificacoesScreen` repetem o mesmo bootstrap de evento ativo
+- o caso de check-in desabilitado para civis ainda precisa validação em base real após a correção do backend
 - o interceptor de refresh limpa tokens no `SecureStore`, mas não reseta explicitamente o estado Zustand em falha terminal
 - o app ainda não tem suíte automatizada para capturar regressões de role, fluxo de check-in e portaria
 
 ## Plano enxuto atualizado
 
-1. Corrigir a fonte de `eventoAtivo` para civis e legendários sem dependência exclusiva de `alocacoes`
-2. Extrair um bootstrap/hook compartilhado de evento ativo para reduzir repetição nas telas da área de pessoas
-3. Decidir e documentar a matriz final de papéis no app:
+1. Validar em dispositivo o fluxo de check-in de civis e legendários após a centralização de `eventoAtivo`
+2. Decidir e documentar a matriz final de papéis no app:
    - `portaria`
    - `admin`
    - `admin_fire`
@@ -70,8 +72,9 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
    - `civil`
    - `legendario`
    - `voluntario`
-4. Remover compatibilidades antigas de payload e naming interno que não forem mais necessárias
-5. Introduzir cobertura mínima automatizada para serviços/store/navegação crítica
+3. Remover compatibilidades antigas de payload e naming interno que não forem mais necessárias
+4. Introduzir cobertura mínima automatizada para serviços/store/navegação crítica
+5. Avaliar reset explícito do Zustand em falha terminal de refresh
 
 ---
 

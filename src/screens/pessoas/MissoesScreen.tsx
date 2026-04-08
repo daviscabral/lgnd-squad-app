@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -6,41 +6,24 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useEventoStore } from '@/store/evento.store';
-import { meService, Alocacao, Missao } from '@/services/me.service';
-import { eventoService } from '@/services/evento.service';
+import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { Alocacao, Missao } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
 export function MissoesScreen() {
-  const { eventoAtivo, setEventoAtivo } = useEventoStore();
-
-  const { data: eventoAtivoData } = useQuery({
-    queryKey: ['evento', 'ativo'],
-    queryFn: eventoService.ativo,
-    enabled: !eventoAtivo,
+  const { eventoAtivo, alocacoes, alocacoesQuery, missoes } = useOperationalContext({
+    withAllocations: true,
+    withMissions: true,
   });
-  useEffect(() => {
-    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
-  }, [eventoAtivoData]);
-
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['me', 'alocacoes', eventoAtivo?.id],
-    queryFn: () => meService.alocacoes(eventoAtivo?.id),
-    enabled: !!eventoAtivo,
-  });
-
-  const { data: missoesData } = useQuery({
-    queryKey: ['me', 'missoes', eventoAtivo?.id],
-    queryFn: () => meService.missoes(eventoAtivo?.id),
-    enabled: !!eventoAtivo,
-    refetchInterval: 60_000,
-  });
+  const isLoading = alocacoesQuery.isLoading;
+  const error = alocacoesQuery.error;
+  const data = alocacoes;
+  const missoesData = missoes;
 
   return (
     <View style={styles.flex}>

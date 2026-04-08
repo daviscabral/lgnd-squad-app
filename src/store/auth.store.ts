@@ -32,6 +32,7 @@ interface AuthState {
   login: (user: AuthUser, accessToken: string, refreshToken: string) => Promise<void>;
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
+  setUser: (user: AuthUser | null) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -73,5 +74,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     } finally {
       set({ isLoading: false });
     }
+  },
+
+  setUser: async (user) => {
+    if (user) {
+      await SecureStore.setItemAsync('auth_user', JSON.stringify(user));
+    } else {
+      await SecureStore.deleteItemAsync('auth_user');
+    }
+
+    set({ user });
   },
 }));

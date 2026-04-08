@@ -1,11 +1,9 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/store/auth.store';
-import { useEventoStore } from '@/store/evento.store';
-import { meService } from '@/services/me.service';
+import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { colors } from '@/theme/colors';
 
 // People screens
@@ -50,14 +48,8 @@ export function AppNavigator() {
   );
   const isPortariaOnly = hasPortaria && !hasPeopleArea && !hasAdmin;
 
-  const { eventoAtivo } = useEventoStore();
-  const { data: missoes = [] } = useQuery({
-    queryKey: ['me', 'missoes', eventoAtivo?.id],
-    queryFn: () => meService.missoes(eventoAtivo?.id),
-    enabled: hasPeopleArea && !!eventoAtivo,
-    staleTime: 60_000,
-  });
-  const pendingCount = missoes.filter((m) => m.status === 'ATIVA').length;
+  const { pendingMissionCount } = useOperationalContext({ withMissions: hasPeopleArea });
+  const pendingCount = hasPeopleArea ? pendingMissionCount : 0;
   const notifBadge = pendingCount > 0 ? String(pendingCount) : undefined;
 
   if (isPortariaOnly) {

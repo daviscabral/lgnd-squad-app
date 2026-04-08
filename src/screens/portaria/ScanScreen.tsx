@@ -12,10 +12,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useEventoStore } from '@/store/evento.store';
+import { useActiveEvento } from '@/hooks/useActiveEvento';
 import { checkinService, PortariaLookupResponse } from '@/services/checkin.service';
-import { eventoService } from '@/services/evento.service';
-import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/theme/colors';
@@ -31,17 +29,7 @@ export function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanState, setScanState] = useState<ScanState>({ type: 'idle' });
   const [paused, setPaused] = useState(false);
-
-  const { eventoAtivo, setEventoAtivo } = useEventoStore();
-
-  const { data: eventoAtivoData } = useQuery({
-    queryKey: ['evento', 'ativo'],
-    queryFn: eventoService.ativo,
-    enabled: !eventoAtivo,
-  });
-  useEffect(() => {
-    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
-  }, [eventoAtivoData]);
+  const { eventoAtivo } = useActiveEvento();
 
   // Reset to idle after success feedback
   useEffect(() => {
@@ -157,18 +145,18 @@ export function ScanScreen() {
       {/* Found — confirm checkin */}
       {scanState.type === 'found' && (
         <ScrollView contentContainerStyle={styles.resultContent}>
-          <Card style={styles.volCard}>
-            <View style={styles.volHeader}>
+          <Card style={styles.pessoaCard}>
+            <View style={styles.pessoaHeader}>
               <MaterialCommunityIcons name="account-check" size={28} color={colors.status.active} />
-              <Text style={styles.volEncontrado}>Pessoa identificada</Text>
+              <Text style={styles.pessoaEncontrada}>Pessoa identificada</Text>
             </View>
             <View style={styles.divider} />
-            <Text style={styles.volNome}>{scanState.pessoa.nome}</Text>
+            <Text style={styles.pessoaNome}>{scanState.pessoa.nome}</Text>
             {!!scanState.pessoa.numero_legendario && (
-              <Text style={styles.volLegend}>Nº {scanState.pessoa.numero_legendario}</Text>
+              <Text style={styles.pessoaLegenda}>Nº {scanState.pessoa.numero_legendario}</Text>
             )}
             {!!scanState.pessoa.profissao && (
-              <Text style={styles.volProfissao}>{scanState.pessoa.profissao}</Text>
+              <Text style={styles.pessoaProfissao}>{scanState.pessoa.profissao}</Text>
             )}
           </Card>
 
@@ -251,13 +239,13 @@ const styles = StyleSheet.create({
 
   resultContent: { padding: spacing.lg, gap: spacing.md },
 
-  volCard:    { gap: spacing.sm },
-  volHeader:  { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  volEncontrado: { fontSize: 15, fontWeight: '700', color: colors.status.active },
+  pessoaCard:    { gap: spacing.sm },
+  pessoaHeader:  { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pessoaEncontrada: { fontSize: 15, fontWeight: '700', color: colors.status.active },
   divider:    { height: 1, backgroundColor: colors.border },
-  volNome:    { fontSize: 20, fontWeight: '700', color: colors.text.primary },
-  volLegend:  { fontSize: 14, fontWeight: '600', color: colors.brand.primary },
-  volProfissao: { fontSize: 13, color: colors.text.secondary },
+  pessoaNome:    { fontSize: 20, fontWeight: '700', color: colors.text.primary },
+  pessoaLegenda: { fontSize: 14, fontWeight: '600', color: colors.brand.primary },
+  pessoaProfissao: { fontSize: 13, color: colors.text.secondary },
 
   actionRow: { flexDirection: 'row', gap: spacing.sm },
   actionBtn: { flex: 1 },

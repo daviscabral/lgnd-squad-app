@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -7,15 +7,12 @@ import {
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 
 import { useAuthStore } from '@/store/auth.store';
-import { useEventoStore } from '@/store/evento.store';
-import { meService } from '@/services/me.service';
-import { checkinService } from '@/services/checkin.service';
-import { eventoService } from '@/services/evento.service';
+import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/theme/colors';
@@ -39,32 +36,11 @@ function faseTextStyle(fase: string) {
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user, logout } = useAuthStore();
-  const { eventoAtivo, setEventoAtivo } = useEventoStore();
-
-  const { data: qrData, isLoading: qrLoading } = useQuery({
-    queryKey: ['me', 'qrcode'],
-    queryFn: meService.qrcode,
-    staleTime: Infinity,
-  });
-
-  const { data: eventoAtivoData } = useQuery({
-    queryKey: ['evento', 'ativo'],
-    queryFn: eventoService.ativo,
-    enabled: !eventoAtivo,
-  });
-  useEffect(() => {
-    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
-  }, [eventoAtivoData]);
-
-  const { data: estadoData, isLoading: estadoLoading } = useQuery({
-    queryKey: ['checkin', 'estado', eventoAtivo?.id],
-    queryFn: () => checkinService.estado(eventoAtivo!.id),
-    enabled: !!eventoAtivo,
-    refetchInterval: 30_000,
-  });
-
-  const estado = estadoData?.estado ?? 'OUT';
+  const logout = useAuthStore((state) => state.logout);
+  const { eventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
+  const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
+  const estado = checkinEstado;
+  const estadoLoading = checkinEstadoQuery.isLoading;
 
   return (
     <ScrollView
@@ -78,7 +54,7 @@ export function HomeScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.headerLabel}>LGND SQUAD</Text>
-          <Text style={styles.headerName}>{user?.nome?.split(' ')[0] ?? '—'}</Text>
+          <Text style={styles.headerName}>{participant?.nome?.split(' ')[0] ?? '—'}</Text>
         </View>
         <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
           <Text style={styles.logoutText}>Sair</Text>
@@ -112,25 +88,25 @@ export function HomeScreen() {
 
         <View style={styles.divider} />
 
-        <View style={styles.volInfo}>
-          <View style={styles.volInfoLeft}>
-            <Text style={styles.volNome}>{user?.nome ?? '—'}</Text>
-            {!!user?.numero_legendario && (
-              <Text style={styles.volLegend}>Nº {user.numero_legendario}</Text>
+        <View style={styles.pessoaInfo}>
+          <View style={styles.pessoaInfoLeft}>
+            <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
+            {!!participant?.numero_legendario && (
+              <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
             )}
-            {!!user?.profissao && (
-              <Text style={styles.volProfissao}>{user.profissao}</Text>
+            {!!participant?.profissao && (
+              <Text style={styles.pessoaProfissao}>{participant.profissao}</Text>
             )}
           </View>
 
           <View style={styles.qrContainer}>
-            {qrLoading || !qrData ? (
+            {qrCodeQuery.isLoading || !qrCode ? (
               <View style={styles.qrPlaceholder}>
                 <ActivityIndicator color={colors.brand.primary} />
               </View>
             ) : (
               <QRCode
-                value={qrData.payload}
+                value={qrCode.payload}
                 size={96}
                 color={colors.text.primary}
                 backgroundColor={colors.background.surface}
@@ -207,14 +183,14 @@ const styles = StyleSheet.create({
 
   divider: { height: 1, backgroundColor: colors.border },
 
-  volInfo: {
+  pessoaInfo: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'flex-start', gap: spacing.md,
   },
-  volInfoLeft:  { flex: 1, gap: 4 },
-  volNome:      { fontSize: 17, fontWeight: '700', color: colors.text.primary },
-  volLegend:    { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
-  volProfissao: { fontSize: 12, color: colors.text.secondary },
+  pessoaInfoLeft:  { flex: 1, gap: 4 },
+  pessoaNome:      { fontSize: 17, fontWeight: '700', color: colors.text.primary },
+  pessoaLegenda:   { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
+  pessoaProfissao: { fontSize: 12, color: colors.text.secondary },
 
   qrContainer: {
     backgroundColor: colors.background.surface,

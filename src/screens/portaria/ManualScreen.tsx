@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -12,12 +12,10 @@ import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useEventoStore } from '@/store/evento.store';
+import { useActiveEvento } from '@/hooks/useActiveEvento';
 import { checkinService, PortariaLookupResponse } from '@/services/checkin.service';
-import { eventoService } from '@/services/evento.service';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -31,18 +29,9 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export function ManualScreen() {
-  const { eventoAtivo, setEventoAtivo } = useEventoStore();
+  const { eventoAtivo } = useActiveEvento();
   const [pessoa, setPessoa] = useState<PortariaLookupResponse['pessoa'] | null>(null);
   const [lastCheckin, setLastCheckin] = useState<'IN' | 'OUT' | null>(null);
-
-  const { data: eventoAtivoData } = useQuery({
-    queryKey: ['evento', 'ativo'],
-    queryFn: eventoService.ativo,
-    enabled: !eventoAtivo,
-  });
-  useEffect(() => {
-    if (eventoAtivoData) setEventoAtivo(eventoAtivoData);
-  }, [eventoAtivoData]);
 
   const {
     control,
@@ -134,12 +123,12 @@ export function ManualScreen() {
 
             <View style={styles.divider} />
 
-            <Text style={styles.volNome}>{pessoa.nome}</Text>
+            <Text style={styles.pessoaNome}>{pessoa.nome}</Text>
             {!!pessoa.numero_legendario && (
-              <Text style={styles.volLegend}>Nº {pessoa.numero_legendario}</Text>
+              <Text style={styles.pessoaLegenda}>Nº {pessoa.numero_legendario}</Text>
             )}
             {!!pessoa.profissao && (
-              <Text style={styles.volProfissao}>{pessoa.profissao}</Text>
+              <Text style={styles.pessoaProfissao}>{pessoa.profissao}</Text>
             )}
 
             {/* Checkin feedback */}
@@ -217,9 +206,9 @@ const styles = StyleSheet.create({
   resultTitle: { fontSize: 15, fontWeight: '700', color: colors.status.active },
   divider: { height: 1, backgroundColor: colors.border },
 
-  volNome:     { fontSize: 18, fontWeight: '700', color: colors.text.primary },
-  volLegend:   { fontSize: 13, fontWeight: '600', color: colors.brand.primary },
-  volProfissao: { fontSize: 13, color: colors.text.secondary },
+  pessoaNome:     { fontSize: 18, fontWeight: '700', color: colors.text.primary },
+  pessoaLegenda:  { fontSize: 13, fontWeight: '600', color: colors.brand.primary },
+  pessoaProfissao: { fontSize: 13, color: colors.text.secondary },
 
   feedbackBox: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

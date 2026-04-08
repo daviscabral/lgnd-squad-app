@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthStore } from '@/store/auth.store';
+import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { api } from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/theme/colors';
@@ -54,7 +55,8 @@ function initials(nome: string): string {
 
 export function PerfilScreen() {
   const insets = useSafeAreaInsets();
-  const { user, logout } = useAuthStore();
+  const logout = useAuthStore((state) => state.logout);
+  const { participant } = useParticipantProfile();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = () => {
@@ -80,9 +82,9 @@ export function PerfilScreen() {
     );
   };
 
-  if (!user) return null;
+  if (!participant) return null;
 
-  const displayRole = resolveDisplayRole(user.roles, user.role);
+  const displayRole = resolveDisplayRole(participant.roles, participant.role);
 
   return (
     <ScrollView
@@ -95,18 +97,18 @@ export function PerfilScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerLabel}>LGND SQUAD</Text>
-        <Text style={styles.headerTitle}>Meu Perfil</Text>
+          <Text style={styles.headerTitle}>Meu Perfil</Text>
       </View>
 
       {/* Avatar + nome */}
       <View style={styles.avatarRow}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(user.nome)}</Text>
+          <Text style={styles.avatarText}>{initials(participant.nome)}</Text>
         </View>
         <View style={styles.avatarInfo}>
-          <Text style={styles.userName}>{user.nome}</Text>
-          {!!user.numero_legendario && (
-            <Text style={styles.userLegend}>Nº {user.numero_legendario}</Text>
+          <Text style={styles.userName}>{participant.nome}</Text>
+          {!!participant.numero_legendario && (
+            <Text style={styles.userLegend}>Nº {participant.numero_legendario}</Text>
           )}
           <View style={styles.roleBadge}>
             <Text style={styles.roleBadgeText}>
@@ -120,14 +122,14 @@ export function PerfilScreen() {
       <Card style={styles.infoCard}>
         <Text style={styles.sectionLabel}>INFORMAÇÕES</Text>
 
-        {!!user.profissao && (
-          <InfoRow label="Profissão" value={user.profissao} />
+        {!!participant.profissao && (
+          <InfoRow label="Profissão" value={participant.profissao} />
         )}
-        {!!user.telefone && (
-          <InfoRow label="Telefone" value={user.telefone} />
+        {!!participant.telefone && (
+          <InfoRow label="Telefone" value={participant.telefone} />
         )}
-        {!!user.cpf && (
-          <InfoRow label="CPF" value={maskCpf(user.cpf)} />
+        {!!participant.cpf && (
+          <InfoRow label="CPF" value={maskCpf(participant.cpf)} />
         )}
       </Card>
 
