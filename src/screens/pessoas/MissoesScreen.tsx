@@ -57,7 +57,10 @@ export function MissoesScreen() {
             <MaterialCommunityIcons name="flag-remove" size={48} color={colors.text.muted} />
             <Text style={styles.emptyTitle}>Sem alocação</Text>
             <Text style={styles.emptyText}>
-              Você ainda não foi alocado a uma equipe nesta missão.
+              Você está no evento, mas ainda não foi vinculado a uma equipe. O check-in registra sua presença, mas não cria alocação de missão.
+            </Text>
+            <Text style={styles.emptyHint}>
+              Para aparecer em "Minhas Missões", é necessário cadastro/alocação em equipe pela coordenação ou um fluxo futuro de autoingresso.
             </Text>
           </View>
         )}
@@ -173,6 +176,10 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20,
     paddingHorizontal: spacing.lg,
+  },
+  emptyHint: {
+    fontSize: 12, color: colors.text.muted, textAlign: 'center', lineHeight: 18,
+    paddingHorizontal: spacing.xl,
   },
   errorText: { fontSize: 14, color: colors.status.critical },
 

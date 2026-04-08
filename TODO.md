@@ -39,6 +39,10 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
   - confirmar se o app já passa a receber `eventoAtivo` e `checkinEstado` corretamente depois do ajuste no backend
   - confirmar a nova mensagem de bloqueio/aviso quando o estado não puder ser confirmado
   - validar em dispositivo e com base real de civis/legendários
+- [ ] definir o fluxo de ingresso em missão para pessoas sem `alocacoes`
+  - hoje o check-in cria presença operacional no evento, mas não cria alocação em equipe
+  - `Minhas Missões` depende de `alocacoes` + `equipe_missoes`
+  - decidir se o ingresso será por cadastro/admin, autoingresso no app ou ambos
 - [ ] decidir se o fallback `data.data.voluntario` em `checkin.service.ts` pode ser removido ou se continua como compatibilidade temporária de API
 - [ ] revisar nomes internos residuais e compatibilidades finais de nomenclatura
 - [x] confirmar se `fire` e `admin_fire` devem continuar vendo a área de pessoas no app além da aba FIRE
@@ -68,9 +72,28 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 ## Plano enxuto atualizado
 
 1. Validar em dispositivo o fluxo de check-in de civis e legendários após a centralização de `eventoAtivo`
-2. Remover compatibilidades antigas de payload e naming interno que não forem mais necessárias
-3. Introduzir cobertura mínima automatizada para serviços/store/navegação crítica
-4. Revisar contratos menos usados da API e alinhar payloads finais
+2. Definir e implementar o fluxo de ingresso em missão para pessoas sem alocação
+3. Remover compatibilidades antigas de payload e naming interno que não forem mais necessárias
+4. Introduzir cobertura mínima automatizada para serviços/store/navegação crítica
+5. Revisar contratos menos usados da API e alinhar payloads finais
+
+## Checklist funcional em aparelho
+
+- [ ] login com `civil`
+- [ ] login com `legendario`
+- [ ] `Home` mostra credencial e QR
+- [ ] `Checkin` mostra evento ativo
+- [ ] `Checkin` habilita entrada para usuário `OUT`
+- [ ] `Checkin` habilita saída para usuário `IN`
+- [ ] `Checkin` exibe motivo explícito quando bloqueado
+- [ ] `Missoes` diferencia corretamente:
+  - sem evento ativo
+  - com evento ativo e sem alocação
+  - com alocação e tarefas de equipe
+- [ ] `Notificacoes` mostra alertas de evento e tarefas pendentes
+- [ ] `Perfil` carrega dados atualizados de `/me`
+- [ ] portaria QR registra entrada
+- [ ] portaria manual registra saída
 
 ---
 
