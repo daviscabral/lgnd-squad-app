@@ -39,9 +39,9 @@ function faseTextStyle(fase: string) {
 export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { eventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
+  const { eventoAtivo, checkinEstado, checkinAvailability, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
   const [comVeiculo, setComVeiculo] = useState(false);
-  const estado: CheckinTipo = checkinEstado;
+  const estado: CheckinTipo = checkinEstado ?? 'OUT';
   const estadoLoading = checkinEstadoQuery.isLoading;
 
   // Checkin mutation
@@ -109,8 +109,6 @@ export function CheckinScreen() {
     );
   }
 
-  const encerrado = eventoAtivo.fase === 'encerrado';
-
   return (
     <View style={styles.flex}>
       <ScreenHeader title="Checkin" subtitle={eventoAtivo.nome} />
@@ -131,15 +129,23 @@ export function CheckinScreen() {
             <Text style={styles.stateLoading}>Verificando...</Text>
           ) : (
             <View style={styles.stateRow}>
-              <StatusBadge status={estado === 'IN' ? 'IN' : 'OUT'} />
+              <StatusBadge status={checkinEstado === 'IN' ? 'IN' : checkinEstado === 'OUT' ? 'OUT' : 'STANDBY'} />
               <Text style={styles.stateDescription}>
-                {estado === 'IN'
+                {checkinEstado === 'IN'
                   ? 'Você está registrado como presente.'
-                  : 'Você não está registrado como presente.'}
+                  : checkinEstado === 'OUT'
+                    ? 'Você não está registrado como presente.'
+                    : 'Sua situação atual não pôde ser confirmada neste momento.'}
               </Text>
             </View>
           )}
         </Card>
+
+        {checkinAvailability.warning && (
+          <Card style={styles.warningCard}>
+            <Text style={styles.warningText}>{checkinAvailability.warning}</Text>
+          </Card>
+        )}
 
         {/* Vehicle toggle */}
         <Card>
@@ -172,7 +178,7 @@ export function CheckinScreen() {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={encerrado || estado === 'IN' || estadoLoading}
+            disabled={!checkinAvailability.canRegisterIn}
             loading={mutation.isPending && mutation.variables === 'IN'}
             onPress={() => handleCheckin('IN')}
           />
@@ -181,13 +187,13 @@ export function CheckinScreen() {
             variant="danger"
             size="lg"
             fullWidth
-            disabled={encerrado || estado === 'OUT' || estadoLoading}
+            disabled={!checkinAvailability.canRegisterOut}
             loading={mutation.isPending && mutation.variables === 'OUT'}
             onPress={() => handleCheckin('OUT')}
           />
-          {encerrado && (
+          {checkinAvailability.blockingReason && (
             <Text style={styles.encerradoNote}>
-              Esta missão foi encerrada. Checkin não está mais disponível.
+              {checkinAvailability.blockingReason}
             </Text>
           )}
         </View>
@@ -217,6 +223,8 @@ const styles = StyleSheet.create({
   stateRow:   { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
   stateDescription: { fontSize: 14, color: colors.text.secondary, flex: 1 },
   stateLoading:     { color: colors.text.muted, fontSize: 14 },
+  warningCard: { backgroundColor: 'rgba(245,166,35,0.08)', borderColor: colors.status.standby, borderWidth: 1 },
+  warningText: { color: colors.text.secondary, fontSize: 13, lineHeight: 18 },
 
   toggleLabel: { fontSize: 15, fontWeight: '600', color: colors.text.primary, marginBottom: spacing.sm },
   toggleRow:   { flexDirection: 'row', gap: spacing.sm },

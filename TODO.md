@@ -24,6 +24,7 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - falha terminal de refresh agora limpa `SecureStore`, sessão Zustand e `eventoAtivo`
 - `eventoAtivo` já foi centralizado em hook compartilhado e reaproveitado na área de pessoas e na portaria
 - check-in, missões, status do evento e notificações já usam contexto operacional compartilhado
+- elegibilidade do check-in agora é resolvida em contexto compartilhado com motivo de bloqueio e aviso explícito
 - perfil do participante já usa hook compartilhado com sincronização de `/me` para o store local
 
 ## Pendências atuais
@@ -36,6 +37,7 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - [ ] validar funcionalmente o caso reportado em campo:
   - botão de check-in aparece desabilitado para civis
   - confirmar se o app já passa a receber `eventoAtivo` e `checkinEstado` corretamente depois do ajuste no backend
+  - confirmar a nova mensagem de bloqueio/aviso quando o estado não puder ser confirmado
   - validar em dispositivo e com base real de civis/legendários
 - [ ] decidir se o fallback `data.data.voluntario` em `checkin.service.ts` pode ser removido ou se continua como compatibilidade temporária de API
 - [ ] revisar nomes internos residuais e compatibilidades finais de nomenclatura

@@ -15,6 +15,13 @@ export interface OperationalAlert {
   tagColor: string;
 }
 
+export interface CheckinAvailability {
+  canRegisterIn: boolean;
+  canRegisterOut: boolean;
+  blockingReason: string | null;
+  warning: string | null;
+}
+
 interface UseOperationalContextOptions {
   withCheckinState?: boolean;
   withMissions?: boolean;
@@ -77,6 +84,58 @@ function buildOperationalAlerts(
   return alerts;
 }
 
+function resolveCheckinAvailability(
+  fase: string | undefined,
+  estado: 'IN' | 'OUT' | null,
+  isLoadingEvento: boolean,
+  isLoadingEstado: boolean,
+  hasEventoAtivo: boolean,
+  hasEstadoError: boolean,
+): CheckinAvailability {
+  if (isLoadingEvento || isLoadingEstado) {
+    return {
+      canRegisterIn: false,
+      canRegisterOut: false,
+      blockingReason: 'Verificando sua situação operacional no evento.',
+      warning: null,
+    };
+  }
+
+  if (!hasEventoAtivo) {
+    return {
+      canRegisterIn: false,
+      canRegisterOut: false,
+      blockingReason: 'Você precisa estar vinculado a um evento ativo para usar o check-in.',
+      warning: null,
+    };
+  }
+
+  if (fase === 'encerrado') {
+    return {
+      canRegisterIn: false,
+      canRegisterOut: false,
+      blockingReason: 'Este evento foi encerrado. O check-in não está mais disponível.',
+      warning: null,
+    };
+  }
+
+  if (hasEstadoError || estado === null) {
+    return {
+      canRegisterIn: true,
+      canRegisterOut: true,
+      blockingReason: null,
+      warning: 'Não foi possível confirmar sua situação atual. Você ainda pode tentar registrar e o backend validará o estado correto.',
+    };
+  }
+
+  return {
+    canRegisterIn: estado !== 'IN',
+    canRegisterOut: estado !== 'OUT',
+    blockingReason: null,
+    warning: null,
+  };
+}
+
 export function useOperationalContext(options: UseOperationalContextOptions = {}) {
   const {
     withCheckinState = false,
@@ -109,7 +168,18 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
 
   const missoes = missoesQuery.data ?? [];
   const alocacoes = alocacoesQuery.data ?? null;
-  const checkinEstado = estadoQuery.data?.estado ?? 'OUT';
+  const checkinEstado = estadoQuery.data?.estado ?? null;
+  const checkinAvailability = useMemo(
+    () => resolveCheckinAvailability(
+      eventoAtivo?.fase,
+      checkinEstado,
+      isLoadingEvento,
+      estadoQuery.isLoading,
+      !!eventoAtivo,
+      estadoQuery.isError,
+    ),
+    [checkinEstado, estadoQuery.isError, estadoQuery.isLoading, eventoAtivo, isLoadingEvento],
+  );
 
   const alerts = useMemo(
     () => buildOperationalAlerts(eventoAtivo?.fase, eventoAtivo?.nome, missoes),
@@ -121,6 +191,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     isLoadingEvento,
     refetchEvento,
     checkinEstado,
+    checkinAvailability,
     checkinEstadoQuery: estadoQuery,
     missoes,
     missoesQuery,
