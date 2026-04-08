@@ -170,10 +170,10 @@ const styles = StyleSheet.create({
   compactTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
     minHeight: 38,
     maxWidth: '100%',
-    borderRadius: 999,
+    justifyContent: 'space-between',
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background.surface,
@@ -181,10 +181,11 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
   },
   compactValue: {
-    flexShrink: 1,
+    flex: 1,
     color: colors.text.primary,
     fontSize: 14,
     fontWeight: '700',
+    marginRight: spacing.sm,
   },
   title: {
     fontSize: 11,

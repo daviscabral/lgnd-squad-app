@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.elevated,
     paddingLeft: 92,
     paddingRight: spacing.lg,
-    paddingTop: spacing.md,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
     gap: spacing.xs,
   },
