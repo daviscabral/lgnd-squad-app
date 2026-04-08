@@ -7,6 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
+  Image,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
@@ -22,6 +23,8 @@ import { spacing } from '@/theme/spacing';
 import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/store/auth.store';
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
+
+const squadLogo = require('../../../assets/logo.png');
 
 // ── Validation ────────────────────────────────────────────────────
 
@@ -87,9 +90,7 @@ export function LoginScreen() {
       >
         {/* Logo / Brand */}
         <View style={styles.brand}>
-          <View style={styles.emblem}>
-            <Text style={styles.emblemText}>FIRE</Text>
-          </View>
+          <Image source={squadLogo} style={styles.logo} resizeMode="contain" />
           <Text style={styles.title}>LGND Squad</Text>
           <Text style={styles.subtitle}>Força Imediata de Resgate Espiritual</Text>
         </View>
@@ -180,22 +181,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xxl,
   },
-  emblem: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logo: {
+    width: 220,
+    height: 220,
     marginBottom: spacing.md,
-    borderWidth: 3,
-    borderColor: 'rgba(200,16,46,0.35)',
-  },
-  emblemText: {
-    color: colors.text.primary,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 2,
   },
   title: {
     fontSize: 26,
