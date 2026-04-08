@@ -6,6 +6,7 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
@@ -17,6 +18,37 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { api } from '@/services/api';
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'Administrador',
+  admin_fire: 'Admin FIRE',
+  portaria: 'Portaria',
+  fire: 'FIRE',
+  voluntario: 'Pessoa',
+  civil: 'Civil',
+  legendario: 'Legendário',
+};
+
+const ROLE_PRIORITY = ['admin', 'admin_fire', 'portaria', 'fire', 'legendario', 'civil', 'voluntario'] as const;
+
+function resolveDisplayRole(roles: string[] | undefined, fallback: string): string {
+  const allRoles = roles?.length ? roles : [fallback];
+
+  for (const currentRole of ROLE_PRIORITY) {
+    if (allRoles.includes(currentRole)) {
+      return ROLE_LABELS[currentRole] ?? currentRole;
+    }
+  }
+
+  return ROLE_LABELS[fallback] ?? fallback;
+}
+
+function maskCpf(cpf: string): string {
+  const digits = cpf.replace(/\D/g, '');
+  if (digits.length !== 11) return cpf;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
 
 function faseLabel(fase: string): string {
   if (fase === 'em_andamento') return 'EM ANDAMENTO';
@@ -41,6 +73,29 @@ export function HomeScreen() {
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
+  const displayRole = resolveDisplayRole(participant?.roles, participant?.role ?? 'voluntario');
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Sair da conta',
+      'Deseja encerrar a sessão neste dispositivo?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sair',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api.post('/auth/logout');
+            } catch {
+              // segue mesmo se falhar
+            }
+            await logout();
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <ScrollView
@@ -56,7 +111,7 @@ export function HomeScreen() {
           <Text style={styles.headerLabel}>LGND SQUAD</Text>
           <Text style={styles.headerName}>{participant?.nome?.split(' ')[0] ?? '—'}</Text>
         </View>
-        <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
+        <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
           <Text style={styles.logoutText}>Sair</Text>
         </TouchableOpacity>
       </View>
@@ -121,6 +176,28 @@ export function HomeScreen() {
           </Text>
         </View>
       </Card>
+
+      {!!participant && (
+        <Card style={styles.profileCard}>
+          <Text style={styles.sectionLabel}>PARTICIPANTE</Text>
+
+          <View style={styles.profileHeader}>
+            <View style={styles.profileIdentity}>
+              <Text style={styles.profileName}>{participant.nome}</Text>
+              {!!participant.numero_legendario && (
+                <Text style={styles.profileLegend}>Nº {participant.numero_legendario}</Text>
+              )}
+            </View>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleBadgeText}>{displayRole}</Text>
+            </View>
+          </View>
+
+          {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
+          {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
+          {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
+        </Card>
+      )}
 
       {eventoAtivo && !estadoLoading && (
         <View style={styles.statusRow}>
@@ -208,8 +285,62 @@ const styles = StyleSheet.create({
     fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
   },
 
+  profileCard: { gap: spacing.sm },
+  sectionLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.text.muted,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  profileHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  profileIdentity: { flex: 1, gap: 4 },
+  profileName: { fontSize: 17, fontWeight: '700', color: colors.text.primary },
+  profileLegend: { fontSize: 13, fontWeight: '600', color: colors.brand.primary },
+  roleBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(200,16,46,0.12)',
+    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 2,
+  },
+  roleBadgeText: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1 },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  infoLabel: { fontSize: 13, color: colors.text.secondary },
+  infoValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.primary,
+    textAlign: 'right',
+    flex: 1,
+    marginLeft: spacing.md,
+  },
+
   statusRow:  { paddingVertical: spacing.sm },
   statusInfo: {
     fontSize: 13, color: colors.text.secondary, textAlign: 'center', lineHeight: 18,
   },
 });
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
+  );
+}

@@ -16,7 +16,6 @@ import { HomeScreen }          from '@/screens/pessoas/HomeScreen';
 import { CheckinScreen }       from '@/screens/pessoas/CheckinScreen';
 import { MissoesScreen }       from '@/screens/pessoas/MissoesScreen';
 import { NotificacoesScreen }  from '@/screens/pessoas/NotificacoesScreen';
-import { PerfilScreen }        from '@/screens/pessoas/PerfilScreen';
 
 // Portaria screens
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';
@@ -150,16 +149,6 @@ export function AppNavigator() {
           }}
         />
       )}
-      <Tab.Screen
-        name="Perfil"
-        component={PerfilScreen}
-        options={{
-          tabBarLabel: 'Perfil',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-circle" color={color} size={size} />
-          ),
-        }}
-      />
     </Tab.Navigator>
   );
 }
