@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EventSelector } from '@/components/ui/EventSelector';
@@ -48,7 +48,12 @@ export function FloatingOperationalHeader({
   };
 
   return (
-    <View style={[styles.wrap, { top: insets.top + spacing.sm }]}>
+    <View style={[styles.wrap, { paddingTop: insets.top }]}>
+      <Image
+        source={require('../../../assets/logo.png')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
       <View style={styles.container}>
         <View style={styles.row}>
           <View style={styles.userBlock}>
@@ -79,23 +84,30 @@ export function FloatingOperationalHeader({
   );
 }
 
-export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 104;
+export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 118;
 
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
+    left: 0,
+    right: 0,
     zIndex: 20,
   },
+  logo: {
+    position: 'absolute',
+    left: spacing.md,
+    top: spacing.sm,
+    width: 76,
+    height: 76,
+    zIndex: 2,
+  },
   container: {
-    backgroundColor: 'rgba(10, 12, 22, 0.94)',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
+    backgroundColor: 'rgba(10, 12, 22, 0.96)',
+    paddingLeft: 92,
+    paddingRight: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.xs,
   },
   row: {
     flexDirection: 'row',
@@ -108,17 +120,17 @@ const styles = StyleSheet.create({
   },
   userName: {
     color: colors.text.primary,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
   },
   logoutBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 2,
+    paddingVertical: 2,
+    paddingHorizontal: 0,
   },
   logoutText: {
-    color: colors.text.muted,
+    color: colors.text.secondary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   eventBlock: {
     flex: 1,
