@@ -82,7 +82,7 @@ export function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
+          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.sm, paddingBottom: insets.bottom + spacing.lg },
         ]}
       >
         {eventoAtivo && (

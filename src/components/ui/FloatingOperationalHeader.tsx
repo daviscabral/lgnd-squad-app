@@ -84,7 +84,7 @@ export function FloatingOperationalHeader({
   );
 }
 
-export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 118;
+export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 72;
 
 const styles = StyleSheet.create({
   wrap: {
@@ -92,12 +92,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 20,
+    backgroundColor: colors.background.elevated,
   },
   logo: {
     position: 'absolute',
     left: spacing.md,
-    width: 76,
-    height: 76,
+    width: 54,
+    height: 54,
     zIndex: 2,
   },
   container: {
