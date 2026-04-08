@@ -18,11 +18,27 @@ import { spacing } from '@/theme/spacing';
 
 const ROLE_LABELS: Record<string, string> = {
   admin:      'Administrador',
+  admin_fire: 'Admin FIRE',
   portaria:   'Portaria',
+  fire: 'FIRE',
   voluntario: 'Pessoa',
   civil: 'Civil',
   legendario: 'Legendário',
 };
+
+const ROLE_PRIORITY = ['admin', 'admin_fire', 'portaria', 'fire', 'legendario', 'civil', 'voluntario'] as const;
+
+function resolveDisplayRole(roles: string[] | undefined, fallback: string): string {
+  const allRoles = roles?.length ? roles : [fallback];
+
+  for (const currentRole of ROLE_PRIORITY) {
+    if (allRoles.includes(currentRole)) {
+      return ROLE_LABELS[currentRole] ?? currentRole;
+    }
+  }
+
+  return ROLE_LABELS[fallback] ?? fallback;
+}
 
 function maskCpf(cpf: string): string {
   const digits = cpf.replace(/\D/g, '');
@@ -66,6 +82,8 @@ export function PerfilScreen() {
 
   if (!user) return null;
 
+  const displayRole = resolveDisplayRole(user.roles, user.role);
+
   return (
     <ScrollView
       style={styles.scroll}
@@ -92,7 +110,7 @@ export function PerfilScreen() {
           )}
           <View style={styles.roleBadge}>
             <Text style={styles.roleBadgeText}>
-              {ROLE_LABELS[user.role] ?? user.role}
+              {displayRole}
             </Text>
           </View>
         </View>

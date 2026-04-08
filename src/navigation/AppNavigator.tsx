@@ -42,19 +42,25 @@ export function AppNavigator() {
   const { user } = useAuthStore();
   const role = user?.role ?? 'civil';
   const roles = user?.roles ?? [role];
+  const hasPortaria = roles.includes('portaria');
+  const hasAdmin = roles.includes('admin');
   const hasFire = roles.includes('fire') || roles.includes('admin_fire') || roles.includes('admin');
+  const hasPeopleArea = roles.some((currentRole) =>
+    ['admin', 'voluntario', 'civil', 'legendario', 'fire', 'admin_fire'].includes(currentRole),
+  );
+  const isPortariaOnly = hasPortaria && !hasPeopleArea && !hasAdmin;
 
   const { eventoAtivo } = useEventoStore();
   const { data: missoes = [] } = useQuery({
     queryKey: ['me', 'missoes', eventoAtivo?.id],
     queryFn: () => meService.missoes(eventoAtivo?.id),
-    enabled: !!eventoAtivo,
+    enabled: hasPeopleArea && !!eventoAtivo,
     staleTime: 60_000,
   });
   const pendingCount = missoes.filter((m) => m.status === 'ATIVA').length;
   const notifBadge = pendingCount > 0 ? String(pendingCount) : undefined;
 
-  if (role === 'portaria') {
+  if (isPortariaOnly) {
     return (
       <Tab.Navigator
         screenOptions={{
