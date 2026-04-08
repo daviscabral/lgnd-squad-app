@@ -9,11 +9,11 @@ import { meService } from '@/services/me.service';
 import { colors } from '@/theme/colors';
 
 // People screens
-import { HomeScreen }          from '@/screens/voluntario/HomeScreen';
-import { CheckinScreen }       from '@/screens/voluntario/CheckinScreen';
-import { MissoesScreen }       from '@/screens/voluntario/MissoesScreen';
-import { NotificacoesScreen }  from '@/screens/voluntario/NotificacoesScreen';
-import { PerfilScreen }        from '@/screens/voluntario/PerfilScreen';
+import { HomeScreen }          from '@/screens/pessoas/HomeScreen';
+import { CheckinScreen }       from '@/screens/pessoas/CheckinScreen';
+import { MissoesScreen }       from '@/screens/pessoas/MissoesScreen';
+import { NotificacoesScreen }  from '@/screens/pessoas/NotificacoesScreen';
+import { PerfilScreen }        from '@/screens/pessoas/PerfilScreen';
 
 // Portaria screens
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';

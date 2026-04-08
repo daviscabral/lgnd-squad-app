@@ -19,7 +19,7 @@ import { spacing } from '@/theme/spacing';
 const ROLE_LABELS: Record<string, string> = {
   admin:      'Administrador',
   portaria:   'Portaria',
-  voluntario: 'Voluntário',
+  voluntario: 'Pessoa',
   civil: 'Civil',
   legendario: 'Legendário',
 };
