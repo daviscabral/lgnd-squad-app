@@ -267,4 +267,32 @@ POST  /api/v1/checkin
 POST  /api/v1/portaria/lookup
 POST  /api/v1/portaria/lookup-manual
 POST  /api/v1/portaria/checkin
+
+GET   /api/v1/public/eventos
+POST  /api/v1/public/cadastro-civil
 ```
+
+---
+
+## Atualizacao 2026-04-08
+
+### Entregue
+
+- [x] fluxo de cadastro pelo app para:
+  - [x] civil legendario
+  - [x] civil nao legendario
+- [x] telas de cadastro dentro do `AuthNavigator`
+- [x] listagem de eventos ativos publica para onboarding
+- [x] login automatico apos cadastro concluido
+
+### Pendencias validas
+
+- [ ] validar em aparelho o onboarding completo:
+  - cadastro
+  - login automatico
+  - check-in
+  - missoes
+- [ ] decidir se o app vai capturar tambem no onboarding:
+  - uploads
+  - documento secundario
+  - campos complementares de perfil

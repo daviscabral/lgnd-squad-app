@@ -148,6 +148,24 @@ export function LoginScreen() {
           >
             <Text style={styles.forgotText}>Esqueci minha senha</Text>
           </TouchableOpacity>
+
+          <View style={styles.registerBlock}>
+            <Text style={styles.registerTitle}>Primeiro acesso</Text>
+            <View style={styles.registerActions}>
+              <Button
+                label="Civil Legendário"
+                variant="secondary"
+                onPress={() => navigation.navigate('RegisterLegendario', { tipoCivil: 'legendario' })}
+                fullWidth
+              />
+              <Button
+                label="Civil Não Legendário"
+                variant="ghost"
+                onPress={() => navigation.navigate('RegisterNaoLegendario', { tipoCivil: 'nao_legendario' })}
+                fullWidth
+              />
+            </View>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -204,5 +222,22 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     fontSize: 14,
     textDecorationLine: 'underline',
+  },
+  registerBlock: {
+    marginTop: spacing.md,
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  registerTitle: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  registerActions: {
+    gap: spacing.sm,
   },
 });
