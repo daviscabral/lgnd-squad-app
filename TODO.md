@@ -14,6 +14,20 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - [x] Fase 5 — Telas do MVP integradas
 - [ ] Fase 6 — Validação e edge cases
 
+## Estado consolidado
+
+- navegação principal já usa `src/screens/pessoas`
+- app já aceita `role` e `roles` com `civil`, `legendario`, `voluntario`, `portaria`, `admin`, `admin_fire`, `fire`
+- lookups da portaria já normalizam payload para `pessoa`
+- acesso do app agora considera `roles[]` como fonte principal para liberar funcionalidades
+
+## Pendências atuais
+
+- [ ] revisar telas e textos residuais que ainda tratam pessoas como `voluntario`
+- [ ] revisar contratos menos usados da API para garantir que o app não dependa de payload legado além do fallback controlado em portaria
+- [ ] validar se o modo `portaria` deve continuar exclusivo por `roles[]` ou se haverá combinações de navegação híbrida
+- [ ] executar revisão estrutural do app com o mesmo rigor aplicado ao backend e consolidar o que ainda vale deste plano
+
 ---
 
 ## Fase 1 — Fundação do backend API ✅
@@ -83,7 +97,7 @@ src/
 │   ├── auth/
 │   │   ├── LoginScreen.tsx
 │   │   └── ForgotPasswordScreen.tsx
-│   ├── voluntario/
+│   ├── pessoas/
 │   │   ├── HomeScreen.tsx       ← credencial QR + banner de fase do evento
 │   │   ├── CheckinScreen.tsx    ← self-checkin, bloqueado se evento encerrado
 │   │   ├── MissoesScreen.tsx    ← missões pessoais + missões da equipe
