@@ -80,7 +80,7 @@ export function FloatingOperationalHeader({
   );
 }
 
-export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 72;
+export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 92;
 
 const styles = StyleSheet.create({
   wrap: {
@@ -113,6 +113,7 @@ const styles = StyleSheet.create({
   },
   userBlock: {
     flex: 1,
+    paddingLeft: 10,
   },
   userName: {
     color: colors.text.primary,
@@ -122,6 +123,7 @@ const styles = StyleSheet.create({
   logoutBtn: {
     paddingVertical: 2,
     paddingHorizontal: 0,
+    paddingRight: 10,
   },
   logoutText: {
     color: colors.text.secondary,
