@@ -90,7 +90,12 @@ export function CheckinScreen() {
       });
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível registrar. Tente novamente.';
+      const responseData = err?.response?.data;
+      const msg =
+        responseData?.error?.message ??
+        (typeof responseData === 'string' ? responseData.slice(0, 220) : null) ??
+        err?.message ??
+        'Não foi possível registrar. Tente novamente.';
       Alert.alert('Erro', msg);
     },
   });

@@ -91,8 +91,6 @@ export function LoginScreen() {
         {/* Logo / Brand */}
         <View style={styles.brand}>
           <Image source={squadLogo} style={styles.logo} resizeMode="contain" />
-          <Text style={styles.title}>LGND Squad</Text>
-          <Text style={styles.subtitle}>Força Imediata de Resgate Espiritual</Text>
         </View>
 
         {/* Form */}
