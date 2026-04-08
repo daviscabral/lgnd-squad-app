@@ -33,6 +33,7 @@ export function useActiveEvento() {
   useEffect(() => {
     const activeList = eventosQuery.data ?? [];
     const resolvedActive = eventoQuery.data ?? null;
+    const currentSelectionStillAvailable = eventoAtivo && activeList.some((evento) => evento.id === eventoAtivo.id);
 
     if (!activeList.length) {
       if (eventoAtivo !== null) {
@@ -41,14 +42,14 @@ export function useActiveEvento() {
       return;
     }
 
-    if (resolvedActive) {
-      if (eventoAtivo?.id !== resolvedActive.id) {
-        setEventoAtivo(resolvedActive);
-      }
+    if (currentSelectionStillAvailable) {
       return;
     }
 
-    if (eventoAtivo && activeList.some((evento) => evento.id === eventoAtivo.id)) {
+    if (resolvedActive && activeList.some((evento) => evento.id === resolvedActive.id)) {
+      if (eventoAtivo?.id !== resolvedActive.id) {
+        setEventoAtivo(resolvedActive);
+      }
       return;
     }
 
