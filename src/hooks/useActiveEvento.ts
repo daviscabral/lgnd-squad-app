@@ -8,8 +8,11 @@ export function useActiveEvento() {
   const {
     eventoAtivo,
     eventosDisponiveis,
+    preferredEventoId,
+    preferredEventoLoaded,
     setEventoAtivo,
     setEventosDisponiveis,
+    restorePreferredEvento,
   } = useEventoStore();
 
   const eventoQuery = useQuery({
@@ -25,6 +28,12 @@ export function useActiveEvento() {
   });
 
   useEffect(() => {
+    if (!preferredEventoLoaded) {
+      void restorePreferredEvento();
+    }
+  }, [preferredEventoLoaded, restorePreferredEvento]);
+
+  useEffect(() => {
     if (eventosQuery.data !== undefined) {
       setEventosDisponiveis(eventosQuery.data);
     }
@@ -34,10 +43,13 @@ export function useActiveEvento() {
     const activeList = eventosQuery.data ?? [];
     const resolvedActive = eventoQuery.data ?? null;
     const currentSelectionStillAvailable = eventoAtivo && activeList.some((evento) => evento.id === eventoAtivo.id);
+    const preferredEvent = preferredEventoId
+      ? activeList.find((evento) => evento.id === preferredEventoId) ?? null
+      : null;
 
     if (!activeList.length) {
       if (eventoAtivo !== null) {
-        setEventoAtivo(null);
+        void setEventoAtivo(null);
       }
       return;
     }
@@ -46,15 +58,22 @@ export function useActiveEvento() {
       return;
     }
 
-    if (resolvedActive && activeList.some((evento) => evento.id === resolvedActive.id)) {
-      if (eventoAtivo?.id !== resolvedActive.id) {
-        setEventoAtivo(resolvedActive);
+    if (preferredEvent) {
+      if (eventoAtivo?.id !== preferredEvent.id) {
+        void setEventoAtivo(preferredEvent);
       }
       return;
     }
 
-    setEventoAtivo(activeList[0] ?? null);
-  }, [eventoAtivo, eventoQuery.data, eventosQuery.data, setEventoAtivo]);
+    if (resolvedActive && activeList.some((evento) => evento.id === resolvedActive.id)) {
+      if (eventoAtivo?.id !== resolvedActive.id) {
+        void setEventoAtivo(resolvedActive);
+      }
+      return;
+    }
+
+    void setEventoAtivo(activeList[0] ?? null);
+  }, [eventoAtivo, eventoQuery.data, eventosQuery.data, preferredEventoId, setEventoAtivo]);
 
   return {
     eventoAtivo: eventoAtivo ?? eventoQuery.data ?? eventosQuery.data?.[0] ?? null,
