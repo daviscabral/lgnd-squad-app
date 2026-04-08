@@ -130,9 +130,6 @@ export function HomeScreen() {
       <Card style={styles.credencial}>
         <View style={styles.credencialHeader}>
           <View style={styles.credencialBrand}>
-            <View style={styles.fireEmblem}>
-              <Text style={styles.fireEmblemText}>FIRE</Text>
-            </View>
             <View>
               <Text style={styles.credencialTitle}>LGND SQUAD</Text>
               <Text style={styles.credencialSubtitle}>CREDENCIAL OPERACIONAL</Text>
@@ -143,61 +140,49 @@ export function HomeScreen() {
 
         <View style={styles.divider} />
 
-        <View style={styles.pessoaInfo}>
-          <View style={styles.pessoaInfoLeft}>
-            <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
-            {!!participant?.numero_legendario && (
-              <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
-            )}
-            {!!participant?.profissao && (
-              <Text style={styles.pessoaProfissao}>{participant.profissao}</Text>
-            )}
-          </View>
-
-          <View style={styles.qrContainer}>
-            {qrCodeQuery.isLoading || !qrCode ? (
-              <View style={styles.qrPlaceholder}>
-                <ActivityIndicator color={colors.brand.primary} />
+        <View style={styles.credencialBody}>
+          <View style={styles.pessoaInfo}>
+            <View style={styles.pessoaInfoLeft}>
+              <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
+              {!!participant?.numero_legendario && (
+                <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
+              )}
+              <View style={styles.roleBadge}>
+                <Text style={styles.roleBadgeText}>{displayRole}</Text>
               </View>
-            ) : (
-              <QRCode
-                value={qrCode.payload}
-                size={96}
-                color={colors.text.primary}
-                backgroundColor={colors.background.surface}
-              />
-            )}
-          </View>
-        </View>
+            </View>
 
-        <View style={styles.credencialFooter}>
-          <Text style={styles.credencialFooterText}>
-            Apresente este QR code na portaria para registro de entrada e saída.
-          </Text>
-        </View>
-      </Card>
-
-      {!!participant && (
-        <Card style={styles.profileCard}>
-          <Text style={styles.sectionLabel}>PARTICIPANTE</Text>
-
-          <View style={styles.profileHeader}>
-            <View style={styles.profileIdentity}>
-              <Text style={styles.profileName}>{participant.nome}</Text>
-              {!!participant.numero_legendario && (
-                <Text style={styles.profileLegend}>Nº {participant.numero_legendario}</Text>
+            <View style={styles.qrContainer}>
+              {qrCodeQuery.isLoading || !qrCode ? (
+                <View style={styles.qrPlaceholder}>
+                  <ActivityIndicator color={colors.brand.primary} />
+                </View>
+              ) : (
+                <QRCode
+                  value={qrCode.payload}
+                  size={96}
+                  color={colors.text.primary}
+                  backgroundColor={colors.background.surface}
+                />
               )}
             </View>
-            <View style={styles.roleBadge}>
-              <Text style={styles.roleBadgeText}>{displayRole}</Text>
-            </View>
           </View>
 
-          {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
-          {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
-          {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
-        </Card>
-      )}
+          {!!participant && (
+            <View style={styles.infoBlock}>
+              {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
+              {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
+              {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
+            </View>
+          )}
+
+          <View style={styles.credencialFooter}>
+            <Text style={styles.credencialFooterText}>
+              Apresente este QR code na portaria para registro de entrada e saída.
+            </Text>
+          </View>
+        </View>
+      </Card>
 
       {eventoAtivo && !estadoLoading && (
         <View style={styles.statusRow}>
@@ -243,6 +228,7 @@ const styles = StyleSheet.create({
   eventoNome: { fontSize: 15, fontWeight: '600', color: colors.text.primary, marginTop: 2 },
 
   credencial: { gap: spacing.md },
+  credencialBody: { gap: spacing.md },
 
   credencialHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -277,6 +263,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   qrPlaceholder: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
+  infoBlock: { gap: 0 },
 
   credencialFooter: {
     borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm,
@@ -285,24 +272,6 @@ const styles = StyleSheet.create({
     fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
   },
 
-  profileCard: { gap: spacing.sm },
-  sectionLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.text.muted,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  profileHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  profileIdentity: { flex: 1, gap: 4 },
-  profileName: { fontSize: 17, fontWeight: '700', color: colors.text.primary },
-  profileLegend: { fontSize: 13, fontWeight: '600', color: colors.brand.primary },
   roleBadge: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(200,16,46,0.12)',
