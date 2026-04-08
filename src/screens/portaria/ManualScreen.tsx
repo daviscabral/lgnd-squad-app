@@ -60,8 +60,7 @@ export function ManualScreen() {
         usuario_id: pessoa.id,
         evento_id: eventoAtivo.id,
         tipo,
-        role: pessoa.role,
-      } as any);
+      });
     },
     onSuccess: (_, tipo) => {
       setLastCheckin(tipo);

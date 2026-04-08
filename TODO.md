@@ -38,7 +38,7 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
   - confirmar se o app já passa a receber `eventoAtivo` e `checkinEstado` corretamente depois do ajuste no backend
   - validar em dispositivo e com base real de civis/legendários
 - [ ] decidir se o fallback `data.data.voluntario` em `checkin.service.ts` pode ser removido ou se continua como compatibilidade temporária de API
-- [ ] revisar nomes internos residuais (`volLegend`, `volNome`, `ROLE_LABELS.voluntario`) para decidir se são apenas detalhe técnico ou se merecem renomeação completa
+- [ ] revisar nomes internos residuais e compatibilidades finais de nomenclatura
 - [x] confirmar se `fire` e `admin_fire` devem continuar vendo a área de pessoas no app além da aba FIRE
   - decisão implementada: continuam com acesso híbrido à área de pessoas + aba FIRE
 - [ ] definir cobertura mínima automatizada do app
@@ -58,7 +58,7 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 
 - `auth.store.ts` ainda mantém `voluntario` no tipo de role por compatibilidade com backend
 - `checkin.service.ts` ainda aceita `data.data.voluntario` como fallback de payload
-- componentes de portaria ainda têm alguns nomes internos herdados, mas sem impacto funcional
+- a portaria já não envia campos residuais de `role` no payload de check-in
 - a decisão de produto para navegação híbrida (`portaria` + outro papel) já está implementada, mas ainda precisa validação funcional
 - o caso de check-in desabilitado para civis ainda precisa validação em base real após a correção do backend
 - o app ainda não tem suíte automatizada para capturar regressões de role, fluxo de check-in e portaria

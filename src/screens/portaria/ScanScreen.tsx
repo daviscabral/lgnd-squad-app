@@ -62,8 +62,7 @@ export function ScanScreen() {
         usuario_id: scanState.pessoa.id,
         evento_id: eventoAtivo!.id,
         tipo,
-        role: scanState.pessoa.role,
-      } as any);
+      });
     },
     onSuccess: (_, tipo) => {
       const nome = scanState.type === 'found' ? scanState.pessoa.nome : '';
