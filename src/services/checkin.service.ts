@@ -24,7 +24,7 @@ export interface CheckinResponse {
 }
 
 export interface PortariaLookupResponse {
-  voluntario: {
+  pessoa: {
     id: number;
     nome: string;
     cpf: string;
@@ -57,17 +57,21 @@ export const checkinService = {
   },
 
   async lookupQr(qrPayload: string): Promise<PortariaLookupResponse> {
-    const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse }>('/portaria/lookup', {
+    const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse & { voluntario?: PortariaLookupResponse['pessoa'] } }>('/portaria/lookup', {
       payload: qrPayload,
     });
-    return data.data;
+    return {
+      pessoa: data.data.pessoa ?? data.data.voluntario!,
+    };
   },
 
   async lookupManual(termo: string): Promise<PortariaLookupResponse> {
-    const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse }>('/portaria/lookup-manual', {
+    const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse & { voluntario?: PortariaLookupResponse['pessoa'] } }>('/portaria/lookup-manual', {
       termo,
     });
-    return data.data;
+    return {
+      pessoa: data.data.pessoa ?? data.data.voluntario!,
+    };
   },
 
   async portariaCheckin(payload: PortariaCheckinPayload): Promise<CheckinResponse & { usuario_id: number }> {

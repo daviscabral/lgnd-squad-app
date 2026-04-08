@@ -20,6 +20,8 @@ const ROLE_LABELS: Record<string, string> = {
   admin:      'Administrador',
   portaria:   'Portaria',
   voluntario: 'Voluntário',
+  civil: 'Civil',
+  legendario: 'Legendário',
 };
 
 function maskCpf(cpf: string): string {

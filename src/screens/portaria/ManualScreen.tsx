@@ -32,7 +32,7 @@ type FormData = z.infer<typeof schema>;
 
 export function ManualScreen() {
   const { eventoAtivo, setEventoAtivo } = useEventoStore();
-  const [voluntario, setVoluntario] = useState<PortariaLookupResponse['voluntario'] | null>(null);
+  const [pessoa, setPessoa] = useState<PortariaLookupResponse['pessoa'] | null>(null);
   const [lastCheckin, setLastCheckin] = useState<'IN' | 'OUT' | null>(null);
 
   const { data: eventoAtivoData } = useQuery({
@@ -54,24 +54,25 @@ export function ManualScreen() {
   const lookupMutation = useMutation({
     mutationFn: ({ termo }: FormData) => checkinService.lookupManual(termo),
     onSuccess: (data) => {
-      setVoluntario(data.voluntario);
+      setPessoa(data.pessoa);
       setLastCheckin(null);
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Voluntário não encontrado.';
+      const msg = err?.response?.data?.error?.message ?? 'Pessoa não encontrada.';
       Alert.alert('Não encontrado', msg);
-      setVoluntario(null);
+      setPessoa(null);
     },
   });
 
   const checkinMutation = useMutation({
     mutationFn: (tipo: 'IN' | 'OUT') => {
-      if (!voluntario || !eventoAtivo) throw new Error('missing data');
+      if (!pessoa || !eventoAtivo) throw new Error('missing data');
       return checkinService.portariaCheckin({
-        usuario_id: voluntario.id,
+        usuario_id: pessoa.id,
         evento_id: eventoAtivo.id,
         tipo,
-      });
+        role: pessoa.role,
+      } as any);
     },
     onSuccess: (_, tipo) => {
       setLastCheckin(tipo);
@@ -83,7 +84,7 @@ export function ManualScreen() {
   });
 
   const clearResult = () => {
-    setVoluntario(null);
+    setPessoa(null);
     setLastCheckin(null);
     resetForm();
   };
@@ -124,21 +125,21 @@ export function ManualScreen() {
         />
 
         {/* Result */}
-        {voluntario && (
+        {pessoa && (
           <Card style={styles.resultCard}>
             <View style={styles.resultHeader}>
               <MaterialCommunityIcons name="account-check" size={22} color={colors.status.active} />
-              <Text style={styles.resultTitle}>Voluntário encontrado</Text>
+              <Text style={styles.resultTitle}>Pessoa encontrada</Text>
             </View>
 
             <View style={styles.divider} />
 
-            <Text style={styles.volNome}>{voluntario.nome}</Text>
-            {!!voluntario.numero_legendario && (
-              <Text style={styles.volLegend}>Nº {voluntario.numero_legendario}</Text>
+            <Text style={styles.volNome}>{pessoa.nome}</Text>
+            {!!pessoa.numero_legendario && (
+              <Text style={styles.volLegend}>Nº {pessoa.numero_legendario}</Text>
             )}
-            {!!voluntario.profissao && (
-              <Text style={styles.volProfissao}>{voluntario.profissao}</Text>
+            {!!pessoa.profissao && (
+              <Text style={styles.volProfissao}>{pessoa.profissao}</Text>
             )}
 
             {/* Checkin feedback */}

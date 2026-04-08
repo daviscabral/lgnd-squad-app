@@ -8,7 +8,7 @@ import { useEventoStore } from '@/store/evento.store';
 import { meService } from '@/services/me.service';
 import { colors } from '@/theme/colors';
 
-// Volunteer screens
+// People screens
 import { HomeScreen }          from '@/screens/voluntario/HomeScreen';
 import { CheckinScreen }       from '@/screens/voluntario/CheckinScreen';
 import { MissoesScreen }       from '@/screens/voluntario/MissoesScreen';
@@ -40,7 +40,7 @@ const tabBarLabelStyle = {
 
 export function AppNavigator() {
   const { user } = useAuthStore();
-  const role = user?.role ?? 'voluntario';
+  const role = user?.role ?? 'civil';
   const roles = user?.roles ?? [role];
   const hasFire = roles.includes('fire') || roles.includes('admin_fire') || roles.includes('admin');
 
@@ -89,7 +89,7 @@ export function AppNavigator() {
     );
   }
 
-  // Default: voluntario (admin also uses this for now)
+  // Default: area comum de pessoas (admin also uses this for now)
   return (
     <Tab.Navigator
       screenOptions={{

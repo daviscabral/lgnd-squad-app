@@ -23,7 +23,7 @@ import { spacing } from '@/theme/spacing';
 
 type ScanState =
   | { type: 'idle' }
-  | { type: 'found'; voluntario: PortariaLookupResponse['voluntario'] }
+  | { type: 'found'; pessoa: PortariaLookupResponse['pessoa'] }
   | { type: 'success'; tipo: 'IN' | 'OUT'; nome: string };
 
 export function ScanScreen() {
@@ -57,7 +57,7 @@ export function ScanScreen() {
   const lookupMutation = useMutation({
     mutationFn: checkinService.lookupQr,
     onSuccess: (data) => {
-      setScanState({ type: 'found', voluntario: data.voluntario });
+      setScanState({ type: 'found', pessoa: data.pessoa });
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'QR code não reconhecido.';
@@ -69,15 +69,16 @@ export function ScanScreen() {
 
   const checkinMutation = useMutation({
     mutationFn: (tipo: 'IN' | 'OUT') => {
-      if (scanState.type !== 'found') throw new Error('no volunteer');
+      if (scanState.type !== 'found') throw new Error('no person');
       return checkinService.portariaCheckin({
-        usuario_id: scanState.voluntario.id,
+        usuario_id: scanState.pessoa.id,
         evento_id: eventoAtivo!.id,
         tipo,
-      });
+        role: scanState.pessoa.role,
+      } as any);
     },
     onSuccess: (_, tipo) => {
-      const nome = scanState.type === 'found' ? scanState.voluntario.nome : '';
+      const nome = scanState.type === 'found' ? scanState.pessoa.nome : '';
       setScanState({ type: 'success', tipo, nome });
     },
     onError: (err: any) => {
@@ -140,7 +141,7 @@ export function ScanScreen() {
           >
             <View style={styles.overlay}>
               <View style={styles.scanFrame} />
-              <Text style={styles.scanHint}>Aponte para o QR code do voluntário</Text>
+              <Text style={styles.scanHint}>Aponte para o QR code da pessoa</Text>
             </View>
           </CameraView>
         </View>
@@ -159,15 +160,15 @@ export function ScanScreen() {
           <Card style={styles.volCard}>
             <View style={styles.volHeader}>
               <MaterialCommunityIcons name="account-check" size={28} color={colors.status.active} />
-              <Text style={styles.volEncontrado}>Voluntário identificado</Text>
+              <Text style={styles.volEncontrado}>Pessoa identificada</Text>
             </View>
             <View style={styles.divider} />
-            <Text style={styles.volNome}>{scanState.voluntario.nome}</Text>
-            {!!scanState.voluntario.numero_legendario && (
-              <Text style={styles.volLegend}>Nº {scanState.voluntario.numero_legendario}</Text>
+            <Text style={styles.volNome}>{scanState.pessoa.nome}</Text>
+            {!!scanState.pessoa.numero_legendario && (
+              <Text style={styles.volLegend}>Nº {scanState.pessoa.numero_legendario}</Text>
             )}
-            {!!scanState.voluntario.profissao && (
-              <Text style={styles.volProfissao}>{scanState.voluntario.profissao}</Text>
+            {!!scanState.pessoa.profissao && (
+              <Text style={styles.volProfissao}>{scanState.pessoa.profissao}</Text>
             )}
           </Card>
 

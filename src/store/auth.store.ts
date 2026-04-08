@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 
-export type UserRole = 'admin' | 'portaria' | 'voluntario' | 'admin_fire' | 'fire';
+export type UserRole = 'admin' | 'portaria' | 'voluntario' | 'civil' | 'legendario' | 'admin_fire' | 'fire';
 
 export interface AuthUser {
   id: number;
