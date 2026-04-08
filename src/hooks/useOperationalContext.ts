@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { useActiveEvento } from '@/hooks/useActiveEvento';
-import { meService, Missao, AlocacoesResponse } from '@/services/me.service';
+import { meService, Missao, AlocacoesResponse, MissionJoinState } from '@/services/me.service';
 import { checkinService } from '@/services/checkin.service';
 
 export interface OperationalAlert {
@@ -26,6 +26,7 @@ interface UseOperationalContextOptions {
   withCheckinState?: boolean;
   withMissions?: boolean;
   withAllocations?: boolean;
+  withMissionJoin?: boolean;
 }
 
 function buildOperationalAlerts(
@@ -141,6 +142,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     withCheckinState = false,
     withMissions = false,
     withAllocations = false,
+    withMissionJoin = false,
   } = options;
   const { eventoAtivo, isLoadingEvento, refetchEvento } = useActiveEvento();
 
@@ -166,8 +168,16 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     staleTime: 30_000,
   });
 
+  const missionJoinQuery = useQuery({
+    queryKey: ['me', 'ingresso-missao', eventoAtivo?.id],
+    queryFn: () => meService.ingressoMissao(eventoAtivo?.id),
+    enabled: withMissionJoin && !!eventoAtivo,
+    staleTime: 30_000,
+  });
+
   const missoes = missoesQuery.data ?? [];
   const alocacoes = alocacoesQuery.data ?? null;
+  const missionJoin = missionJoinQuery.data ?? null;
   const checkinEstado = estadoQuery.data?.estado ?? null;
   const checkinAvailability = useMemo(
     () => resolveCheckinAvailability(
@@ -197,6 +207,8 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     missoesQuery,
     alocacoes: alocacoes as AlocacoesResponse | null,
     alocacoesQuery,
+    missionJoin: missionJoin as MissionJoinState | null,
+    missionJoinQuery,
     alerts,
     pendingMissionCount: missoes.filter((missao) => missao.status === 'ATIVA').length,
   };

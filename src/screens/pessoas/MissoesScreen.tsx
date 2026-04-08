@@ -5,25 +5,55 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  Alert,
+  TouchableOpacity,
 } from 'react-native';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext } from '@/hooks/useOperationalContext';
-import { Alocacao, Missao } from '@/services/me.service';
+import { Alocacao, Missao, TeamOption, ShiftOption, meService } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { useState } from 'react';
 
 export function MissoesScreen() {
-  const { eventoAtivo, alocacoes, alocacoesQuery, missoes } = useOperationalContext({
+  const queryClient = useQueryClient();
+  const [selectedEquipeId, setSelectedEquipeId] = useState<number | null>(null);
+  const [selectedTurnoId, setSelectedTurnoId] = useState<number | null>(null);
+  const [observacoes, setObservacoes] = useState('');
+
+  const { eventoAtivo, alocacoes, alocacoesQuery, missoes, missionJoin, missionJoinQuery } = useOperationalContext({
     withAllocations: true,
     withMissions: true,
+    withMissionJoin: true,
   });
   const isLoading = alocacoesQuery.isLoading;
   const error = alocacoesQuery.error;
   const data = alocacoes;
   const missoesData = missoes;
+  const request = missionJoin?.solicitacao ?? null;
+
+  const requestMutation = useMutation({
+    mutationFn: () => meService.solicitarIngressoMissao({
+      evento_id: eventoAtivo!.id,
+      equipe_id: selectedEquipeId ?? undefined,
+      turno_id: selectedTurnoId ?? undefined,
+      observacoes: observacoes.trim() || undefined,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'ingresso-missao', eventoAtivo?.id] });
+      Alert.alert('Solicitação enviada', 'A coordenação vai analisar seu ingresso na missão e poderá alocar ou realocar conforme a necessidade.');
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar sua solicitação agora.';
+      Alert.alert('Erro', msg);
+    },
+  });
 
   return (
     <View style={styles.flex}>
@@ -63,6 +93,25 @@ export function MissoesScreen() {
               Para aparecer em "Minhas Missões", é necessário cadastro/alocação em equipe pela coordenação ou um fluxo futuro de autoingresso.
             </Text>
           </View>
+        )}
+
+        {!isLoading && eventoAtivo && data && data.alocacoes.length === 0 && (
+          <MissionJoinCard
+            request={request}
+            equipes={missionJoin?.equipes ?? []}
+            turnos={missionJoin?.turnos ?? []}
+            selectedEquipeId={selectedEquipeId}
+            selectedTurnoId={selectedTurnoId}
+            observacoes={observacoes}
+            loading={missionJoinQuery.isLoading || requestMutation.isPending}
+            onEquipeSelect={setSelectedEquipeId}
+            onTurnoSelect={setSelectedTurnoId}
+            onObservacoesChange={setObservacoes}
+            onSubmit={() => {
+              if (!eventoAtivo) return;
+              requestMutation.mutate();
+            }}
+          />
         )}
 
         {!isLoading && data?.alocacoes.map((aloc: Alocacao, idx: number) => (
@@ -161,6 +210,123 @@ function AlocacaoCard({
   );
 }
 
+function MissionJoinCard({
+  request,
+  equipes,
+  turnos,
+  selectedEquipeId,
+  selectedTurnoId,
+  observacoes,
+  loading,
+  onEquipeSelect,
+  onTurnoSelect,
+  onObservacoesChange,
+  onSubmit,
+}: {
+  request: { status: string; equipe_nome: string; turno_nome: string; observacoes: string } | null;
+  equipes: TeamOption[];
+  turnos: ShiftOption[];
+  selectedEquipeId: number | null;
+  selectedTurnoId: number | null;
+  observacoes: string;
+  loading: boolean;
+  onEquipeSelect: (id: number | null) => void;
+  onTurnoSelect: (id: number | null) => void;
+  onObservacoesChange: (value: string) => void;
+  onSubmit: () => void;
+}) {
+  const hasPendingRequest = request?.status === 'PENDENTE';
+
+  return (
+    <Card style={styles.joinCard}>
+      <View style={styles.sectionHeader}>
+        <MaterialCommunityIcons name="account-plus-outline" size={16} color={colors.brand.primary} />
+        <Text style={styles.sectionTitle}>INGRESSO NA MISSÃO</Text>
+      </View>
+
+      {request && (
+        <View style={styles.requestStatusBox}>
+          <Text style={styles.requestStatusTitle}>Status atual: {request.status}</Text>
+          {!!request.equipe_nome && (
+            <Text style={styles.requestStatusText}>Equipe solicitada: {request.equipe_nome}</Text>
+          )}
+          {!!request.turno_nome && (
+            <Text style={styles.requestStatusText}>Turno desejado: {request.turno_nome}</Text>
+          )}
+          {!!request.observacoes && (
+            <Text style={styles.requestStatusText}>Observações: {request.observacoes}</Text>
+          )}
+        </View>
+      )}
+
+      <Text style={styles.joinLabel}>Equipe desejada</Text>
+      <View style={styles.choiceList}>
+        {equipes.map((equipe) => (
+          <TouchableOpacity
+            key={equipe.id}
+            onPress={() => onEquipeSelect(selectedEquipeId === equipe.id ? null : equipe.id)}
+            style={[
+              styles.choiceChip,
+              selectedEquipeId === equipe.id && styles.choiceChipActive,
+            ]}
+            activeOpacity={0.8}
+          >
+            <Text style={[
+              styles.choiceChipText,
+              selectedEquipeId === equipe.id && styles.choiceChipTextActive,
+            ]}>
+              {equipe.nome}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {!!turnos.length && (
+        <>
+          <Text style={styles.joinLabel}>Turno desejado</Text>
+          <View style={styles.choiceList}>
+            {turnos.map((turno) => (
+              <TouchableOpacity
+                key={turno.id}
+                onPress={() => onTurnoSelect(selectedTurnoId === turno.id ? null : turno.id)}
+                style={[
+                  styles.choiceChip,
+                  selectedTurnoId === turno.id && styles.choiceChipActive,
+                ]}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.choiceChipText,
+                  selectedTurnoId === turno.id && styles.choiceChipTextActive,
+                ]}>
+                  {turno.nome}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
+
+      <Input
+        label="Observações"
+        placeholder="Ex.: posso apoiar à noite, tenho veículo, experiência em apoio..."
+        value={observacoes}
+        onChangeText={onObservacoesChange}
+        multiline
+        numberOfLines={3}
+        containerStyle={styles.noteInput}
+      />
+
+      <Button
+        label={hasPendingRequest ? 'ATUALIZAR SOLICITAÇÃO' : 'SOLICITAR INGRESSO'}
+        onPress={onSubmit}
+        loading={loading}
+        fullWidth
+      />
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   flex:    { flex: 1, backgroundColor: colors.background.primary },
   content: { padding: spacing.lg, gap: spacing.md },
@@ -181,6 +347,34 @@ const styles = StyleSheet.create({
     fontSize: 12, color: colors.text.muted, textAlign: 'center', lineHeight: 18,
     paddingHorizontal: spacing.xl,
   },
+  joinCard: { gap: spacing.md },
+  requestStatusBox: {
+    backgroundColor: 'rgba(245,166,35,0.10)',
+    borderWidth: 1,
+    borderColor: colors.status.standby,
+    borderRadius: 10,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  requestStatusTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
+  requestStatusText: { fontSize: 12, color: colors.text.secondary, lineHeight: 17 },
+  joinLabel: { fontSize: 12, fontWeight: '700', color: colors.text.secondary, textTransform: 'uppercase', letterSpacing: 1 },
+  choiceList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  choiceChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  choiceChipActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.16)',
+  },
+  choiceChipText: { color: colors.text.secondary, fontSize: 13, fontWeight: '600' },
+  choiceChipTextActive: { color: colors.text.primary },
+  noteInput: { marginTop: spacing.xs },
   errorText: { fontSize: 14, color: colors.status.critical },
 
   sectionHeader: {

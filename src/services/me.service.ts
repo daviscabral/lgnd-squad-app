@@ -20,9 +20,54 @@ export interface Missao {
   concluded_at: string | null;
 }
 
+export interface EventoOption {
+  id: number;
+  nome: string;
+}
+
+export interface TeamOption {
+  id: number;
+  nome: string;
+}
+
+export interface ShiftOption {
+  id: number;
+  nome: string;
+}
+
+export interface MissionJoinRequest {
+  id: number;
+  status: 'PENDENTE' | 'APROVADA' | 'REJEITADA' | 'CANCELADA';
+  equipe_id: number | null;
+  equipe_nome: string;
+  turno_id: number | null;
+  turno_nome: string;
+  observacoes: string;
+  resolvido_em: string | null;
+}
+
+export interface MissionJoinState {
+  evento: EventoOption | null;
+  alocado: boolean;
+  alocacao: {
+    equipe: string;
+    turno: string;
+  } | null;
+  solicitacao: MissionJoinRequest | null;
+  equipes: TeamOption[];
+  turnos: ShiftOption[];
+}
+
 export interface QrCodeResponse {
   payload: string;
   qr_code: string;
+}
+
+export interface MissionJoinPayload {
+  evento_id: number;
+  equipe_id?: number;
+  turno_id?: number;
+  observacoes?: string;
 }
 
 export const meService = {
@@ -46,5 +91,19 @@ export const meService = {
     const params = eventoId ? { evento_id: eventoId } : {};
     const { data } = await api.get<{ ok: boolean; data: { missoes: Missao[] } }>('/me/missoes', { params });
     return data.data.missoes;
+  },
+
+  async ingressoMissao(eventoId?: number): Promise<MissionJoinState> {
+    const params = eventoId ? { evento_id: eventoId } : {};
+    const { data } = await api.get<{ ok: boolean; data: MissionJoinState }>('/me/ingresso-missao', { params });
+    return data.data;
+  },
+
+  async solicitarIngressoMissao(payload: MissionJoinPayload): Promise<{ id: number; status: 'PENDENTE' }> {
+    const { data } = await api.post<{ ok: boolean; data: { id: number; status: 'PENDENTE' } }>(
+      '/me/ingresso-missao',
+      payload,
+    );
+    return data.data;
   },
 };
