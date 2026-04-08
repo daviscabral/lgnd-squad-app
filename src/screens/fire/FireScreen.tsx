@@ -10,6 +10,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { fireService, FireExercicioData, FireScanResult, FirePassage, FireStation } from '@/services/fire.service';
 import { extractStationCode } from '@/features/fire/extractStationCode';
+import { getNextStation } from '@/features/fire/getNextStation';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -192,6 +193,7 @@ export function FireScreen() {
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
   const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
+  const nextStation = getNextStation(stations, passages, open_passage ?? null);
 
   // ── Scan mode ─────────────────────────────────────────────────────────────
 
@@ -232,11 +234,15 @@ export function FireScreen() {
             <View style={styles.cameraOverlay}>
               <View style={styles.scanFrame} />
               <Text style={styles.scanHint}>Aponte para o QR code da estação</Text>
-              {open_passage && (
+              {nextStation && (
                 <View style={styles.currentStationBadge}>
-                  <MaterialCommunityIcons name="map-marker" size={14} color={colors.status.standby} />
+                  <MaterialCommunityIcons
+                    name={open_passage ? 'map-marker' : 'flag-checkered'}
+                    size={14}
+                    color={open_passage ? colors.status.standby : colors.brand.primary}
+                  />
                   <Text style={styles.currentStationText}>
-                    Em: {open_passage.station_nome ?? `Estação ${open_passage.station_id}`}
+                    {open_passage ? 'Em:' : 'Próxima:'} {nextStation.nome}
                   </Text>
                 </View>
               )}
@@ -333,6 +339,18 @@ export function FireScreen() {
               </Text>
             </View>
           )}
+          {nextStation && (
+            <View style={styles.nextStationRow}>
+              <MaterialCommunityIcons
+                name={open_passage ? 'flag-checkered' : 'map-marker-path'}
+                size={16}
+                color={colors.brand.primary}
+              />
+              <Text style={styles.nextStationLabel}>
+                {open_passage ? 'Próxima estação:' : 'Próxima estação atribuída:'} {nextStation.nome}
+              </Text>
+            </View>
+          )}
         </Card>
 
         {/* Progress */}
@@ -419,6 +437,8 @@ const styles = StyleSheet.create({
   statusPillText: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
   currentStationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
   currentStationLabel: { fontSize: 13, color: colors.status.standby },
+  nextStationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
+  nextStationLabel: { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
 
   // Progress
   progressHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.sm },
