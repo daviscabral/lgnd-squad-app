@@ -25,8 +25,28 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 
 - [ ] revisar telas e textos residuais que ainda tratam pessoas como `voluntario`
 - [ ] revisar contratos menos usados da API para garantir que o app não dependa de payload legado além do fallback controlado em portaria
-- [ ] validar se o modo `portaria` deve continuar exclusivo por `roles[]` ou se haverá combinações de navegação híbrida
-- [ ] executar revisão estrutural do app com o mesmo rigor aplicado ao backend e consolidar o que ainda vale deste plano
+- [x] validar que o modo `portaria` continua exclusivo por `roles[]`, com acesso híbrido liberando a área de pessoas quando houver outros papéis operacionais
+- [x] executar revisão estrutural do app com o mesmo rigor aplicado ao backend e consolidar o que ainda vale deste plano
+- [ ] decidir se o fallback `data.data.voluntario` em `checkin.service.ts` pode ser removido ou se continua como compatibilidade temporária de API
+- [ ] revisar nomes internos residuais (`volLegend`, `volNome`, `ROLE_LABELS.voluntario`) para decidir se são apenas detalhe técnico ou se merecem renomeação completa
+- [ ] confirmar se `fire` e `admin_fire` devem continuar vendo a área de pessoas no app além da aba FIRE
+
+## Revisão estrutural consolidada
+
+### O que já está coerente
+
+- `roles[]` é a fonte principal de acesso no app
+- `isPortariaOnly` já evita bloquear usuários com papéis combinados
+- a navegação principal já foi migrada para `src/screens/pessoas`
+- a portaria já normaliza o payload para `pessoa`
+- o perfil do usuário já resolve o rótulo visível a partir de `roles[]`
+
+### O que ainda merece atenção
+
+- `auth.store.ts` ainda mantém `voluntario` no tipo de role por compatibilidade com backend
+- `checkin.service.ts` ainda aceita `data.data.voluntario` como fallback de payload
+- componentes de portaria ainda têm nomes internos como `volNome`, `volLegend` e `volProfissao`
+- a decisão de produto para navegação híbrida (`portaria` + outro papel) já está implementada, mas ainda precisa validação funcional
 
 ---
 
