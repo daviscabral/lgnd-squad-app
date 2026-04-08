@@ -51,7 +51,7 @@ export function FloatingOperationalHeader({
     <View style={[styles.wrap, { paddingTop: insets.top }]}>
       <Image
         source={require('../../../assets/logo.png')}
-        style={styles.logo}
+        style={[styles.logo, { top: insets.top + 14 }]}
         resizeMode="contain"
       />
       <View style={styles.container}>
@@ -96,13 +96,12 @@ const styles = StyleSheet.create({
   logo: {
     position: 'absolute',
     left: spacing.md,
-    top: spacing.sm,
     width: 76,
     height: 76,
     zIndex: 2,
   },
   container: {
-    backgroundColor: 'rgba(10, 12, 22, 0.96)',
+    backgroundColor: colors.background.elevated,
     paddingLeft: 92,
     paddingRight: spacing.lg,
     paddingTop: spacing.md,
