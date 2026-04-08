@@ -9,6 +9,7 @@ import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { fireService, FireExercicioData, FireScanResult, FirePassage, FireStation } from '@/services/fire.service';
+import { extractStationCode } from '@/features/fire/extractStationCode';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -131,14 +132,11 @@ export function FireScreen() {
   const handleBarCode = useCallback(({ data: qrData }: { data: string }) => {
     if (scanPaused) return;
     setScanPaused(true);
-    // QR codes encode a URL with ?station=<code>; fall back to raw value for plain codes
-    let stationCode = qrData;
-    try {
-      const url = new URL(qrData);
-      const param = url.searchParams.get('station');
-      if (param) stationCode = param;
-    } catch {
-      // not a URL — use raw value as-is
+    const stationCode = extractStationCode(qrData);
+    if (!stationCode) {
+      setScanPaused(false);
+      Alert.alert('QR inválido', 'Não foi possível identificar o código da estação neste QR.');
+      return;
     }
     scanMutation.mutate(stationCode);
   }, [scanPaused]);

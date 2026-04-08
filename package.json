@@ -7,7 +7,8 @@
     "start:tunnel": "expo start --tunnel",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "lint": "eslint src --ext .ts,.tsx"
+    "lint": "eslint src --ext .ts,.tsx",
+    "test": "node --import tsx --test"
   },
   "dependencies": {
     "@expo/vector-icons": "^14.0.4",
@@ -42,6 +43,7 @@
     "@typescript-eslint/parser": "^8.0.0",
     "babel-plugin-module-resolver": "^5.0.3",
     "eslint": "^9.0.0",
+    "tsx": "^4.21.0",
     "typescript": "^5.3.3"
   }
 }
