@@ -74,7 +74,7 @@ export function MissoesScreen() {
         onSelectEvento={selectEventoAtivo}
       />
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.sm, paddingBottom: insets.bottom + spacing.lg }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}>
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />

@@ -149,7 +149,7 @@ export function CheckinScreen() {
         onSelectEvento={selectEventoAtivo}
       />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.sm, paddingBottom: insets.bottom + spacing.lg }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
       >
         {/* Phase banner */}
         <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>
