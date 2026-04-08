@@ -16,6 +16,7 @@ import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
+import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { api } from '@/services/api';
@@ -69,7 +70,7 @@ function faseTextStyle(fase: string) {
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const logout = useAuthStore((state) => state.logout);
-  const { eventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
+  const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
@@ -98,106 +99,113 @@ export function HomeScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
-      ]}
-    >
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.headerLabel}>LGND SQUAD</Text>
-          <Text style={styles.headerName}>{participant?.nome?.split(' ')[0] ?? '—'}</Text>
-        </View>
-        <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-          <Text style={styles.logoutText}>Sair</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Evento ativo */}
-      {eventoAtivo && (
-        <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
-          <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
-            {faseLabel(eventoAtivo.fase)}
-          </Text>
-          <Text style={styles.eventoNome}>{eventoAtivo.nome}</Text>
-        </View>
-      )}
-
-      {/* Credencial */}
-      <Card style={styles.credencial}>
-        <View style={styles.credencialHeader}>
-          <View style={styles.credencialBrand}>
-            <View>
-              <Text style={styles.credencialTitle}>LGND SQUAD</Text>
-              <Text style={styles.credencialSubtitle}>CREDENCIAL OPERACIONAL</Text>
-            </View>
+    <View style={styles.screen}>
+      <OperationalEventHeader
+        title="Credencial"
+        eventoAtivo={eventoAtivo}
+        eventosDisponiveis={eventosDisponiveis}
+        onSelectEvento={selectEventoAtivo}
+        selectorTitle="Evento em foco"
+      />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + spacing.lg },
+        ]}
+      >
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.headerLabel}>LGND SQUAD</Text>
+            <Text style={styles.headerName}>{participant?.nome?.split(' ')[0] ?? '—'}</Text>
           </View>
-          <StatusBadge status={estado === 'IN' ? 'IN' : 'OUT'} />
+          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>Sair</Text>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.divider} />
+        {eventoAtivo && (
+          <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
+            <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
+              {faseLabel(eventoAtivo.fase)}
+            </Text>
+            <Text style={styles.eventoNome}>{eventoAtivo.nome}</Text>
+          </View>
+        )}
 
-        <View style={styles.credencialBody}>
-          <View style={styles.pessoaInfo}>
-            <View style={styles.pessoaInfoLeft}>
-              <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
-              {!!participant?.numero_legendario && (
-                <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
-              )}
-              <View style={styles.roleBadge}>
-                <Text style={styles.roleBadgeText}>{displayRole}</Text>
+        <Card style={styles.credencial}>
+          <View style={styles.credencialHeader}>
+            <View style={styles.credencialBrand}>
+              <View>
+                <Text style={styles.credencialTitle}>LGND SQUAD</Text>
+                <Text style={styles.credencialSubtitle}>CREDENCIAL OPERACIONAL</Text>
+              </View>
+            </View>
+            <StatusBadge status={estado === 'IN' ? 'IN' : 'OUT'} />
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.credencialBody}>
+            <View style={styles.pessoaInfo}>
+              <View style={styles.pessoaInfoLeft}>
+                <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
+                {!!participant?.numero_legendario && (
+                  <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
+                )}
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText}>{displayRole}</Text>
+                </View>
+              </View>
+
+              <View style={styles.qrContainer}>
+                {qrCodeQuery.isLoading || !qrCode ? (
+                  <View style={styles.qrPlaceholder}>
+                    <ActivityIndicator color={colors.brand.primary} />
+                  </View>
+                ) : (
+                  <QRCode
+                    value={qrCode.payload}
+                    size={96}
+                    color={colors.text.primary}
+                    backgroundColor={colors.background.surface}
+                  />
+                )}
               </View>
             </View>
 
-            <View style={styles.qrContainer}>
-              {qrCodeQuery.isLoading || !qrCode ? (
-                <View style={styles.qrPlaceholder}>
-                  <ActivityIndicator color={colors.brand.primary} />
-                </View>
-              ) : (
-                <QRCode
-                  value={qrCode.payload}
-                  size={96}
-                  color={colors.text.primary}
-                  backgroundColor={colors.background.surface}
-                />
-              )}
+            {!!participant && (
+              <View style={styles.infoBlock}>
+                {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
+                {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
+                {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
+              </View>
+            )}
+
+            <View style={styles.credencialFooter}>
+              <Text style={styles.credencialFooterText}>
+                Apresente este QR code na portaria para registro de entrada e saída.
+              </Text>
             </View>
           </View>
+        </Card>
 
-          {!!participant && (
-            <View style={styles.infoBlock}>
-              {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
-              {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
-              {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
-            </View>
-          )}
-
-          <View style={styles.credencialFooter}>
-            <Text style={styles.credencialFooterText}>
-              Apresente este QR code na portaria para registro de entrada e saída.
+        {eventoAtivo && !estadoLoading && (
+          <View style={styles.statusRow}>
+            <Text style={styles.statusInfo}>
+              {estado === 'IN'
+                ? 'Você está registrado como PRESENTE nesta missão.'
+                : 'Você ainda não registrou entrada nesta missão.'}
             </Text>
           </View>
-        </View>
-      </Card>
-
-      {eventoAtivo && !estadoLoading && (
-        <View style={styles.statusRow}>
-          <Text style={styles.statusInfo}>
-            {estado === 'IN'
-              ? 'Você está registrado como PRESENTE nesta missão.'
-              : 'Você ainda não registrou entrada nesta missão.'}
-          </Text>
-        </View>
-      )}
-    </ScrollView>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background.primary },
   scroll:  { flex: 1, backgroundColor: colors.background.primary },
   content: { paddingHorizontal: spacing.lg, gap: spacing.md },
 

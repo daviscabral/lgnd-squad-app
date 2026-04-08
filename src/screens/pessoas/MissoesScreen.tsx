@@ -14,10 +14,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { Alocacao, Missao, TeamOption, ShiftOption, meService } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
-import { EventSelector } from '@/components/ui/EventSelector';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useState } from 'react';
@@ -67,16 +66,15 @@ export function MissoesScreen() {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Minhas Missões" subtitle={eventoAtivo?.nome} />
+      <OperationalEventHeader
+        title="Minhas Missões"
+        eventoAtivo={eventoAtivo}
+        eventosDisponiveis={eventosDisponiveis}
+        onSelectEvento={selectEventoAtivo}
+        selectorTitle="Evento da missão"
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <EventSelector
-          events={eventosDisponiveis}
-          selectedEventId={eventoAtivo?.id ?? null}
-          onSelect={selectEventoAtivo}
-          title="Evento da missão"
-        />
-
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />

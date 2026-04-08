@@ -10,18 +10,24 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext, OperationalAlert } from '@/hooks/useOperationalContext';
 import { Card } from '@/components/ui/Card';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
 export function NotificacoesScreen() {
-  const { eventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
+  const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
   const notifs = alerts;
   const isLoading = missoesQuery.isLoading;
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Notificações" subtitle={eventoAtivo?.nome} />
+      <OperationalEventHeader
+        title="Notificações"
+        eventoAtivo={eventoAtivo}
+        eventosDisponiveis={eventosDisponiveis}
+        onSelectEvento={selectEventoAtivo}
+        selectorTitle="Evento dos avisos"
+      />
       <ScrollView contentContainerStyle={styles.content}>
         {isLoading && (
           <View style={styles.center}>
