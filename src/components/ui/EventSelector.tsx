@@ -20,6 +20,8 @@ interface EventSelectorProps {
   selectedEventId: number | null;
   onSelect: (event: Evento) => void;
   title?: string;
+  compact?: boolean;
+  actionLabel?: string;
 }
 
 function faseLabel(fase: Evento['fase']): string {
@@ -33,6 +35,8 @@ export function EventSelector({
   selectedEventId,
   onSelect,
   title = 'Evento selecionado',
+  compact = false,
+  actionLabel = 'Trocar',
 }: EventSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -52,27 +56,38 @@ export function EventSelector({
 
   return (
     <>
-      <View style={styles.container}>
-        <Text style={styles.title}>{title}</Text>
-
+      {compact ? (
         <TouchableOpacity
           onPress={() => setOpen(true)}
-          style={styles.trigger}
+          style={styles.compactTrigger}
           activeOpacity={0.85}
         >
-          <View style={styles.triggerTextBlock}>
-            <Text style={styles.triggerValue}>
-              {selectedEvent?.nome ?? 'Selecionar evento'}
-            </Text>
-            {selectedEvent && (
-              <Text style={styles.triggerMeta}>
-                {faseLabel(selectedEvent.fase)}
-              </Text>
-            )}
-          </View>
-          <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text.secondary} />
+          <Text style={styles.compactAction}>{actionLabel}</Text>
+          <MaterialCommunityIcons name="chevron-down" size={16} color={colors.brand.primary} />
         </TouchableOpacity>
-      </View>
+      ) : (
+        <View style={styles.container}>
+          <Text style={styles.title}>{title}</Text>
+
+          <TouchableOpacity
+            onPress={() => setOpen(true)}
+            style={styles.trigger}
+            activeOpacity={0.85}
+          >
+            <View style={styles.triggerTextBlock}>
+              <Text style={styles.triggerValue}>
+                {selectedEvent?.nome ?? 'Selecionar evento'}
+              </Text>
+              {selectedEvent && (
+                <Text style={styles.triggerMeta}>
+                  {faseLabel(selectedEvent.fase)}
+                </Text>
+              )}
+            </View>
+            <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text.secondary} />
+          </TouchableOpacity>
+        </View>
+      )}
 
       <Modal
         visible={open}
@@ -149,6 +164,16 @@ export function EventSelector({
 
 const styles = StyleSheet.create({
   container: { gap: spacing.sm },
+  compactTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  compactAction: {
+    color: colors.brand.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   title: {
     fontSize: 11,
     fontWeight: '700',

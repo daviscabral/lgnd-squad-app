@@ -5,21 +5,17 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 
-import { useAuthStore } from '@/store/auth.store';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
-import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { api } from '@/services/api';
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrador',
@@ -69,61 +65,26 @@ function faseTextStyle(fase: string) {
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const logout = useAuthStore((state) => state.logout);
   const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
   const displayRole = resolveDisplayRole(participant?.roles, participant?.role ?? 'voluntario');
 
-  const handleLogout = () => {
-    Alert.alert(
-      'Sair da conta',
-      'Deseja encerrar a sessão neste dispositivo?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Sair',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.post('/auth/logout');
-            } catch {
-              // segue mesmo se falhar
-            }
-            await logout();
-          },
-        },
-      ],
-    );
-  };
-
   return (
     <View style={styles.screen}>
-      <OperationalEventHeader
-        title="Credencial"
+      <FloatingOperationalHeader
         eventoAtivo={eventoAtivo}
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
-        selectorTitle="Evento em foco"
       />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: insets.bottom + spacing.lg },
+          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
         ]}
       >
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.headerLabel}>LGND SQUAD</Text>
-            <Text style={styles.headerName}>{participant?.nome?.split(' ')[0] ?? '—'}</Text>
-          </View>
-          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-            <Text style={styles.logoutText}>Sair</Text>
-          </TouchableOpacity>
-        </View>
-
         {eventoAtivo && (
           <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
             <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
@@ -208,19 +169,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.primary },
   scroll:  { flex: 1, backgroundColor: colors.background.primary },
   content: { paddingHorizontal: spacing.lg, gap: spacing.md },
-
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
-  },
-  headerLabel: {
-    fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 2,
-  },
-  headerName: { fontSize: 22, fontWeight: '700', color: colors.text.primary },
-  logoutBtn:  { padding: spacing.xs },
-  logoutText: { color: colors.text.muted, fontSize: 13 },
 
   eventoBanner: {
     backgroundColor: 'rgba(200,16,46,0.1)',

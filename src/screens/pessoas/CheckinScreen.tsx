@@ -15,7 +15,7 @@ import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { checkinService, CheckinTipo } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -122,16 +122,14 @@ export function CheckinScreen() {
   }
 
   return (
-    <View style={styles.flex}>
-      <OperationalEventHeader
-        title="Checkin"
+      <View style={styles.flex}>
+      <FloatingOperationalHeader
         eventoAtivo={eventoAtivo}
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
-        selectorTitle="Evento para check-in"
       />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}
       >
         {/* Phase banner */}
         <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>

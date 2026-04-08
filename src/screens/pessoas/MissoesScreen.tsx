@@ -16,12 +16,14 @@ import { Alocacao, Missao, TeamOption, ShiftOption, meService } from '@/services
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function MissoesScreen() {
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [selectedEquipeId, setSelectedEquipeId] = useState<number | null>(null);
   const [selectedTurnoId, setSelectedTurnoId] = useState<number | null>(null);
@@ -66,15 +68,13 @@ export function MissoesScreen() {
 
   return (
     <View style={styles.flex}>
-      <OperationalEventHeader
-        title="Minhas Missões"
+      <FloatingOperationalHeader
         eventoAtivo={eventoAtivo}
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
-        selectorTitle="Evento da missão"
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}>
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />

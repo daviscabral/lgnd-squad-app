@@ -6,29 +6,29 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext, OperationalAlert } from '@/hooks/useOperationalContext';
 import { Card } from '@/components/ui/Card';
-import { OperationalEventHeader } from '@/components/ui/OperationalEventHeader';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
 export function NotificacoesScreen() {
+  const insets = useSafeAreaInsets();
   const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
   const notifs = alerts;
   const isLoading = missoesQuery.isLoading;
 
   return (
     <View style={styles.flex}>
-      <OperationalEventHeader
-        title="Notificações"
+      <FloatingOperationalHeader
         eventoAtivo={eventoAtivo}
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
-        selectorTitle="Evento dos avisos"
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}>
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />
