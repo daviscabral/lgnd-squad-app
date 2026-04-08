@@ -1,6 +1,9 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
+import { useAuthStore } from '@/store/auth.store';
+import { useEventoStore } from '@/store/evento.store';
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
 
 export const api = axios.create({
@@ -75,6 +78,14 @@ api.interceptors.response.use(
       // Clear stored tokens — force re-login
       await SecureStore.deleteItemAsync('access_token');
       await SecureStore.deleteItemAsync('refresh_token');
+      await SecureStore.deleteItemAsync('auth_user');
+      useAuthStore.setState({
+        user: null,
+        accessToken: null,
+        refreshToken: null,
+        isAuthenticated: false,
+      });
+      useEventoStore.setState({ eventoAtivo: null });
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

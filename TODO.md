@@ -20,6 +20,8 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - app já aceita `role` e `roles` com `civil`, `legendario`, `voluntario`, `portaria`, `admin`, `admin_fire`, `fire`
 - lookups da portaria já normalizam payload para `pessoa`
 - acesso do app agora considera `roles[]` como fonte principal para liberar funcionalidades
+- matriz de acesso do app já está centralizada em helpers no `auth.store`
+- falha terminal de refresh agora limpa `SecureStore`, sessão Zustand e `eventoAtivo`
 - `eventoAtivo` já foi centralizado em hook compartilhado e reaproveitado na área de pessoas e na portaria
 - check-in, missões, status do evento e notificações já usam contexto operacional compartilhado
 - perfil do participante já usa hook compartilhado com sincronização de `/me` para o store local
@@ -37,7 +39,8 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
   - validar em dispositivo e com base real de civis/legendários
 - [ ] decidir se o fallback `data.data.voluntario` em `checkin.service.ts` pode ser removido ou se continua como compatibilidade temporária de API
 - [ ] revisar nomes internos residuais (`volLegend`, `volNome`, `ROLE_LABELS.voluntario`) para decidir se são apenas detalhe técnico ou se merecem renomeação completa
-- [ ] confirmar se `fire` e `admin_fire` devem continuar vendo a área de pessoas no app além da aba FIRE
+- [x] confirmar se `fire` e `admin_fire` devem continuar vendo a área de pessoas no app além da aba FIRE
+  - decisão implementada: continuam com acesso híbrido à área de pessoas + aba FIRE
 - [ ] definir cobertura mínima automatizada do app
   - hoje há validação por `tsc`, mas não há testes de navegação, store ou serviços
 
@@ -55,26 +58,17 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 
 - `auth.store.ts` ainda mantém `voluntario` no tipo de role por compatibilidade com backend
 - `checkin.service.ts` ainda aceita `data.data.voluntario` como fallback de payload
-- componentes de portaria ainda têm nomes internos como `volNome`, `volLegend` e `volProfissao`
+- componentes de portaria ainda têm alguns nomes internos herdados, mas sem impacto funcional
 - a decisão de produto para navegação híbrida (`portaria` + outro papel) já está implementada, mas ainda precisa validação funcional
 - o caso de check-in desabilitado para civis ainda precisa validação em base real após a correção do backend
-- o interceptor de refresh limpa tokens no `SecureStore`, mas não reseta explicitamente o estado Zustand em falha terminal
 - o app ainda não tem suíte automatizada para capturar regressões de role, fluxo de check-in e portaria
 
 ## Plano enxuto atualizado
 
 1. Validar em dispositivo o fluxo de check-in de civis e legendários após a centralização de `eventoAtivo`
-2. Decidir e documentar a matriz final de papéis no app:
-   - `portaria`
-   - `admin`
-   - `admin_fire`
-   - `fire`
-   - `civil`
-   - `legendario`
-   - `voluntario`
-3. Remover compatibilidades antigas de payload e naming interno que não forem mais necessárias
-4. Introduzir cobertura mínima automatizada para serviços/store/navegação crítica
-5. Avaliar reset explícito do Zustand em falha terminal de refresh
+2. Remover compatibilidades antigas de payload e naming interno que não forem mais necessárias
+3. Introduzir cobertura mínima automatizada para serviços/store/navegação crítica
+4. Revisar contratos menos usados da API e alinhar payloads finais
 
 ---
 

@@ -2,7 +2,12 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useAuthStore } from '@/store/auth.store';
+import {
+  useAuthStore,
+  canAccessPeopleArea,
+  canAccessFire,
+  isPortariaOnlyUser,
+} from '@/store/auth.store';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { colors } from '@/theme/colors';
 
@@ -38,15 +43,9 @@ const tabBarLabelStyle = {
 
 export function AppNavigator() {
   const { user } = useAuthStore();
-  const role = user?.role ?? 'civil';
-  const roles = user?.roles ?? [role];
-  const hasPortaria = roles.includes('portaria');
-  const hasAdmin = roles.includes('admin');
-  const hasFire = roles.includes('fire') || roles.includes('admin_fire') || roles.includes('admin');
-  const hasPeopleArea = roles.some((currentRole) =>
-    ['admin', 'voluntario', 'civil', 'legendario', 'fire', 'admin_fire'].includes(currentRole),
-  );
-  const isPortariaOnly = hasPortaria && !hasPeopleArea && !hasAdmin;
+  const hasPeopleArea = canAccessPeopleArea(user);
+  const hasFire = canAccessFire(user);
+  const isPortariaOnly = isPortariaOnlyUser(user);
 
   const { pendingMissionCount } = useOperationalContext({ withMissions: hasPeopleArea });
   const pendingCount = hasPeopleArea ? pendingMissionCount : 0;

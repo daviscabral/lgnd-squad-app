@@ -21,6 +21,33 @@ export function hasRole(user: AuthUser | null, role: UserRole): boolean {
   return user.roles?.includes(role) ?? user.role === role;
 }
 
+export function resolveRoles(user: AuthUser | null): UserRole[] {
+  if (!user) return [];
+
+  const roles = user.roles?.length ? user.roles : [user.role];
+  return Array.from(new Set(roles));
+}
+
+export function canAccessPeopleArea(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
+  return roles.some((role) =>
+    ['admin', 'voluntario', 'civil', 'legendario', 'fire', 'admin_fire'].includes(role),
+  );
+}
+
+export function canAccessPortaria(user: AuthUser | null): boolean {
+  return hasRole(user, 'portaria');
+}
+
+export function canAccessFire(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
+  return roles.some((role) => ['admin', 'admin_fire', 'fire'].includes(role));
+}
+
+export function isPortariaOnlyUser(user: AuthUser | null): boolean {
+  return canAccessPortaria(user) && !canAccessPeopleArea(user) && !hasRole(user, 'admin');
+}
+
 interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
