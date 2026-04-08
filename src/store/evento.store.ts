@@ -8,10 +8,14 @@ export interface Evento {
 
 interface EventoState {
   eventoAtivo: Evento | null;
+  eventosDisponiveis: Evento[];
   setEventoAtivo: (evento: Evento | null) => void;
+  setEventosDisponiveis: (eventos: Evento[]) => void;
 }
 
 export const useEventoStore = create<EventoState>((set) => ({
   eventoAtivo: null,
+  eventosDisponiveis: [],
   setEventoAtivo: (evento) => set({ eventoAtivo: evento }),
+  setEventosDisponiveis: (eventos) => set({ eventosDisponiveis: eventos }),
 }));

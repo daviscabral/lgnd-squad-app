@@ -15,6 +15,7 @@ import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { checkinService, CheckinTipo } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EventSelector } from '@/components/ui/EventSelector';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { colors } from '@/theme/colors';
@@ -39,7 +40,14 @@ function faseTextStyle(fase: string) {
 export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { eventoAtivo, checkinEstado, checkinAvailability, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
+  const {
+    eventoAtivo,
+    eventosDisponiveis,
+    selectEventoAtivo,
+    checkinEstado,
+    checkinAvailability,
+    checkinEstadoQuery,
+  } = useOperationalContext({ withCheckinState: true });
   const [comVeiculo, setComVeiculo] = useState(false);
   const estado: CheckinTipo = checkinEstado ?? 'OUT';
   const estadoLoading = checkinEstadoQuery.isLoading;
@@ -115,6 +123,13 @@ export function CheckinScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
       >
+        <EventSelector
+          events={eventosDisponiveis}
+          selectedEventId={eventoAtivo.id}
+          onSelect={selectEventoAtivo}
+          title="Evento para check-in"
+        />
+
         {/* Phase banner */}
         <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>
           <Text style={[styles.faseLabel, faseTextStyle(eventoAtivo.fase)]}>

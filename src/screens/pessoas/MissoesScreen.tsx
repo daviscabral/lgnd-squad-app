@@ -14,6 +14,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { Alocacao, Missao, TeamOption, ShiftOption, meService } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
+import { EventSelector } from '@/components/ui/EventSelector';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -27,7 +28,16 @@ export function MissoesScreen() {
   const [selectedTurnoId, setSelectedTurnoId] = useState<number | null>(null);
   const [observacoes, setObservacoes] = useState('');
 
-  const { eventoAtivo, alocacoes, alocacoesQuery, missoes, missionJoin, missionJoinQuery } = useOperationalContext({
+  const {
+    eventoAtivo,
+    eventosDisponiveis,
+    selectEventoAtivo,
+    alocacoes,
+    alocacoesQuery,
+    missoes,
+    missionJoin,
+    missionJoinQuery,
+  } = useOperationalContext({
     withAllocations: true,
     withMissions: true,
     withMissionJoin: true,
@@ -60,6 +70,13 @@ export function MissoesScreen() {
       <ScreenHeader title="Minhas Missões" subtitle={eventoAtivo?.nome} />
 
       <ScrollView contentContainerStyle={styles.content}>
+        <EventSelector
+          events={eventosDisponiveis}
+          selectedEventId={eventoAtivo?.id ?? null}
+          onSelect={selectEventoAtivo}
+          title="Evento da missão"
+        />
+
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />

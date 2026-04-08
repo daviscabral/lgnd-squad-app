@@ -144,7 +144,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     withAllocations = false,
     withMissionJoin = false,
   } = options;
-  const { eventoAtivo, isLoadingEvento, refetchEvento } = useActiveEvento();
+  const { eventoAtivo, eventosDisponiveis, isLoadingEvento, refetchEvento, selectEventoAtivo } = useActiveEvento();
 
   const estadoQuery = useQuery({
     queryKey: ['checkin', 'estado', eventoAtivo?.id],
@@ -198,8 +198,10 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
 
   return {
     eventoAtivo,
+    eventosDisponiveis,
     isLoadingEvento,
     refetchEvento,
+    selectEventoAtivo,
     checkinEstado,
     checkinAvailability,
     checkinEstadoQuery: estadoQuery,
