@@ -21,7 +21,7 @@ interface EventSelectorProps {
   onSelect: (event: Evento) => void;
   title?: string;
   compact?: boolean;
-  actionLabel?: string;
+  compactPlaceholder?: string;
 }
 
 function faseLabel(fase: Evento['fase']): string {
@@ -36,7 +36,7 @@ export function EventSelector({
   onSelect,
   title = 'Evento selecionado',
   compact = false,
-  actionLabel = 'Trocar',
+  compactPlaceholder = 'Selecionar missão',
 }: EventSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -50,10 +50,6 @@ export function EventSelector({
     return events.filter((event) => event.nome.toLowerCase().includes(normalized));
   }, [events, query]);
 
-  if (events.length <= 1) {
-    return null;
-  }
-
   return (
     <>
       {compact ? (
@@ -61,11 +57,17 @@ export function EventSelector({
           onPress={() => setOpen(true)}
           style={styles.compactTrigger}
           activeOpacity={0.85}
+          disabled={events.length <= 1}
         >
-          <Text style={styles.compactAction}>{actionLabel}</Text>
-          <MaterialCommunityIcons name="chevron-down" size={16} color={colors.brand.primary} />
+          <Text style={styles.compactValue} numberOfLines={1}>
+            {selectedEvent?.nome ?? compactPlaceholder}
+          </Text>
+          {events.length > 1 && (
+            <MaterialCommunityIcons name="chevron-down" size={18} color={colors.text.primary} />
+          )}
         </TouchableOpacity>
       ) : (
+        events.length <= 1 ? null : (
         <View style={styles.container}>
           <Text style={styles.title}>{title}</Text>
 
@@ -87,10 +89,11 @@ export function EventSelector({
             <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text.secondary} />
           </TouchableOpacity>
         </View>
+        )
       )}
 
       <Modal
-        visible={open}
+        visible={open && events.length > 1}
         transparent
         animationType="slide"
         onRequestClose={() => setOpen(false)}
@@ -167,11 +170,20 @@ const styles = StyleSheet.create({
   compactTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
+    minHeight: 38,
+    maxWidth: '100%',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
   },
-  compactAction: {
-    color: colors.brand.primary,
-    fontSize: 13,
+  compactValue: {
+    flexShrink: 1,
+    color: colors.text.primary,
+    fontSize: 14,
     fontWeight: '700',
   },
   title: {

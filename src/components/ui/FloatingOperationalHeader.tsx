@@ -66,18 +66,14 @@ export function FloatingOperationalHeader({
 
         <View style={styles.row}>
           <View style={styles.eventBlock}>
-            <Text style={styles.eventLabel}>Missão atual</Text>
-            <Text style={styles.eventName} numberOfLines={1}>
-              {eventoAtivo?.nome ?? 'Sem missão ativa'}
-            </Text>
+            <EventSelector
+              events={eventosDisponiveis}
+              selectedEventId={eventoAtivo?.id ?? null}
+              onSelect={onSelectEvento}
+              compact
+              compactPlaceholder="Sem missão ativa"
+            />
           </View>
-          <EventSelector
-            events={eventosDisponiveis}
-            selectedEventId={eventoAtivo?.id ?? null}
-            onSelect={onSelectEvento}
-            compact
-            actionLabel="Trocar"
-          />
         </View>
       </View>
     </View>
@@ -134,18 +130,5 @@ const styles = StyleSheet.create({
   },
   eventBlock: {
     flex: 1,
-    gap: 2,
-  },
-  eventLabel: {
-    color: colors.text.muted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  eventName: {
-    color: colors.text.primary,
-    fontSize: 15,
-    fontWeight: '600',
   },
 });
