@@ -8,13 +8,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { fireService, FireExercicioData, FireScanResult } from '@/services/fire.service';
+import { fireService, FireExercicioData, FireScanResult, FireSquadMember } from '@/services/fire.service';
 import { extractStationCode } from '@/features/fire/extractStationCode';
 import { getNextStation } from '@/features/fire/getNextStation';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { useAuthStore } from '@/store/auth.store';
 import { colors }       from '@/theme/colors';
 import { spacing }      from '@/theme/spacing';
 
@@ -41,6 +42,12 @@ const SQUAD_STATUS_COLOR: Record<string, string> = {
   finalizado:       colors.status.active,
 };
 
+function memberRoleLabel(role: FireSquadMember['role']): string {
+  if (role === 'capitao' || role === 'lider') return 'Líder';
+  if (role === 'subcapitao' || role === 'sub_lider') return 'Sub-líder';
+  return 'Membro';
+}
+
 function formatElapsed(sec: number | null): string {
   if (sec === null || sec < 0) return '';
   if (sec < 60) return `${sec}s`;
@@ -54,6 +61,7 @@ function formatElapsed(sec: number | null): string {
 export function FireScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((state) => state.user);
 
   const [screenMode, setScreenMode] = useState<ScreenMode>({ mode: 'overview' });
   const [scanPaused, setScanPaused]  = useState(false);
@@ -121,6 +129,17 @@ export function FireScreen() {
     },
   });
 
+  const messengerMutation = useMutation({
+    mutationFn: async (usuarioId: number | null) => fireService.assignMessenger(usuarioId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o mensageiro.';
+      Alert.alert('Erro', msg);
+    },
+  });
+
   const handleBarCode = useCallback(({ data: qrData }: { data: string }) => {
     if (scanPaused) return;
     setScanPaused(true);
@@ -179,12 +198,13 @@ export function FireScreen() {
     );
   }
 
-  const { exercicio, stations, squad, passages, open_passage } = data;
+  const { exercicio, stations, squad, members, passages, open_passage } = data;
   const visitedIds = new Set(passages.filter(p => p.closed_at !== null).map(p => p.station_id));
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
   const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
   const nextStation = getNextStation(stations, passages, open_passage ?? null);
+  const canAssignMessenger = exercicio.status === 'ativo' && currentUser?.id === squad.captain_usuario_id;
 
   // ── Scan mode ─────────────────────────────────────────────────────────────
 
@@ -342,7 +362,44 @@ export function FireScreen() {
               </Text>
             </View>
           )}
+          {!!squad.lider_nome && (
+            <View style={styles.nextStationRow}>
+              <MaterialCommunityIcons name="account-star-outline" size={16} color={colors.text.secondary} />
+              <Text style={styles.infoLabel}>Líder: {squad.lider_nome}</Text>
+            </View>
+          )}
+          {!!squad.mensageiro_nome && (
+            <View style={styles.nextStationRow}>
+              <MaterialCommunityIcons name="message-badge-outline" size={16} color={colors.brand.primary} />
+              <Text style={styles.nextStationLabel}>Mensageiro: {squad.mensageiro_nome}</Text>
+            </View>
+          )}
         </Card>
+
+        {canAssignMessenger && members.length > 0 && (
+          <Card style={styles.messengerCard}>
+            <Text style={styles.messengerTitle}>Mensageiro do dia</Text>
+            <View style={styles.messengerOptions}>
+              {members.map((member) => {
+                const selected = Number(squad.mensageiro_usuario_id ?? 0) === member.usuario_id;
+                return (
+                  <TouchableOpacity
+                    key={member.usuario_id}
+                    style={[styles.messengerOption, selected && styles.messengerOptionActive]}
+                    activeOpacity={0.85}
+                    onPress={() => messengerMutation.mutate(selected ? null : member.usuario_id)}
+                    disabled={messengerMutation.isPending}
+                  >
+                    <Text style={[styles.messengerOptionName, selected && styles.messengerOptionNameActive]}>
+                      {member.nome}
+                    </Text>
+                    <Text style={styles.messengerOptionRole}>{memberRoleLabel(member.role)}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Card>
+        )}
 
         {/* Progress */}
         <Card>
@@ -404,6 +461,25 @@ const styles = StyleSheet.create({
   currentStationLabel: { fontSize: 13, color: colors.status.standby },
   nextStationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
   nextStationLabel: { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
+  infoLabel: { fontSize: 13, color: colors.text.secondary, fontWeight: '600' },
+  messengerCard: { gap: spacing.sm },
+  messengerTitle: { fontSize: 13, fontWeight: '700', color: colors.text.muted, letterSpacing: 0.8, textTransform: 'uppercase' },
+  messengerOptions: { gap: spacing.sm },
+  messengerOption: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.background.surface,
+  },
+  messengerOptionActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(226,59,67,0.10)',
+  },
+  messengerOptionName: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
+  messengerOptionNameActive: { color: colors.brand.primary },
+  messengerOptionRole: { fontSize: 12, color: colors.text.muted, marginTop: 2 },
 
   // Progress
   progressHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.sm },

@@ -31,8 +31,18 @@ export interface FireSquad {
   cor: string | null;
   status: 'aguardando' | 'em_deslocamento' | 'em_estacao' | 'finalizado';
   captain_usuario_id: number | null;
+  lider_nome?: string | null;
+  mensageiro_usuario_id?: number | null;
+  mensageiro_nome?: string | null;
   started_at: string | null;
   finished_at: string | null;
+}
+
+export interface FireSquadMember {
+  usuario_id: number;
+  nome: string;
+  role: 'membro' | 'capitao' | 'subcapitao' | 'lider' | 'sub_lider';
+  numero_legendario?: string | null;
 }
 
 export interface FireExercicio {
@@ -47,6 +57,7 @@ export interface FireExercicioData {
   exercicio:    FireExercicio;
   stations:     FireStation[];
   squad:        FireSquad | null;
+  members:      FireSquadMember[];
   passages:     FirePassage[];
   open_passage: FirePassage | null;
 }
@@ -74,6 +85,13 @@ export const fireService = {
       station_code: stationCode,
       scan_lat:     lat,
       scan_lng:     lng,
+    });
+    return data.data;
+  },
+
+  async assignMessenger(usuarioId: number | null): Promise<{ squad: FireSquad | null }> {
+    const { data } = await api.post<{ ok: boolean; data: { squad: FireSquad | null } }>('/fire/mensageiro', {
+      usuario_id: usuarioId,
     });
     return data.data;
   },
