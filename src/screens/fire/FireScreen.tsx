@@ -8,11 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { fireService, FireExercicioData, FireScanResult, FirePassage, FireStation } from '@/services/fire.service';
+import { fireService, FireExercicioData, FireScanResult } from '@/services/fire.service';
 import { extractStationCode } from '@/features/fire/extractStationCode';
 import { getNextStation } from '@/features/fire/getNextStation';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
+import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { colors }       from '@/theme/colors';
 import { spacing }      from '@/theme/spacing';
@@ -46,16 +47,6 @@ function formatElapsed(sec: number | null): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return s > 0 ? `${m}min ${s}s` : `${m}min`;
-}
-
-function stationStatus(
-  stationId: number,
-  passages: FirePassage[],
-  openPassage: FirePassage | null,
-): 'visited' | 'current' | 'pending' {
-  if (openPassage?.station_id === stationId) return 'current';
-  if (passages.some(p => p.station_id === stationId && p.closed_at !== null)) return 'visited';
-  return 'pending';
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -364,33 +355,7 @@ export function FireScreen() {
           </View>
         </Card>
 
-        {/* Stations list */}
-        <Card style={styles.stationsCard}>
-          <Text style={styles.stationsTitle}>Estações</Text>
-          {stations.map((st) => {
-            const status = stationStatus(st.id, passages, open_passage ?? null);
-            const stColor =
-              status === 'visited' ? colors.status.active  :
-              status === 'current' ? colors.status.standby :
-              colors.text.muted;
-            const stIcon =
-              status === 'visited' ? 'check-circle'      :
-              status === 'current' ? 'map-marker-radius'  :
-              'circle-outline';
-            return (
-              <View key={st.id} style={styles.stationRow}>
-                <MaterialCommunityIcons name={stIcon as any} size={18} color={stColor} />
-                <View style={styles.stationInfo}>
-                  <Text style={[styles.stationName, { color: stColor }]}>{st.nome}</Text>
-                  {st.descricao ? (
-                    <Text style={styles.stationDesc} numberOfLines={1}>{st.descricao}</Text>
-                  ) : null}
-                </View>
-                <Text style={styles.stationCode}>{st.code.replace('ST-', '')}</Text>
-              </View>
-            );
-          })}
-        </Card>
+        {nextStation && <NextStationMapCard station={nextStation} />}
 
         {/* Scan button */}
         {canScan && (
@@ -446,15 +411,6 @@ const styles = StyleSheet.create({
   progressCount:  { fontSize: 13, fontWeight: '700', color: colors.text.primary },
   progressTrack:  { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
   progressFill:   { height: '100%', backgroundColor: colors.status.active, borderRadius: 3 },
-
-  // Stations
-  stationsCard:  { gap: spacing.sm },
-  stationsTitle: { fontSize: 13, fontWeight: '700', color: colors.text.muted, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: spacing.xs },
-  stationRow:    { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
-  stationInfo:   { flex: 1 },
-  stationName:   { fontSize: 14, fontWeight: '600' },
-  stationDesc:   { fontSize: 11, color: colors.text.muted, marginTop: 1 },
-  stationCode:   { fontSize: 10, color: colors.text.muted, fontFamily: 'monospace' },
 
   refreshBtn: { padding: spacing.xs },
 

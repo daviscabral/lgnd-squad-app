@@ -93,8 +93,8 @@ const styles = StyleSheet.create({
   logo: {
     position: 'absolute',
     left: spacing.md,
-    width: 54,
-    height: 54,
+    width: 65,
+    height: 65,
     zIndex: 2,
   },
   container: {
@@ -109,11 +109,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   userBlock: {
     flex: 1,
-    paddingLeft: 10,
+    paddingLeft: 5,
   },
   userName: {
     color: colors.text.primary,
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   logoutBtn: {
     paddingVertical: 2,
     paddingHorizontal: 0,
-    paddingRight: 10,
+    paddingRight: 5,
   },
   logoutText: {
     color: colors.text.secondary,
