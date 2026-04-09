@@ -28,7 +28,7 @@ type ScreenMode =
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const SQUAD_STATUS_LABEL: Record<string, string> = {
-  aguardando:       'Aguardando início',
+  aguardando:       'Pronto para iniciar',
   em_deslocamento:  'Em deslocamento',
   em_estacao:       'Em estação',
   finalizado:       'Finalizado!',
