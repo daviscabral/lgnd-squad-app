@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { useActiveEvento } from '@/hooks/useActiveEvento';
-import { meService, Missao, AlocacoesResponse, MissionJoinState } from '@/services/me.service';
+import { meService, Missao, AlocacoesResponse, MissionJoinState, MissionNotification } from '@/services/me.service';
 import { checkinService } from '@/services/checkin.service';
 
 export interface OperationalAlert {
@@ -27,6 +27,7 @@ interface UseOperationalContextOptions {
   withMissions?: boolean;
   withAllocations?: boolean;
   withMissionJoin?: boolean;
+  withNotifications?: boolean;
 }
 
 function buildOperationalAlerts(
@@ -143,6 +144,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     withMissions = false,
     withAllocations = false,
     withMissionJoin = false,
+    withNotifications = false,
   } = options;
   const { eventoAtivo, eventosDisponiveis, isLoadingEvento, refetchEvento, selectEventoAtivo } = useActiveEvento();
 
@@ -175,9 +177,19 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     staleTime: 30_000,
   });
 
+  const notificationsQuery = useQuery({
+    queryKey: ['me', 'notificacoes', eventoAtivo?.id],
+    queryFn: () => meService.notificacoes(eventoAtivo?.id),
+    enabled: withNotifications && !!eventoAtivo,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+
   const missoes = missoesQuery.data ?? [];
   const alocacoes = alocacoesQuery.data ?? null;
   const missionJoin = missionJoinQuery.data ?? null;
+  const missionNotifications = notificationsQuery.data?.notificacoes ?? [];
+  const unreadMissionNotificationCount = notificationsQuery.data?.unread_count ?? 0;
   const checkinEstado = estadoQuery.data?.estado ?? null;
   const checkinAvailability = useMemo(
     () => resolveCheckinAvailability(
@@ -211,7 +223,10 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     alocacoesQuery,
     missionJoin: missionJoin as MissionJoinState | null,
     missionJoinQuery,
+    missionNotifications: missionNotifications as MissionNotification[],
+    notificationsQuery,
     alerts,
     pendingMissionCount: missoes.filter((missao) => missao.status === 'ATIVA').length,
+    unreadMissionNotificationCount,
   };
 }

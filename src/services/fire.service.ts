@@ -72,6 +72,21 @@ export interface FireScanResult {
   gps_distance_m: number | null;
 }
 
+export interface FireNotification {
+  id: number;
+  titulo: string;
+  mensagem: string;
+  prioridade: 'normal' | 'importante' | 'urgente';
+  squad_nome: string;
+  created_at: string;
+  lido_em: string | null;
+}
+
+export interface FireNotificationsResponse {
+  notificacoes: FireNotification[];
+  unread_count: number;
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export const fireService = {
@@ -94,5 +109,14 @@ export const fireService = {
       usuario_id: usuarioId,
     });
     return data.data;
+  },
+
+  async notificacoes(): Promise<FireNotificationsResponse> {
+    const { data } = await api.get<{ ok: boolean; data: FireNotificationsResponse }>('/fire/notificacoes');
+    return data.data;
+  },
+
+  async marcarNotificacaoLida(id: number): Promise<void> {
+    await api.post('/fire/notificacoes/read', { id });
   },
 };

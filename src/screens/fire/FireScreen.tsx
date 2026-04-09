@@ -103,6 +103,13 @@ export function FireScreen() {
     refetchInterval: screenMode.mode === 'overview' ? 30_000 : false,
   });
 
+  const fireNotificationsQuery = useQuery({
+    queryKey: ['fire', 'notificacoes'],
+    queryFn: fireService.notificacoes,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+
   // ── Scan mutation ─────────────────────────────────────────────────────────
 
   const scanMutation = useMutation({
@@ -137,6 +144,13 @@ export function FireScreen() {
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o mensageiro.';
       Alert.alert('Erro', msg);
+    },
+  });
+
+  const markFireNotificationRead = useMutation({
+    mutationFn: (id: number) => fireService.marcarNotificacaoLida(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['fire', 'notificacoes'] });
     },
   });
 
@@ -199,6 +213,7 @@ export function FireScreen() {
   }
 
   const { exercicio, stations, squad, members, passages, open_passage } = data;
+  const fireNotifications = fireNotificationsQuery.data?.notificacoes ?? [];
   const visitedIds = new Set(passages.filter(p => p.closed_at !== null).map(p => p.station_id));
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
@@ -412,6 +427,41 @@ export function FireScreen() {
           </View>
         </Card>
 
+        {!!fireNotifications.length && (
+          <Card>
+            <View style={styles.progressHeader}>
+              <Text style={styles.progressLabel}>MENSAGENS DO FIRE</Text>
+              <Text style={styles.progressCount}>{fireNotificationsQuery.data?.unread_count ?? 0} novas</Text>
+            </View>
+            <View style={styles.notificationsList}>
+              {fireNotifications.map((notification) => {
+                const unread = !notification.lido_em;
+                return (
+                  <TouchableOpacity
+                    key={notification.id}
+                    activeOpacity={0.9}
+                    onPress={() => {
+                      if (unread) {
+                        markFireNotificationRead.mutate(notification.id);
+                      }
+                    }}
+                    style={[styles.fireNotificationItem, unread && styles.fireNotificationItemUnread]}
+                  >
+                    <View style={styles.fireNotificationTop}>
+                      <Text style={styles.fireNotificationTitle}>{notification.titulo}</Text>
+                      <Text style={styles.fireNotificationStatus}>{unread ? 'NOVA' : 'LIDA'}</Text>
+                    </View>
+                    {!!notification.squad_nome && (
+                      <Text style={styles.infoLabel}>Squad: {notification.squad_nome}</Text>
+                    )}
+                    <Text style={styles.fireNotificationBody}>{notification.mensagem}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Card>
+        )}
+
         {nextStation && <NextStationMapCard station={nextStation} />}
 
         {/* Scan button */}
@@ -516,6 +566,38 @@ const styles = StyleSheet.create({
   scanHint:      { color: '#fff', fontSize: 14, fontWeight: '600', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: 20 },
   currentStationBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 12 },
   currentStationText:  { color: colors.status.standby, fontSize: 12, fontWeight: '600' },
+  notificationsList: { gap: spacing.sm },
+  fireNotificationItem: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: spacing.md,
+    backgroundColor: colors.background.surface,
+    gap: spacing.xs,
+  },
+  fireNotificationItemUnread: { borderColor: colors.brand.primary },
+  fireNotificationTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  fireNotificationTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  fireNotificationStatus: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.brand.primary,
+  },
+  fireNotificationBody: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text.secondary,
+  },
 
   // Result
   resultBox: {

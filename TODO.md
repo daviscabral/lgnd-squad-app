@@ -24,6 +24,9 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
 - falha terminal de refresh agora limpa `SecureStore`, sessão Zustand e `eventoAtivo`
 - `eventoAtivo` já foi centralizado em hook compartilhado e reaproveitado na área de pessoas e na portaria
 - check-in, missões, status do evento e notificações já usam contexto operacional compartilhado
+- mensagens reais da missão já alimentam badge em `Missões`
+- mensagens reais do FIRE já alimentam badge na aba `FIRE`
+- `MissoesScreen` e `FireScreen` já permitem marcar mensagens como lidas
 - elegibilidade do check-in agora é resolvida em contexto compartilhado com motivo de bloqueio e aviso explícito
 - perfil do participante já usa hook compartilhado com sincronização de `/me` para o store local
 
@@ -51,6 +54,9 @@ Backend: `../lgnd-squad` (PHP 8.2 + MySQL).
   - decisão implementada: continuam com acesso híbrido à área de pessoas + aba FIRE
 - [ ] definir cobertura mínima automatizada do app
   - hoje há validação por `tsc`, mas não há testes de navegação, store ou serviços
+- [ ] validar funcionalmente notificações reais
+  - mensagem da missão aparece em `Missões`, badge e estado lido
+  - mensagem FIRE aparece na aba `FIRE`, badge e estado lido
 
 ## Revisão estrutural consolidada
 

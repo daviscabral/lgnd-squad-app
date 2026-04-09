@@ -70,6 +70,21 @@ export interface MissionJoinPayload {
   observacoes?: string;
 }
 
+export interface MissionNotification {
+  id: number;
+  titulo: string;
+  mensagem: string;
+  prioridade: 'normal' | 'importante' | 'urgente';
+  equipe_nome: string;
+  created_at: string;
+  lido_em: string | null;
+}
+
+export interface MissionNotificationsResponse {
+  notificacoes: MissionNotification[];
+  unread_count: number;
+}
+
 export const meService = {
   async me(): Promise<AuthUser> {
     const { data } = await api.get<{ ok: boolean; data: AuthUser }>('/me');
@@ -105,5 +120,15 @@ export const meService = {
       payload,
     );
     return data.data;
+  },
+
+  async notificacoes(eventoId?: number): Promise<MissionNotificationsResponse> {
+    const params = eventoId ? { evento_id: eventoId } : {};
+    const { data } = await api.get<{ ok: boolean; data: MissionNotificationsResponse }>('/me/notificacoes', { params });
+    return data.data;
+  },
+
+  async marcarNotificacaoLida(id: number): Promise<void> {
+    await api.post('/me/notificacoes/read', { id });
   },
 };

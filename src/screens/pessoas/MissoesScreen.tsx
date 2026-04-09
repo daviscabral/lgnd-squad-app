@@ -12,7 +12,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext } from '@/hooks/useOperationalContext';
-import { Alocacao, Missao, TeamOption, ShiftOption, meService } from '@/services/me.service';
+import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -38,10 +38,12 @@ export function MissoesScreen() {
     missoes,
     missionJoin,
     missionJoinQuery,
+    missionNotifications,
   } = useOperationalContext({
     withAllocations: true,
     withMissions: true,
     withMissionJoin: true,
+    withNotifications: true,
   });
   const isLoading = alocacoesQuery.isLoading;
   const error = alocacoesQuery.error;
@@ -63,6 +65,13 @@ export function MissoesScreen() {
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar sua solicitação agora.';
       Alert.alert('Erro', msg);
+    },
+  });
+
+  const markNotificationRead = useMutation({
+    mutationFn: (id: number) => meService.marcarNotificacaoLida(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventoAtivo?.id] });
     },
   });
 
@@ -145,8 +154,58 @@ export function MissoesScreen() {
             ))}
           </>
         )}
+
+        {!!missionNotifications.length && (
+          <>
+            <View style={styles.sectionHeader}>
+              <MaterialCommunityIcons name="bullhorn-outline" size={16} color={colors.brand.primary} />
+              <Text style={styles.sectionTitle}>MENSAGENS DA MISSÃO</Text>
+            </View>
+            {missionNotifications.map((notification) => (
+              <MissionNotificationCard
+                key={notification.id}
+                notification={notification}
+                onPress={() => {
+                  if (!notification.lido_em) {
+                    markNotificationRead.mutate(notification.id);
+                  }
+                }}
+              />
+            ))}
+          </>
+        )}
       </ScrollView>
     </View>
+  );
+}
+
+function MissionNotificationCard({
+  notification,
+  onPress,
+}: {
+  notification: MissionNotification;
+  onPress: () => void;
+}) {
+  const isUnread = !notification.lido_em;
+
+  return (
+    <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
+      <Card style={isUnread ? [styles.notificationCard, styles.notificationCardUnread] as any : styles.notificationCard}>
+        <View style={styles.notifTopRow}>
+          <Text style={styles.notifTitle}>{notification.titulo}</Text>
+          <View style={[
+            styles.statusBadge,
+            isUnread ? styles.notificationUnread : styles.notificationRead,
+          ]}>
+            <Text style={styles.statusText}>{isUnread ? 'NOVA' : 'LIDA'}</Text>
+          </View>
+        </View>
+        {!!notification.equipe_nome && (
+          <Text style={styles.notifMeta}>Equipe: {notification.equipe_nome}</Text>
+        )}
+        <Text style={styles.notifBody}>{notification.mensagem}</Text>
+      </Card>
+    </TouchableOpacity>
   );
 }
 
@@ -414,6 +473,31 @@ const styles = StyleSheet.create({
   statusAtiva: { backgroundColor: 'rgba(200,16,46,0.15)' },
   statusDone:  { backgroundColor: 'rgba(0,200,81,0.12)' },
   statusText:  { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.text.primary },
+  notificationCard: { gap: spacing.xs },
+  notificationCardUnread: { borderColor: colors.brand.primary },
+  notificationUnread: { backgroundColor: 'rgba(200,16,46,0.15)' },
+  notificationRead: { backgroundColor: colors.background.surface },
+  notifTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  notifTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  notifMeta: {
+    fontSize: 12,
+    color: colors.text.muted,
+  },
+  notifBody: {
+    fontSize: 14,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
 
   alocCard: { padding: 0, overflow: 'hidden' },
   alocAccent: {

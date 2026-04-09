@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
 
 import {
   useAuthStore,
@@ -9,6 +10,7 @@ import {
   isPortariaOnlyUser,
 } from '@/store/auth.store';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { fireService } from '@/services/fire.service';
 import { colors } from '@/theme/colors';
 
 // People screens
@@ -45,9 +47,20 @@ export function AppNavigator() {
   const hasFire = canAccessFire(user);
   const isPortariaOnly = isPortariaOnlyUser(user);
 
-  const { pendingMissionCount } = useOperationalContext({ withMissions: hasPeopleArea });
-  const pendingCount = hasPeopleArea ? pendingMissionCount : 0;
-  const notifBadge = pendingCount > 0 ? String(pendingCount) : undefined;
+  const { unreadMissionNotificationCount } = useOperationalContext({ withNotifications: hasPeopleArea });
+  const notifBadge = hasPeopleArea && unreadMissionNotificationCount > 0
+    ? String(unreadMissionNotificationCount)
+    : undefined;
+  const fireNotificationsQuery = useQuery({
+    queryKey: ['fire', 'notificacoes', 'badge'],
+    queryFn: fireService.notificacoes,
+    enabled: hasFire,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+  const fireBadge = hasFire && (fireNotificationsQuery.data?.unread_count ?? 0) > 0
+    ? String(fireNotificationsQuery.data?.unread_count ?? 0)
+    : undefined;
 
   if (isPortariaOnly) {
     return (
@@ -132,6 +145,7 @@ export function AppNavigator() {
           component={FireScreen}
           options={{
             tabBarLabel: 'FIRE',
+            tabBarBadge: fireBadge,
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="fire" color={color} size={size} />
             ),
