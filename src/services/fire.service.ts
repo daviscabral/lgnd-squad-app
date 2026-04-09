@@ -30,7 +30,7 @@ export interface FireSquad {
   nome: string;
   cor: string | null;
   status: 'aguardando' | 'em_deslocamento' | 'em_estacao' | 'finalizado';
-  captain_usuario_id: number | null;
+  leader_usuario_id: number | null;
   lider_nome?: string | null;
   mensageiro_usuario_id?: number | null;
   mensageiro_nome?: string | null;
@@ -41,7 +41,7 @@ export interface FireSquad {
 export interface FireSquadMember {
   usuario_id: number;
   nome: string;
-  role: 'membro' | 'capitao' | 'subcapitao' | 'lider' | 'sub_lider';
+  role: 'membro' | 'lider' | 'sub_lider';
   numero_legendario?: string | null;
 }
 

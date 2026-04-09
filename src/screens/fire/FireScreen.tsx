@@ -43,8 +43,8 @@ const SQUAD_STATUS_COLOR: Record<string, string> = {
 };
 
 function memberRoleLabel(role: FireSquadMember['role']): string {
-  if (role === 'capitao' || role === 'lider') return 'Líder';
-  if (role === 'subcapitao' || role === 'sub_lider') return 'Sub-líder';
+  if (role === 'lider') return 'Líder';
+  if (role === 'sub_lider') return 'Sub-líder';
   return 'Membro';
 }
 
@@ -204,7 +204,7 @@ export function FireScreen() {
   const totalCount   = stations.length;
   const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
   const nextStation = getNextStation(stations, passages, open_passage ?? null);
-  const canAssignMessenger = exercicio.status === 'ativo' && currentUser?.id === squad.captain_usuario_id;
+  const canAssignMessenger = exercicio.status === 'ativo' && currentUser?.id === squad.leader_usuario_id;
 
   // ── Scan mode ─────────────────────────────────────────────────────────────
 
