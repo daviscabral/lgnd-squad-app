@@ -13,12 +13,16 @@ interface FloatingOperationalHeaderProps {
   eventoAtivo: Evento | null;
   eventosDisponiveis: Evento[];
   onSelectEvento: (evento: Evento) => void;
+  missionAlertBadge?: string;
+  missionAlertLabelByEventId?: Record<number, string | null | undefined>;
 }
 
 export function FloatingOperationalHeader({
   eventoAtivo,
   eventosDisponiveis,
   onSelectEvento,
+  missionAlertBadge,
+  missionAlertLabelByEventId,
 }: FloatingOperationalHeaderProps) {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
@@ -72,6 +76,8 @@ export function FloatingOperationalHeader({
               onSelect={onSelectEvento}
               compact
               compactPlaceholder="Sem missão ativa"
+              compactAlertBadge={missionAlertBadge}
+              alertLabelByEventId={missionAlertLabelByEventId}
             />
           </View>
         </View>

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import type { FireStation } from '@/services/fire.service';
@@ -43,19 +42,14 @@ export function NextStationMapCard({ station }: NextStationMapCardProps) {
 
       {hasCoordinates ? (
         <>
-          <View style={styles.mapFrame}>
-            <MapView
-              style={styles.map}
-              pointerEvents="none"
-              initialRegion={{
-                latitude,
-                longitude,
-                latitudeDelta: 0.01,
-                longitudeDelta: 0.01,
-              }}
-            >
-              <Marker coordinate={{ latitude, longitude }} title={station.nome} />
-            </MapView>
+          <View style={styles.mapPreview}>
+            <MaterialCommunityIcons name="map-marker-radius-outline" size={22} color={colors.brand.primary} />
+            <View style={styles.mapPreviewTextWrap}>
+              <Text style={styles.mapPreviewTitle}>Localizacao disponivel</Text>
+              <Text style={styles.mapPreviewCoords}>
+                {latitude?.toFixed(6)}, {longitude?.toFixed(6)}
+              </Text>
+            </View>
           </View>
 
           <TouchableOpacity style={styles.mapButton} onPress={handleOpenMaps} activeOpacity={0.85}>
@@ -92,14 +86,31 @@ const styles = StyleSheet.create({
   name: { fontSize: 18, fontWeight: '700', color: colors.text.primary },
   code: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1.2 },
   description: { fontSize: 13, color: colors.text.secondary },
-  mapFrame: {
+  mapPreview: {
+    minHeight: 84,
     borderRadius: 14,
-    overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
-  map: { width: '100%', height: 180 },
+  mapPreviewTextWrap: {
+    flex: 1,
+    gap: 4,
+  },
+  mapPreviewTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  mapPreviewCoords: {
+    fontSize: 12,
+    color: colors.text.secondary,
+  },
   mapButton: {
     minHeight: 42,
     borderRadius: 12,

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,9 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { useAuthStore } from '@/store/auth.store';
 import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -19,12 +21,12 @@ import { Button } from '@/components/ui/Button';
 import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function MissoesScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuthStore();
   const [selectedEquipeId, setSelectedEquipeId] = useState<number | null>(null);
   const [selectedTurnoId, setSelectedTurnoId] = useState<number | null>(null);
   const [observacoes, setObservacoes] = useState('');
@@ -50,6 +52,21 @@ export function MissoesScreen() {
   const data = alocacoes;
   const missoesData = missoes;
   const request = missionJoin?.solicitacao ?? null;
+  const missionEventAlerts = useMissionEventAlerts({
+    events: eventosDisponiveis,
+    selectedEventId: eventoAtivo?.id ?? null,
+    enabled: eventosDisponiveis.length > 0,
+  });
+  const missionAlertLabelByEventId = Object.fromEntries(
+    missionEventAlerts.alerts.map((alert) => [alert.eventId, alert.label]),
+  );
+  const markMissionAssignmentsViewed = useMutation({
+    mutationFn: (eventId: number) => meService.marcarMissoesVisualizadas(eventId),
+    onSuccess: (_, eventId) => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', eventId] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventId] });
+    },
+  });
 
   const requestMutation = useMutation({
     mutationFn: () => meService.solicitarIngressoMissao({
@@ -72,8 +89,65 @@ export function MissoesScreen() {
     mutationFn: (id: number) => meService.marcarNotificacaoLida(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
     },
   });
+  const markAllNotificationsRead = useMutation({
+    mutationFn: (eventId: number) => meService.marcarTodasNotificacoesLidas(eventId),
+    onSuccess: (_, eventId) => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventId] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventId] });
+    },
+  });
+  const toggleMissionStatus = useMutation({
+    mutationFn: (missaoId: number) => meService.toggleMissao(missaoId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o status da tarefa agora.';
+      Alert.alert('Erro', msg);
+    },
+  });
+
+  const assumirMissao = useMutation({
+    mutationFn: (missaoId: number) => meService.assumirMissao(missaoId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível assumir a tarefa agora.';
+      Alert.alert('Erro', msg);
+    },
+  });
+
+  useEffect(() => {
+    if (!eventoAtivo?.id || markAllNotificationsRead.isPending) {
+      return;
+    }
+
+    const hasUnreadNotifications = missionNotifications.some((notification) => !notification.lido_em);
+    if (!hasUnreadNotifications) {
+      return;
+    }
+
+    markAllNotificationsRead.mutate(eventoAtivo.id);
+  }, [eventoAtivo?.id, markAllNotificationsRead, missionNotifications]);
+
+  useEffect(() => {
+    if (!eventoAtivo?.id || markMissionAssignmentsViewed.isPending) {
+      return;
+    }
+
+    const hasUnreadAssignments = missoesData.some((missao) => !missao.visualizada);
+    if (!hasUnreadAssignments) {
+      return;
+    }
+
+    markMissionAssignmentsViewed.mutate(eventoAtivo.id);
+  }, [eventoAtivo?.id, markMissionAssignmentsViewed, missoesData]);
 
   return (
     <View style={styles.flex}>
@@ -81,9 +155,23 @@ export function MissoesScreen() {
         eventoAtivo={eventoAtivo}
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
+        missionAlertBadge={missionEventAlerts.badge}
+        missionAlertLabelByEventId={missionAlertLabelByEventId}
       />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}>
+        {missionEventAlerts.hasOtherEventAlert && (
+          <Card style={styles.switchAlertCard}>
+            <View style={styles.switchAlertHeader}>
+              <MaterialCommunityIcons name="bell-alert-outline" size={18} color={colors.brand.primary} />
+              <Text style={styles.switchAlertTitle}>Há missão pedindo atenção em outro evento</Text>
+            </View>
+            <Text style={styles.switchAlertText}>
+              Toque no seletor de missão no topo para trocar de evento e ver sua nova alocação ou mensagens pendentes.
+            </Text>
+          </Card>
+        )}
+
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />
@@ -150,7 +238,14 @@ export function MissoesScreen() {
               <Text style={styles.sectionTitle}>TAREFAS DA EQUIPE</Text>
             </View>
             {missoesData.map((m: Missao) => (
-              <MissaoCard key={m.id} missao={m} />
+              <MissaoCard
+                key={m.id}
+                missao={m}
+                currentUserId={currentUser?.id ?? 0}
+                disabled={toggleMissionStatus.isPending || assumirMissao.isPending}
+                onToggle={() => toggleMissionStatus.mutate(m.id)}
+                onAssumirTarefa={() => assumirMissao.mutate(m.id)}
+              />
             ))}
           </>
         )}
@@ -209,32 +304,169 @@ function MissionNotificationCard({
   );
 }
 
-function MissaoCard({ missao }: { missao: Missao }) {
-  const concluida = missao.status === 'CONCLUIDA';
+function MissaoCard({
+  missao,
+  currentUserId,
+  onToggle,
+  onAssumirTarefa,
+  disabled,
+}: {
+  missao: Missao;
+  currentUserId: number;
+  onToggle: () => void;
+  onAssumirTarefa: () => void;
+  disabled?: boolean;
+}) {
+  const [membrosExpanded, setMembrosExpanded] = React.useState(false);
+
+  const isQualquer = missao.tipo_conclusao === 'QUALQUER';
+  const missaoEncerrada = missao.status === 'CONCLUIDA';
+  const emExecucao = missao.status === 'EM_EXECUCAO';
+  const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
+  const concluida = missao.status_usuario === 'CONCLUIDA';
+  const emAndamento = missao.status_usuario === 'EM_ANDAMENTO';
+
+  // For QUALQUER: can the current user toggle? Only if they are executor.
+  // For TODOS: always toggleable unless mission is closed.
+  const podeToggle = !missaoEncerrada && (isQualquer ? euSouExecutor && (emAndamento || concluida) : true);
+
+  // Show "Assumir" when QUALQUER + ATIVA + user hasn't assumed yet
+  const podeAssumir = isQualquer && missao.status === 'ATIVA';
+
+  // Accent color
+  const accentStyle = concluida
+    ? styles.missaoAccentDone
+    : emExecucao
+      ? styles.missaoAccentExec
+      : styles.missaoAccent;
+
+  // Badge label
+  let badgeLabel = 'PENDENTE';
+  let badgeStyle = styles.statusAtiva;
+  if (concluida) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
+  else if (emAndamento) { badgeLabel = 'EM ANDAMENTO'; badgeStyle = styles.statusExec; }
+  else if (emExecucao && !euSouExecutor) { badgeLabel = 'EM EXECUÇÃO'; badgeStyle = styles.statusExec; }
+
+  // Helper text
+  let helperText = '';
+  if (missaoEncerrada) {
+    helperText = 'Missão encerrada pela coordenação.';
+  } else if (isQualquer) {
+    if (missao.status === 'ATIVA') {
+      helperText = 'Nenhum membro assumiu ainda.';
+    } else if (emExecucao && !euSouExecutor) {
+      const executor = missao.membros.find((m) => m.usuario_id === missao.executor_usuario_id);
+      helperText = executor ? `Em execução por ${executor.nome}.` : 'Em execução por outro membro.';
+    } else if (euSouExecutor && emAndamento) {
+      helperText = 'Toque para marcar como feita.';
+    } else if (euSouExecutor && concluida) {
+      helperText = 'Toque para desfazer a conclusão.';
+    }
+  } else {
+    helperText = `Toque para marcar como ${concluida ? 'pendente' : 'feita'}.`;
+  }
+
+  // Members for collapse
+  const showMembros = missao.membros.length > 0;
+  const membrosConcluidos = missao.membros.filter((m) => m.status_membro === 'CONCLUIDA');
+  const membrosPendentes = missao.membros.filter((m) => m.status_membro !== 'CONCLUIDA');
+  const collapseLabel = isQualquer
+    ? `${membrosConcluidos.length} concluíram`
+    : `${membrosConcluidos.length}/${missao.membros.length} concluídos`;
+
   return (
-    <Card style={styles.missaoCard}>
-      <View style={[styles.missaoAccent, concluida && styles.missaoAccentDone]} />
+    <Card style={disabled ? [styles.missaoCard, styles.cardDisabled] as any : styles.missaoCard}>
+      <View style={accentStyle} />
       <View style={styles.alocContent}>
-        <View style={styles.missaoRow}>
-          <MaterialCommunityIcons
-            name={concluida ? 'check-circle' : 'circle-outline'}
-            size={18}
-            color={concluida ? colors.status.active : colors.brand.primary}
-          />
-          <Text style={[styles.missaoTitulo, concluida && styles.missaoTituloDone]}>
-            {missao.titulo}
-          </Text>
-        </View>
+        {/* Title row */}
+        <TouchableOpacity
+          activeOpacity={podeToggle ? 0.8 : 1}
+          onPress={podeToggle ? onToggle : undefined}
+          disabled={disabled || !podeToggle}
+        >
+          <View style={styles.missaoRow}>
+            <MaterialCommunityIcons
+              name={concluida ? 'check-circle' : emAndamento ? 'progress-check' : 'circle-outline'}
+              size={18}
+              color={concluida ? colors.status.active : emAndamento ? colors.brand.accent : colors.brand.primary}
+            />
+            <Text style={[styles.missaoTitulo, concluida && styles.missaoTituloDone]}>
+              {missao.titulo}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
         {!!missao.descricao && (
           <Text style={styles.missaoDesc}>{missao.descricao}</Text>
         )}
+
+        {/* Meta row */}
         <View style={styles.alocRow}>
           <MaterialCommunityIcons name="account-group" size={14} color={colors.text.muted} />
           <Text style={styles.missaoMeta}>{missao.equipe_nome}</Text>
-          <View style={[styles.statusBadge, concluida ? styles.statusDone : styles.statusAtiva]}>
-            <Text style={styles.statusText}>{concluida ? 'CONCLUÍDA' : 'ATIVA'}</Text>
+          <View style={[styles.statusBadge, badgeStyle]}>
+            <Text style={styles.statusText}>{badgeLabel}</Text>
           </View>
+          {isQualquer && (
+            <View style={styles.tipoBadge}>
+              <Text style={styles.tipoText}>QUALQUER</Text>
+            </View>
+          )}
         </View>
+
+        {!!helperText && <Text style={styles.missaoHelperText}>{helperText}</Text>}
+
+        {/* Assumir button (QUALQUER + ATIVA) */}
+        {podeAssumir && (
+          <TouchableOpacity
+            style={[styles.assumirBtn, disabled && styles.cardDisabled]}
+            activeOpacity={0.8}
+            disabled={disabled}
+            onPress={onAssumirTarefa}
+          >
+            <MaterialCommunityIcons name="hand-pointing-right" size={15} color="#fff" />
+            <Text style={styles.assumirBtnText}>ASSUMIR TAREFA</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Members collapse */}
+        {showMembros && (
+          <>
+            <TouchableOpacity
+              style={styles.collapseRow}
+              activeOpacity={0.7}
+              onPress={() => setMembrosExpanded((v) => !v)}
+            >
+              <MaterialCommunityIcons
+                name={membrosExpanded ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                color={colors.text.muted}
+              />
+              <Text style={styles.collapseLabel}>{collapseLabel}</Text>
+            </TouchableOpacity>
+
+            {membrosExpanded && (
+              <View style={styles.membrosList}>
+                {membrosConcluidos.map((m) => (
+                  <View key={m.usuario_id} style={styles.membroRow}>
+                    <MaterialCommunityIcons name="check-circle" size={13} color={colors.status.active} />
+                    <Text style={styles.membroNome}>{m.nome}</Text>
+                  </View>
+                ))}
+                {!isQualquer && membrosPendentes.map((m) => (
+                  <View key={m.usuario_id} style={styles.membroRow}>
+                    <MaterialCommunityIcons
+                      name={m.status_membro === 'EM_ANDAMENTO' ? 'progress-check' : 'circle-outline'}
+                      size={13}
+                      color={m.status_membro === 'EM_ANDAMENTO' ? colors.brand.accent : colors.text.muted}
+                    />
+                    <Text style={[styles.membroNome, styles.membroNomePendente]}>{m.nome}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
+        )}
       </View>
     </Card>
   );
@@ -458,20 +690,80 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 11, fontWeight: '700', color: colors.text.muted, letterSpacing: 1.2,
   },
+  switchAlertCard: {
+    gap: spacing.xs,
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.10)',
+  },
+  switchAlertHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  switchAlertTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  switchAlertText: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 18,
+  },
 
   missaoCard: { padding: 0, overflow: 'hidden' },
+  cardDisabled: { opacity: 0.7 },
   missaoAccent: { height: 3, backgroundColor: colors.brand.primary },
-  missaoAccentDone: { backgroundColor: colors.status.active },
+  missaoAccentDone: { height: 3, backgroundColor: colors.status.active },
+  missaoAccentExec: { height: 3, backgroundColor: colors.brand.accent },
   missaoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   missaoTitulo: { fontSize: 14, fontWeight: '600', color: colors.text.primary, flex: 1 },
   missaoTituloDone: { color: colors.text.muted, textDecorationLine: 'line-through' },
   missaoDesc: { fontSize: 13, color: colors.text.secondary, lineHeight: 18, marginLeft: 26 },
   missaoMeta: { fontSize: 12, color: colors.text.muted, flex: 1 },
+  missaoHelperText: { fontSize: 11, color: colors.text.muted, marginLeft: 26 },
+
+  tipoBadge: {
+    backgroundColor: 'rgba(245,166,35,0.15)',
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  tipoText: { fontSize: 9, fontWeight: '700', color: colors.brand.accent, letterSpacing: 0.6 },
+
+  assumirBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.brand.primary,
+    borderRadius: 8,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
+    marginLeft: 26,
+  },
+  assumirBtnText: { color: '#fff', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+
+  collapseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    marginLeft: 26,
+  },
+  collapseLabel: { fontSize: 11, color: colors.text.muted },
+
+  membrosList: { marginLeft: 26, marginTop: spacing.xs, gap: spacing.xs },
+  membroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  membroNome: { fontSize: 12, color: colors.text.secondary },
+  membroNomePendente: { color: colors.text.muted },
   statusBadge: {
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
   },
   statusAtiva: { backgroundColor: 'rgba(200,16,46,0.15)' },
   statusDone:  { backgroundColor: 'rgba(0,200,81,0.12)' },
+  statusExec:  { backgroundColor: 'rgba(245,166,35,0.18)' },
   statusText:  { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.text.primary },
   notificationCard: { gap: spacing.xs },
   notificationCardUnread: { borderColor: colors.brand.primary },

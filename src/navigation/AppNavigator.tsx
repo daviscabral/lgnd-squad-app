@@ -9,6 +9,7 @@ import {
   canAccessFire,
   isPortariaOnlyUser,
 } from '@/store/auth.store';
+import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { fireService } from '@/services/fire.service';
 import { colors } from '@/theme/colors';
@@ -47,10 +48,13 @@ export function AppNavigator() {
   const hasFire = canAccessFire(user);
   const isPortariaOnly = isPortariaOnlyUser(user);
 
-  const { unreadMissionNotificationCount } = useOperationalContext({ withNotifications: hasPeopleArea });
-  const notifBadge = hasPeopleArea && unreadMissionNotificationCount > 0
-    ? String(unreadMissionNotificationCount)
-    : undefined;
+  const { eventoAtivo, eventosDisponiveis } = useOperationalContext({ withNotifications: hasPeopleArea });
+  const missionEventAlerts = useMissionEventAlerts({
+    events: eventosDisponiveis,
+    selectedEventId: eventoAtivo?.id ?? null,
+    enabled: hasPeopleArea && eventosDisponiveis.length > 0,
+  });
+  const notifBadge = hasPeopleArea ? missionEventAlerts.badge : undefined;
   const fireNotificationsQuery = useQuery({
     queryKey: ['fire', 'notificacoes', 'badge'],
     queryFn: fireService.notificacoes,

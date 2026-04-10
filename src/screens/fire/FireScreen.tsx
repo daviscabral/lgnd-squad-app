@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { fireService, FireExercicioData, FireScanResult, FireSquadMember } from '@/services/fire.service';
 import { extractStationCode } from '@/features/fire/extractStationCode';
 import { getNextStation } from '@/features/fire/getNextStation';
+import { validateFireScan } from '@/features/fire/validateFireScan';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
@@ -154,6 +155,20 @@ export function FireScreen() {
     },
   });
 
+  const exercicio = data?.exercicio ?? null;
+  const squad = data?.squad ?? null;
+  const stations = data?.stations ?? [];
+  const members = data?.members ?? [];
+  const passages = data?.passages ?? [];
+  const open_passage = data?.open_passage ?? null;
+  const nextStation = getNextStation(stations, passages, open_passage);
+
+  const startScan = () => {
+    setScanPaused(false);
+    scanMutation.reset();
+    setScreenMode({ mode: 'scanning' });
+  };
+
   const handleBarCode = useCallback(({ data: qrData }: { data: string }) => {
     if (scanPaused) return;
     setScanPaused(true);
@@ -163,14 +178,22 @@ export function FireScreen() {
       Alert.alert('QR inválido', 'Não foi possível identificar o código da estação neste QR.');
       return;
     }
-    scanMutation.mutate(stationCode);
-  }, [scanPaused]);
 
-  const startScan = () => {
-    setScanPaused(false);
-    scanMutation.reset();
-    setScreenMode({ mode: 'scanning' });
-  };
+    const validationMessage = validateFireScan({
+      exercicioStatus: exercicio?.status ?? 'encerrado',
+      squadStatus: squad?.status ?? 'finalizado',
+      expectedStation: nextStation,
+      scannedStationCode: stationCode,
+    });
+
+    if (validationMessage) {
+      setScanPaused(false);
+      Alert.alert('Scan bloqueado', validationMessage);
+      return;
+    }
+
+    scanMutation.mutate(stationCode);
+  }, [exercicio?.status, nextStation, scanPaused, squad?.status]);
 
   // ── No exercise ───────────────────────────────────────────────────────────
 
@@ -212,14 +235,14 @@ export function FireScreen() {
     );
   }
 
-  const { exercicio, stations, squad, members, passages, open_passage } = data;
+  const exercicioData = exercicio!;
+  const squadData = squad!;
   const fireNotifications = fireNotificationsQuery.data?.notificacoes ?? [];
   const visitedIds = new Set(passages.filter(p => p.closed_at !== null).map(p => p.station_id));
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
   const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
-  const nextStation = getNextStation(stations, passages, open_passage ?? null);
-  const canAssignMessenger = exercicio.status === 'ativo' && currentUser?.id === squad.leader_usuario_id;
+  const canAssignMessenger = exercicioData.status === 'ativo' && currentUser?.id === squadData.leader_usuario_id;
 
   // ── Scan mode ─────────────────────────────────────────────────────────────
 
@@ -240,7 +263,7 @@ export function FireScreen() {
       <View style={[styles.flex, { paddingTop: insets.top }]}>
         <View style={styles.scanBanner}>
           <Text style={styles.scanBannerLabel}>FIRE</Text>
-          <Text style={styles.scanBannerText}>{exercicio.nome}</Text>
+          <Text style={styles.scanBannerText}>{exercicioData.nome}</Text>
           <TouchableOpacity onPress={() => setScreenMode({ mode: 'overview' })} style={styles.scanClose}>
             <MaterialCommunityIcons name="close" size={22} color={colors.text.secondary} />
           </TouchableOpacity>
@@ -321,14 +344,14 @@ export function FireScreen() {
 
   // ── Overview mode ─────────────────────────────────────────────────────────
 
-  const squadStatusColor = SQUAD_STATUS_COLOR[squad.status] ?? colors.text.muted;
-  const canScan = squad.status !== 'finalizado';
+  const squadStatusColor = SQUAD_STATUS_COLOR[squadData.status] ?? colors.text.muted;
+  const canScan = exercicioData.status === 'ativo' && squadData.status !== 'finalizado' && nextStation !== null;
 
   return (
     <View style={styles.flex}>
       <ScreenHeader
         title="FIRE"
-        subtitle={exercicio.nome}
+        subtitle={exercicioData.nome}
         right={
           <TouchableOpacity onPress={() => refetch()} disabled={isFetching} style={styles.refreshBtn}>
             <MaterialCommunityIcons
@@ -345,16 +368,16 @@ export function FireScreen() {
         {/* Squad card */}
         <Card style={styles.squadCard}>
           <View style={styles.squadHeader}>
-            {squad.cor ? (
-              <View style={[styles.squadDot, { backgroundColor: squad.cor }]} />
+            {squadData.cor ? (
+              <View style={[styles.squadDot, { backgroundColor: squadData.cor }]} />
             ) : (
               <MaterialCommunityIcons name="shield-sword" size={20} color={colors.brand.primary} />
             )}
-            <Text style={styles.squadName}>{squad.nome}</Text>
+            <Text style={styles.squadName}>{squadData.nome}</Text>
           </View>
           <View style={[styles.statusPill, { borderColor: squadStatusColor }]}>
             <Text style={[styles.statusPillText, { color: squadStatusColor }]}>
-              {SQUAD_STATUS_LABEL[squad.status] ?? squad.status}
+              {SQUAD_STATUS_LABEL[squadData.status] ?? squadData.status}
             </Text>
           </View>
           {open_passage && (
@@ -377,16 +400,16 @@ export function FireScreen() {
               </Text>
             </View>
           )}
-          {!!squad.lider_nome && (
+          {!!squadData.lider_nome && (
             <View style={styles.nextStationRow}>
               <MaterialCommunityIcons name="account-star-outline" size={16} color={colors.text.secondary} />
-              <Text style={styles.infoLabel}>Líder: {squad.lider_nome}</Text>
+              <Text style={styles.infoLabel}>Líder: {squadData.lider_nome}</Text>
             </View>
           )}
-          {!!squad.mensageiro_nome && (
+          {!!squadData.mensageiro_nome && (
             <View style={styles.nextStationRow}>
               <MaterialCommunityIcons name="message-badge-outline" size={16} color={colors.brand.primary} />
-              <Text style={styles.nextStationLabel}>Mensageiro: {squad.mensageiro_nome}</Text>
+              <Text style={styles.nextStationLabel}>Mensageiro: {squadData.mensageiro_nome}</Text>
             </View>
           )}
         </Card>
@@ -396,7 +419,7 @@ export function FireScreen() {
             <Text style={styles.messengerTitle}>Mensageiro do dia</Text>
             <View style={styles.messengerOptions}>
               {members.map((member) => {
-                const selected = Number(squad.mensageiro_usuario_id ?? 0) === member.usuario_id;
+                const selected = Number(squadData.mensageiro_usuario_id ?? 0) === member.usuario_id;
                 return (
                   <TouchableOpacity
                     key={member.usuario_id}
@@ -475,10 +498,18 @@ export function FireScreen() {
           />
         )}
 
-        {squad.status === 'finalizado' && (
+        {!canScan && (
           <View style={styles.finishedBanner}>
-            <MaterialCommunityIcons name="trophy" size={28} color="#FFD700" />
-            <Text style={styles.finishedText}>Exercício concluído!</Text>
+            <MaterialCommunityIcons
+              name={nextStation === null || squadData.status === 'finalizado' ? 'trophy' : 'lock-outline'}
+              size={28}
+              color={nextStation === null || squadData.status === 'finalizado' ? '#FFD700' : colors.text.muted}
+            />
+            <Text style={styles.finishedText}>
+              {nextStation === null || squadData.status === 'finalizado'
+                ? 'Exercício concluído!'
+                : 'O exercício FIRE não está mais aceitando scans.'}
+            </Text>
           </View>
         )}
       </ScrollView>

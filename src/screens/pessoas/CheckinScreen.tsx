@@ -19,6 +19,105 @@ import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { useAuthStore, hasRole } from '@/store/auth.store';
+
+type CheckinErrorPresentation = {
+  title: string;
+  message: string;
+};
+
+function resolveCheckinErrorPresentation(err: any): CheckinErrorPresentation {
+  const responseData = err?.response?.data;
+  const errorData = responseData?.error ?? {};
+  const code = String(errorData?.code ?? '');
+  const backendMessage =
+    errorData?.message ??
+    (typeof responseData === 'string' ? responseData.slice(0, 220) : '') ??
+    err?.message ??
+    'Não foi possível registrar o check-in.';
+
+  const fallback: CheckinErrorPresentation = {
+    title: 'Check-in não concluído',
+    message: backendMessage,
+  };
+
+  const map: Record<string, CheckinErrorPresentation> = {
+    CHECKIN_EVENT_REQUIRED: {
+      title: 'Evento não selecionado',
+      message: 'Selecione a missão correta antes de registrar o check-in.',
+    },
+    CHECKIN_TYPE_INVALID: {
+      title: 'Ação inválida',
+      message: 'O app tentou enviar um tipo de check-in inválido. Feche e abra a tela novamente.',
+    },
+    CHECKIN_EVENT_UNAVAILABLE: {
+      title: 'Evento indisponível',
+      message: 'O evento selecionado está inativo, encerrado ou não foi encontrado. Atualize o evento ativo e tente de novo.',
+    },
+    CHECKIN_EVENT_CITY_NOT_CONFIGURED: {
+      title: 'Evento sem localização',
+      message: 'A cidade da missão ainda não foi configurada no painel. Um admin precisa ajustar o evento ou registrar manualmente.',
+    },
+    CHECKIN_GPS_CITY_UNAVAILABLE: {
+      title: 'Localização não confirmada',
+      message: 'O app não conseguiu identificar sua cidade pelo GPS. Confira a permissão de localização e tente novamente.',
+    },
+    CHECKIN_GPS_OUT_OF_CITY: {
+      title: 'Fora da cidade da missão',
+      message: 'Sua localização atual não bate com a cidade configurada para esta missão. Confirme a cidade/UF do evento no painel ou peça apoio ao admin.',
+    },
+    CHECKIN_GPS_OUT_OF_STATE: {
+      title: 'UF divergente',
+      message: 'A UF retornada pelo GPS está diferente da UF configurada para esta missão. Vale revisar o cadastro do evento.',
+    },
+    CHECKIN_LOCATION_VALIDATION_UNAVAILABLE: {
+      title: 'Validação de localização indisponível',
+      message: 'Não foi possível validar a localização agora. Tente novamente em instantes ou faça o registro manual para não travar a operação.',
+    },
+    CHECKIN_ALREADY_IN: {
+      title: 'Entrada já registrada',
+      message: 'Sua entrada já estava lançada neste evento. Se isso estiver errado, um admin pode revisar o último check-in.',
+    },
+    CHECKIN_ALREADY_OUT: {
+      title: 'Saída já registrada',
+      message: 'Sua saída já está registrada ou não há uma entrada aberta para encerrar.',
+    },
+    CHECKIN_REGISTER_FAILED: {
+      title: 'Falha ao salvar',
+      message: 'O sistema não conseguiu gravar o check-in agora. A missão não deve parar por isso: tente novamente ou use o registro manual.',
+    },
+  };
+
+  if (code && map[code]) {
+    return {
+      title: map[code].title,
+      message: backendMessage !== map[code].message ? `${map[code].message}\n\nDetalhe: ${backendMessage}` : map[code].message,
+    };
+  }
+
+  if (/ve[ií]culo/i.test(backendMessage)) {
+    return {
+      title: 'Informação de veículo pendente',
+      message: `${backendMessage}\n\nSe houver exigência operacional de veículo, confirme esse dado no cadastro ou peça apoio ao admin.`,
+    };
+  }
+
+  if (/evento/i.test(backendMessage)) {
+    return {
+      title: 'Problema com o evento',
+      message: `${backendMessage}\n\nConfira se a missão correta está selecionada e se o evento segue ativo no painel.`,
+    };
+  }
+
+  if (/valida|gps|localiza|cidade|uf/i.test(backendMessage)) {
+    return {
+      title: 'Problema de validação',
+      message: `${backendMessage}\n\nRevise GPS, permissão de localização e o cadastro do evento antes de tentar novamente.`,
+    };
+  }
+
+  return fallback;
+}
 
 function faseLabel(fase: string): string {
   if (fase === 'em_andamento') return 'EM ANDAMENTO';
@@ -39,6 +138,8 @@ function faseTextStyle(fase: string) {
 export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const isAdmin = hasRole(user, 'admin');
   const {
     eventoAtivo,
     eventosDisponiveis,
@@ -63,7 +164,15 @@ export function CheckinScreen() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
-          throw new Error('Permissão de localização é obrigatória para registrar check-in.');
+          if (!isAdmin) {
+            throw new Error('Permissão de localização é obrigatória para registrar check-in.');
+          }
+
+          return checkinService.checkin({
+            evento_id: eventoAtivo!.id,
+            tipo,
+            com_veiculo: comVeiculo ? 1 : 0,
+          });
         }
 
         const loc = await Location.getCurrentPositionAsync({
@@ -82,11 +191,13 @@ export function CheckinScreen() {
         gpsCidade = geo?.city ?? geo?.district ?? geo?.subregion ?? undefined;
         gpsEstado = geo?.region ?? undefined;
 
-        if (!gpsCidade) {
+        if (!gpsCidade && !isAdmin) {
           throw new Error('Não foi possível confirmar sua cidade atual pelo GPS.');
         }
       } catch (error: any) {
-        throw new Error(error?.message ?? 'Não foi possível validar sua localização atual.');
+        if (!isAdmin) {
+          throw new Error(error?.message ?? 'Não foi possível validar sua localização atual.');
+        }
       }
 
       return checkinService.checkin({
@@ -109,13 +220,8 @@ export function CheckinScreen() {
       });
     },
     onError: (err: any) => {
-      const responseData = err?.response?.data;
-      const msg =
-        responseData?.error?.message ??
-        (typeof responseData === 'string' ? responseData.slice(0, 220) : null) ??
-        err?.message ??
-        'Não foi possível registrar. Tente novamente.';
-      Alert.alert('Erro', msg);
+      const errorInfo = resolveCheckinErrorPresentation(err);
+      Alert.alert(errorInfo.title, errorInfo.message);
     },
   });
 
@@ -235,7 +341,9 @@ export function CheckinScreen() {
         </View>
 
         <Text style={styles.gpsNote}>
-          A localização GPS é registrada automaticamente se disponível, para fins de segurança.
+          {isAdmin
+            ? 'Para admin, o check-in pode ser feito mesmo sem validação completa de GPS.'
+            : 'A localização GPS é registrada automaticamente se disponível, para fins de segurança.'}
         </Text>
       </ScrollView>
     </View>

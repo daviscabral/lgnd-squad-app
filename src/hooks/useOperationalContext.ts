@@ -70,7 +70,7 @@ function buildOperationalAlerts(
   }
 
   missoes
-    .filter((missao) => missao.status === 'ATIVA')
+    .filter((missao) => missao.status === 'ATIVA' && missao.status_usuario !== 'CONCLUIDA')
     .forEach((missao) => {
       alerts.push({
         id: `missao_${missao.id}`,
@@ -185,7 +185,8 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     refetchInterval: 30_000,
   });
 
-  const missoes = missoesQuery.data ?? [];
+  const missoes = missoesQuery.data?.missoes ?? [];
+  const unreadMissionAssignmentsCount = missoesQuery.data?.unread_count ?? 0;
   const alocacoes = alocacoesQuery.data ?? null;
   const missionJoin = missionJoinQuery.data ?? null;
   const missionNotifications = notificationsQuery.data?.notificacoes ?? [];
@@ -226,7 +227,8 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     missionNotifications: missionNotifications as MissionNotification[],
     notificationsQuery,
     alerts,
-    pendingMissionCount: missoes.filter((missao) => missao.status === 'ATIVA').length,
+    pendingMissionCount: missoes.filter((missao) => missao.status === 'ATIVA' && missao.status_usuario !== 'CONCLUIDA').length,
+    unreadMissionAssignmentsCount,
     unreadMissionNotificationCount,
   };
 }

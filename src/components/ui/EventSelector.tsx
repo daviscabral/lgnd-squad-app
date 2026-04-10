@@ -22,6 +22,8 @@ interface EventSelectorProps {
   title?: string;
   compact?: boolean;
   compactPlaceholder?: string;
+  compactAlertBadge?: string;
+  alertLabelByEventId?: Record<number, string | null | undefined>;
 }
 
 function faseLabel(fase: Evento['fase']): string {
@@ -37,6 +39,8 @@ export function EventSelector({
   title = 'Evento selecionado',
   compact = false,
   compactPlaceholder = 'Selecionar missão',
+  compactAlertBadge,
+  alertLabelByEventId,
 }: EventSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -62,6 +66,11 @@ export function EventSelector({
           <Text style={styles.compactValue} numberOfLines={1}>
             {selectedEvent?.nome ?? compactPlaceholder}
           </Text>
+          {!!compactAlertBadge && (
+            <View style={styles.compactBadge}>
+              <Text style={styles.compactBadgeText}>{compactAlertBadge}</Text>
+            </View>
+          )}
           {events.length > 1 && (
             <MaterialCommunityIcons name="chevron-down" size={18} color={colors.text.primary} />
           )}
@@ -126,6 +135,7 @@ export function EventSelector({
             <ScrollView contentContainerStyle={styles.list}>
               {filteredEvents.map((event) => {
                 const active = event.id === selectedEventId;
+                const alertLabel = alertLabelByEventId?.[event.id] ?? null;
 
                 return (
                   <TouchableOpacity
@@ -139,9 +149,16 @@ export function EventSelector({
                     activeOpacity={0.85}
                   >
                     <View style={styles.optionMain}>
-                      <Text style={[styles.optionName, active && styles.optionNameActive]}>
-                        {event.nome}
-                      </Text>
+                      <View style={styles.optionTopRow}>
+                        <Text style={[styles.optionName, active && styles.optionNameActive]}>
+                          {event.nome}
+                        </Text>
+                        {!!alertLabel && (
+                          <View style={styles.optionAlertBadge}>
+                            <Text style={styles.optionAlertBadgeText}>{alertLabel}</Text>
+                          </View>
+                        )}
+                      </View>
                       <Text style={styles.optionMeta}>{faseLabel(event.fase)}</Text>
                     </View>
                     {active && (
@@ -186,6 +203,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     marginRight: spacing.sm,
+  },
+  compactBadge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brand.primary,
+    marginRight: spacing.xs,
+  },
+  compactBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   title: {
     fontSize: 11,
@@ -286,10 +319,31 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.primary,
     backgroundColor: 'rgba(200,16,46,0.16)',
   },
+  optionTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   optionMain: { flex: 1, gap: 4 },
   optionName: { color: colors.text.primary, fontSize: 15, fontWeight: '600' },
   optionNameActive: { color: colors.text.primary },
   optionMeta: { color: colors.text.secondary, fontSize: 12 },
+  optionAlertBadge: {
+    minHeight: 22,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(200,16,46,0.16)',
+    borderWidth: 1,
+    borderColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionAlertBadgeText: {
+    color: colors.brand.primary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',

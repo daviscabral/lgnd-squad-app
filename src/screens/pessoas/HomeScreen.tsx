@@ -5,6 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
@@ -47,6 +49,23 @@ function maskCpf(cpf: string): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
+function initials(nome: string): string {
+  const parts = nome.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'LG';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+function resolvePhotoUrl(path: string | undefined): string | null {
+  const raw = (path ?? '').trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
+  return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
+}
+
 function faseLabel(fase: string): string {
   if (fase === 'em_andamento') return 'EM ANDAMENTO';
   if (fase === 'encerrado')    return 'ENCERRADO';
@@ -65,11 +84,16 @@ function faseTextStyle(fase: string) {
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
   const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
   const displayRole = resolveDisplayRole(participant?.roles, participant?.role ?? 'voluntario');
+  const photoUrl = resolvePhotoUrl(participant?.foto);
+
+  // screen padding (spacing.lg * 2) + card padding (spacing.md * 2) + gap between items (spacing.md)
+  const visualItemSize = Math.floor((screenWidth - spacing.lg * 2 - spacing.md * 2 - spacing.md) / 2);
 
   return (
     <View style={styles.screen}>
@@ -108,18 +132,18 @@ export function HomeScreen() {
           <View style={styles.divider} />
 
           <View style={styles.credencialBody}>
-            <View style={styles.pessoaInfo}>
-              <View style={styles.pessoaInfoLeft}>
-                <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
-                {!!participant?.numero_legendario && (
-                  <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
+            <View style={styles.credencialVisualRow}>
+              <View style={[styles.avatarContainer, { width: visualItemSize, height: visualItemSize }]}>
+                {photoUrl ? (
+                  <Image source={{ uri: photoUrl }} style={styles.avatarImage} resizeMode="cover" />
+                ) : (
+                  <View style={styles.avatarFallback}>
+                    <Text style={styles.avatarFallbackText}>{initials(participant?.nome ?? '')}</Text>
+                  </View>
                 )}
-                <View style={styles.roleBadge}>
-                  <Text style={styles.roleBadgeText}>{displayRole}</Text>
-                </View>
               </View>
 
-              <View style={styles.qrContainer}>
+              <View style={[styles.qrContainer, { width: visualItemSize, height: visualItemSize }]}>
                 {qrCodeQuery.isLoading || !qrCode ? (
                   <View style={styles.qrPlaceholder}>
                     <ActivityIndicator color={colors.brand.primary} />
@@ -127,11 +151,23 @@ export function HomeScreen() {
                 ) : (
                   <QRCode
                     value={qrCode.payload}
-                    size={96}
+                    size={visualItemSize - spacing.sm * 2}
                     color={colors.text.primary}
                     backgroundColor={colors.background.surface}
                   />
                 )}
+              </View>
+            </View>
+
+            <View style={styles.pessoaInfoLeft}>
+              <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
+              <View style={styles.metaRow}>
+                {!!participant?.numero_legendario && (
+                  <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
+                )}
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText}>{displayRole}</Text>
+                </View>
               </View>
             </View>
 
@@ -202,14 +238,42 @@ const styles = StyleSheet.create({
 
   divider: { height: 1, backgroundColor: colors.border },
 
-  pessoaInfo: {
+  credencialVisualRow: {
     flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'flex-start', gap: spacing.md,
+    alignItems: 'center', gap: spacing.md,
   },
-  pessoaInfoLeft:  { flex: 1, gap: 4 },
-  pessoaNome:      { fontSize: 17, fontWeight: '700', color: colors.text.primary },
+  avatarContainer: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  avatarFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brand.primary,
+  },
+  avatarFallbackText: {
+    color: '#fff',
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  pessoaInfoLeft:  { gap: 4 },
+  pessoaNome:      { fontSize: 20, fontWeight: '700', color: colors.text.primary },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
   pessoaLegenda:   { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
-  pessoaProfissao: { fontSize: 12, color: colors.text.secondary },
 
   qrContainer: {
     backgroundColor: colors.background.surface,
@@ -217,8 +281,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  qrPlaceholder: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
+  qrPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   infoBlock: { gap: 0 },
 
   credencialFooter: {

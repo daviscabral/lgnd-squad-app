@@ -11,13 +11,30 @@ export interface AlocacoesResponse {
   alocacoes: Alocacao[];
 }
 
+export interface MissaoMembro {
+  usuario_id: number;
+  nome: string;
+  status_membro: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
+}
+
 export interface Missao {
   id: number;
   titulo: string;
   descricao: string;
-  status: 'ATIVA' | 'CONCLUIDA';
+  status: 'ATIVA' | 'EM_EXECUCAO' | 'CONCLUIDA';
+  tipo_conclusao: 'TODOS' | 'QUALQUER';
+  executor_usuario_id: number | null;
+  status_usuario: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
   equipe_nome: string;
   concluded_at: string | null;
+  concluido_em_usuario: string | null;
+  visualizada: boolean;
+  membros: MissaoMembro[];
+}
+
+export interface MissoesResponse {
+  missoes: Missao[];
+  unread_count: number;
 }
 
 export interface EventoOption {
@@ -102,10 +119,30 @@ export const meService = {
     return data.data;
   },
 
-  async missoes(eventoId?: number): Promise<Missao[]> {
+  async missoes(eventoId?: number): Promise<MissoesResponse> {
     const params = eventoId ? { evento_id: eventoId } : {};
-    const { data } = await api.get<{ ok: boolean; data: { missoes: Missao[] } }>('/me/missoes', { params });
-    return data.data.missoes;
+    const { data } = await api.get<{ ok: boolean; data: MissoesResponse }>('/me/missoes', { params });
+    return data.data;
+  },
+
+  async toggleMissao(missaoId: number): Promise<{ missao_id: number; status: Missao['status']; status_usuario: Missao['status_usuario']; concluido_em_usuario: string | null }> {
+    const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status: Missao['status']; status_usuario: Missao['status_usuario']; concluido_em_usuario: string | null } }>(
+      '/me/missoes/toggle',
+      { missao_id: missaoId },
+    );
+    return data.data;
+  },
+
+  async assumirMissao(missaoId: number): Promise<{ missao_id: number; status: Missao['status']; status_usuario: Missao['status_usuario'] }> {
+    const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status: Missao['status']; status_usuario: Missao['status_usuario'] } }>(
+      '/me/missoes/assumir',
+      { missao_id: missaoId },
+    );
+    return data.data;
+  },
+
+  async marcarMissoesVisualizadas(eventoId: number): Promise<void> {
+    await api.post('/me/missoes/read', { evento_id: eventoId });
   },
 
   async ingressoMissao(eventoId?: number): Promise<MissionJoinState> {
@@ -130,5 +167,9 @@ export const meService = {
 
   async marcarNotificacaoLida(id: number): Promise<void> {
     await api.post('/me/notificacoes/read', { id });
+  },
+
+  async marcarTodasNotificacoesLidas(eventoId: number): Promise<void> {
+    await api.post('/me/notificacoes/read', { evento_id: eventoId, mark_all: true });
   },
 };
