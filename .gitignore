@@ -12,3 +12,8 @@ web-build/
 .env
 
 .env.local
+credentials.json
+*.pem
+output.zip
+*.aab
+pepk.jar

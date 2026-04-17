@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useAuthStore } from '@/store/auth.store';
 import { useEventoStore } from '@/store/evento.store';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://borri.com.br/lgnd-squad/api/v1';
 
 export const api = axios.create({
   baseURL: API_URL,

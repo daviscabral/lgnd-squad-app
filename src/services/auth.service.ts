@@ -39,7 +39,7 @@ export interface CivilRegistrationPayload {
   nome_emergencia: string;
   telefone_emergencia: string;
   parentesco_emergencia: string;
-  senha: string;
+  senha?: string;
   numero_legendario?: string;
   tempo_permanencia?: string;
   veiculo?: 'sim' | 'nao';

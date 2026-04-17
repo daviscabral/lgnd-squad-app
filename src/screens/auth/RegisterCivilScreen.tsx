@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -37,6 +38,7 @@ type Props = NativeStackScreenProps<
 >;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
+const DOCUMENT_TYPES = ['RG', 'CNH', 'Passaporte', 'Outro'] as const;
 
 function cleanDigits(value: string) {
   return value.replace(/\D/g, '');
@@ -66,19 +68,46 @@ function formatPlate(value: string) {
   return `${clean.slice(0, 3)}-${clean.slice(3)}`;
 }
 
+function isValidCpf(value: string) {
+  const cpf = cleanDigits(value);
+  if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false;
+
+  let sum = 0;
+  for (let i = 0; i < 9; i += 1) {
+    sum += Number(cpf[i]) * (10 - i);
+  }
+  let digit = (sum * 10) % 11;
+  if (digit === 10) digit = 0;
+  if (digit !== Number(cpf[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i += 1) {
+    sum += Number(cpf[i]) * (11 - i);
+  }
+  digit = (sum * 10) % 11;
+  if (digit === 10) digit = 0;
+
+  return digit === Number(cpf[10]);
+}
+
+function isValidPlate(value: string) {
+  const clean = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(clean) || /^[A-Z]{3}[0-9]{4}$/.test(clean);
+}
+
 function buildSchema(tipoCivil: 'legendario' | 'nao_legendario') {
   return z.object({
     nome: z.string().min(3, 'Nome obrigatório'),
-    cpf: z.string().min(14, 'CPF inválido'),
-    documento_numero: z.string().min(3, 'Documento obrigatório'),
+    cpf: z.string().refine(isValidCpf, 'CPF inválido'),
+    documento_tipo: z.enum(DOCUMENT_TYPES, { message: 'Tipo de documento obrigatório' }),
+    documento_numero: z.string().min(1, 'Documento obrigatório'),
     telefone: z.string().min(14, 'Telefone obrigatório'),
     email: z.string().email('E-mail inválido').optional().or(z.literal('')),
     profissao: z.string().optional(),
     nome_emergencia: z.string().min(3, 'Contato de emergência obrigatório'),
     telefone_emergencia: z.string().min(14, 'Telefone de emergência obrigatório'),
     parentesco_emergencia: z.string().min(2, 'Parentesco obrigatório'),
-    senha: z.string().min(6, 'Senha mínima de 6 caracteres'),
-    confirmarSenha: z.string().min(6, 'Confirme a senha'),
+    senha: z.string().optional().or(z.literal('')),
     numero_legendario: z.string().optional(),
     tempo_permanencia: z.string().optional(),
     placa: z.string().optional(),
@@ -86,14 +115,6 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario') {
     aceite_termo: z.boolean(),
     aceite_lgpd: z.boolean(),
   }).superRefine((data, ctx) => {
-    if (data.senha !== data.confirmarSenha) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['confirmarSenha'],
-        message: 'As senhas precisam ser iguais.',
-      });
-    }
-
     if (!data.aceite_termo) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -115,6 +136,30 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario') {
         code: z.ZodIssueCode.custom,
         path: ['numero_legendario'],
         message: 'Número legendário obrigatório.',
+      });
+    }
+
+    if (tipoCivil === 'legendario' && !(data.senha ?? '').trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['senha'],
+        message: 'Senha obrigatória.',
+      });
+    }
+
+    if ((data.senha ?? '').trim() !== '' && (data.senha ?? '').trim().length < 6) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['senha'],
+        message: 'Senha mínima de 6 caracteres.',
+      });
+    }
+
+    if ((data.placa ?? '').trim() !== '' && !isValidPlate(data.placa ?? '')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['placa'],
+        message: 'Placa inválida.',
       });
     }
   });
@@ -154,12 +199,15 @@ export function RegisterCivilScreen({ route }: Props) {
     defaultValues: {
       aceite_lgpd: false,
       aceite_termo: false,
+      documento_tipo: 'RG',
+      documento_numero: '',
       email: '',
       profissao: '',
       numero_legendario: '',
       tempo_permanencia: '',
       placa: '',
       observacoes: '',
+      senha: '',
     },
   });
 
@@ -189,20 +237,22 @@ export function RegisterCivilScreen({ route }: Props) {
     }
 
     try {
+      const senha = data.senha?.trim() ?? '';
+
       await authService.registerCivil({
         evento_id: selectedEvent.id,
         tipo_civil: tipoCivil,
         nome: data.nome,
         cpf: cleanDigits(data.cpf),
-        documento_tipo: 'CPF',
-        documento_numero: cleanDigits(data.cpf),
+        documento_tipo: data.documento_tipo,
+        documento_numero: data.documento_numero.trim(),
         telefone: cleanDigits(data.telefone),
         email: data.email?.trim() || undefined,
         profissao: data.profissao?.trim() || undefined,
         nome_emergencia: data.nome_emergencia,
         telefone_emergencia: cleanDigits(data.telefone_emergencia),
         parentesco_emergencia: data.parentesco_emergencia,
-        senha: data.senha,
+        senha: senha || undefined,
         numero_legendario: tipoCivil === 'legendario' ? data.numero_legendario?.trim() || undefined : undefined,
         tempo_permanencia: tipoCivil === 'nao_legendario' ? data.tempo_permanencia?.trim() || undefined : undefined,
         veiculo: tipoCivil === 'nao_legendario' ? (withVehicle ? 'sim' : 'nao') : undefined,
@@ -212,9 +262,18 @@ export function RegisterCivilScreen({ route }: Props) {
         aceite_lgpd: data.aceite_lgpd,
       });
 
+      if (!senha) {
+        Alert.alert(
+          'Cadastro enviado',
+          'Cadastro concluído com sucesso. Como nenhuma senha foi definida, não é possível entrar no app agora.',
+          [{ text: 'OK', onPress: () => navigation.navigate('Login') }],
+        );
+        return;
+      }
+
       const auth = await authService.login({
         cpf: cleanDigits(data.cpf),
-        senha: data.senha,
+        senha,
         device_label: Platform.OS === 'ios' ? 'iPhone App' : 'Android App',
       });
 
@@ -228,6 +287,10 @@ export function RegisterCivilScreen({ route }: Props) {
       setSubmitError(message);
       setError('senha', { message });
     }
+  };
+
+  const onInvalid = () => {
+    setSubmitError('Revise os campos obrigatórios destacados para concluir o cadastro.');
   };
 
   return (
@@ -326,6 +389,49 @@ export function RegisterCivilScreen({ route }: Props) {
                 onChangeText={(text) => onChange(formatCpf(text))}
                 error={errors.cpf?.message}
                 maxLength={14}
+              />
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="documento_tipo"
+            render={({ field: { onChange, value } }) => (
+              <View style={styles.choiceGroup}>
+                <Text style={styles.choiceLabel}>Tipo de documento</Text>
+                <View style={styles.choiceRow}>
+                  {DOCUMENT_TYPES.map((type) => {
+                    const active = value === type;
+                    return (
+                      <TouchableOpacity
+                        key={type}
+                        onPress={() => onChange(type)}
+                        style={[styles.choiceChip, active && styles.choiceChipActive]}
+                        activeOpacity={0.85}
+                      >
+                        <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>{type}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {!!errors.documento_tipo?.message && <Text style={styles.choiceError}>{errors.documento_tipo.message}</Text>}
+              </View>
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="documento_numero"
+            render={({ field: { onChange, value, onBlur } }) => (
+              <Input
+                label="Número do documento"
+                icon="card-text-outline"
+                placeholder="Informe o documento"
+                value={value}
+                onBlur={onBlur}
+                onChangeText={onChange}
+                error={errors.documento_numero?.message}
+                autoCapitalize="characters"
               />
             )}
           />
@@ -509,31 +615,14 @@ export function RegisterCivilScreen({ route }: Props) {
             name="senha"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="Senha"
+                label={tipoCivil === 'legendario' ? 'Senha' : 'Senha (opcional)'}
                 icon="lock-outline"
-                placeholder="Mínimo 6 caracteres"
+                placeholder={tipoCivil === 'legendario' ? 'Mínimo 6 caracteres' : 'Defina uma senha para acessar o app'}
                 secure
                 value={value}
                 onBlur={onBlur}
                 onChangeText={onChange}
                 error={errors.senha?.message}
-              />
-            )}
-          />
-
-          <Controller
-            control={control}
-            name="confirmarSenha"
-            render={({ field: { onChange, value, onBlur } }) => (
-              <Input
-                label="Confirmar senha"
-                icon="lock-check-outline"
-                placeholder="Repita sua senha"
-                secure
-                value={value}
-                onBlur={onBlur}
-                onChangeText={onChange}
-                error={errors.confirmarSenha?.message}
               />
             )}
           />
@@ -573,8 +662,8 @@ export function RegisterCivilScreen({ route }: Props) {
           )}
 
           <Button
-            label="CRIAR ACESSO E ENTRAR"
-            onPress={handleSubmit(onSubmit)}
+            label={tipoCivil === 'legendario' ? 'CRIAR ACESSO E ENTRAR' : 'ENVIAR CADASTRO'}
+            onPress={handleSubmit(onSubmit, onInvalid)}
             loading={isSubmitting}
             disabled={eventosQuery.isLoading || eventos.length === 0}
             fullWidth
@@ -595,6 +684,46 @@ const styles = StyleSheet.create({
   title: { color: colors.text.primary, fontSize: 28, fontWeight: '700' },
   subtitle: { color: colors.text.secondary, fontSize: 14, lineHeight: 20 },
   form: { gap: spacing.md },
+  choiceGroup: { gap: spacing.xs },
+  choiceLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  choiceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  choiceChip: {
+    minHeight: 42,
+    paddingHorizontal: spacing.md,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  choiceChipActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.16)',
+  },
+  choiceChipText: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  choiceChipTextActive: {
+    color: colors.text.primary,
+  },
+  choiceError: {
+    fontSize: 12,
+    color: colors.status.critical,
+    marginTop: 2,
+  },
   loaderCard: {
     minHeight: 72,
     borderRadius: 12,

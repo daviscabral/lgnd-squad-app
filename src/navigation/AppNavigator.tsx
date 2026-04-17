@@ -49,6 +49,7 @@ export function AppNavigator() {
   const isPortariaOnly = isPortariaOnlyUser(user);
 
   const { eventoAtivo, eventosDisponiveis } = useOperationalContext({ withNotifications: hasPeopleArea });
+  const isFire = eventoAtivo?.tipo === 'fire';
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -122,17 +123,19 @@ export function AppNavigator() {
           ),
         }}
       />
-      <Tab.Screen
-        name="Missoes"
-        component={MissoesScreen}
-        options={{
-          tabBarLabel: 'Missões',
-          tabBarBadge: notifBadge,
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="flag-variant" color={color} size={size} />
-          ),
-        }}
-      />
+      {!isFire && (
+        <Tab.Screen
+          name="Missoes"
+          component={MissoesScreen}
+          options={{
+            tabBarLabel: 'Missões',
+            tabBarBadge: notifBadge,
+            tabBarIcon: ({ color, size }) => (
+              <MaterialCommunityIcons name="flag-variant" color={color} size={size} />
+            ),
+          }}
+        />
+      )}
       <Tab.Screen
         name="Home"
         component={HomeScreen}

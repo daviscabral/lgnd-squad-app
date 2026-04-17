@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { maskCpf } from '@/utils/maskCpf';
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrador',
@@ -41,12 +42,6 @@ function resolveDisplayRole(roles: string[] | undefined, fallback: string): stri
   }
 
   return ROLE_LABELS[fallback] ?? fallback;
-}
-
-function maskCpf(cpf: string): string {
-  const digits = cpf.replace(/\D/g, '');
-  if (digits.length !== 11) return cpf;
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
 function initials(nome: string): string {

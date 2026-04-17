@@ -12,7 +12,7 @@ import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext } from '@/hooks/useOperationalContext';
-import { checkinService, CheckinTipo } from '@/services/checkin.service';
+import { checkinService, CheckinTipo, CheckinFuncao } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
@@ -86,33 +86,24 @@ function resolveCheckinErrorPresentation(err: any): CheckinErrorPresentation {
       title: 'Falha ao salvar',
       message: 'O sistema não conseguiu gravar o check-in agora. A missão não deve parar por isso: tente novamente ou use o registro manual.',
     },
+    CHECKIN_FIRE_NO_MANUAL_OUT: {
+      title: 'Saída automática',
+      message: 'A saída do evento FIRE é registrada automaticamente quando o evento for encerrado.',
+    },
+    CHECKIN_FIRE_FUNCAO_REQUIRED: {
+      title: 'Selecione sua função',
+      message: 'Informe se você é participante ou servidor para registrar o check-in no evento FIRE.',
+    },
+    CHECKIN_FIRE_SERVIDOR_SEM_NUMERO_LGND: {
+      title: 'Check-in como servidor bloqueado',
+      message: 'Servidores precisam ter feito o FIRE anteriormente. O check-in como servidor requer número do LGND Squad cadastrado.',
+    },
   };
 
   if (code && map[code]) {
     return {
       title: map[code].title,
       message: backendMessage !== map[code].message ? `${map[code].message}\n\nDetalhe: ${backendMessage}` : map[code].message,
-    };
-  }
-
-  if (/ve[ií]culo/i.test(backendMessage)) {
-    return {
-      title: 'Informação de veículo pendente',
-      message: `${backendMessage}\n\nSe houver exigência operacional de veículo, confirme esse dado no cadastro ou peça apoio ao admin.`,
-    };
-  }
-
-  if (/evento/i.test(backendMessage)) {
-    return {
-      title: 'Problema com o evento',
-      message: `${backendMessage}\n\nConfira se a missão correta está selecionada e se o evento segue ativo no painel.`,
-    };
-  }
-
-  if (/valida|gps|localiza|cidade|uf/i.test(backendMessage)) {
-    return {
-      title: 'Problema de validação',
-      message: `${backendMessage}\n\nRevise GPS, permissão de localização e o cadastro do evento antes de tentar novamente.`,
     };
   }
 
@@ -148,11 +139,15 @@ export function CheckinScreen() {
     checkinAvailability,
     checkinEstadoQuery,
   } = useOperationalContext({ withCheckinState: true });
+
+  const isFire = eventoAtivo?.tipo === 'fire';
+
   const [comVeiculo, setComVeiculo] = useState(false);
+  const [funcao, setFuncao] = useState<CheckinFuncao>('participante');
+
   const estado: CheckinTipo = checkinEstado ?? 'OUT';
   const estadoLoading = checkinEstadoQuery.isLoading;
 
-  // Checkin mutation
   const mutation = useMutation({
     mutationFn: async (tipo: CheckinTipo) => {
       let lat: number | undefined;
@@ -171,7 +166,8 @@ export function CheckinScreen() {
           return checkinService.checkin({
             evento_id: eventoAtivo!.id,
             tipo,
-            com_veiculo: comVeiculo ? 1 : 0,
+            com_veiculo: (!isFire && comVeiculo) ? 1 : 0,
+            funcao: isFire ? funcao : undefined,
           });
         }
 
@@ -182,11 +178,7 @@ export function CheckinScreen() {
         lng = loc.coords.longitude;
         acc = loc.coords.accuracy ?? undefined;
 
-        const reverse = await Location.reverseGeocodeAsync({
-          latitude: lat,
-          longitude: lng,
-        });
-
+        const reverse = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
         const geo = reverse[0];
         gpsCidade = geo?.city ?? geo?.district ?? geo?.subregion ?? undefined;
         gpsEstado = geo?.region ?? undefined;
@@ -203,7 +195,8 @@ export function CheckinScreen() {
       return checkinService.checkin({
         evento_id: eventoAtivo!.id,
         tipo,
-        com_veiculo: comVeiculo ? 1 : 0,
+        com_veiculo: (!isFire && comVeiculo) ? 1 : 0,
+        funcao: isFire ? funcao : undefined,
         lat,
         lng,
         acc,
@@ -212,11 +205,12 @@ export function CheckinScreen() {
       });
     },
     onSuccess: (result) => {
-      // Update cache immediately
       queryClient.setQueryData(['checkin', 'estado', eventoAtivo?.id], {
         estado: result.estado,
         evento_id: eventoAtivo!.id,
         usuario_id: 0,
+        is_fire: result.is_fire,
+        funcao: result.funcao,
       });
     },
     onError: (err: any) => {
@@ -248,19 +242,23 @@ export function CheckinScreen() {
   }
 
   return (
-      <View style={styles.flex}>
+    <View style={styles.flex}>
       <FloatingOperationalHeader
         eventoAtivo={eventoAtivo}
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
       />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg },
+        ]}
       >
         {/* Phase banner */}
         <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>
           <Text style={[styles.faseLabel, faseTextStyle(eventoAtivo.fase)]}>
             {faseLabel(eventoAtivo.fase)}
+            {isFire ? '  •  EVENTO FIRE' : ''}
           </Text>
         </View>
 
@@ -289,31 +287,61 @@ export function CheckinScreen() {
           </Card>
         )}
 
-        {/* Vehicle toggle */}
-        <Card>
-          <Text style={styles.toggleLabel}>Estou com veículo</Text>
-          <View style={styles.toggleRow}>
-            <Button
-              label="Sim"
-              variant={comVeiculo ? 'primary' : 'secondary'}
-              size="sm"
-              onPress={() => setComVeiculo(true)}
-              style={styles.toggleBtn}
-            />
-            <Button
-              label="Não"
-              variant={!comVeiculo ? 'primary' : 'secondary'}
-              size="sm"
-              onPress={() => setComVeiculo(false)}
-              style={styles.toggleBtn}
-            />
-          </View>
-          <Text style={styles.toggleHint}>
-            Esta informação ajuda na logística da operação.
-          </Text>
-        </Card>
+        {/* Seletor de função — apenas para eventos FIRE */}
+        {isFire && estado === 'OUT' && (
+          <Card>
+            <Text style={styles.toggleLabel}>Minha função no FIRE</Text>
+            <View style={styles.toggleRow}>
+              <Button
+                label="Participante"
+                variant={funcao === 'participante' ? 'primary' : 'secondary'}
+                size="sm"
+                onPress={() => setFuncao('participante')}
+                style={styles.toggleBtn}
+              />
+              <Button
+                label="Servidor"
+                variant={funcao === 'servidor' ? 'primary' : 'secondary'}
+                size="sm"
+                onPress={() => setFuncao('servidor')}
+                style={styles.toggleBtn}
+              />
+            </View>
+            <Text style={styles.toggleHint}>
+              {funcao === 'servidor'
+                ? 'Servidor: você vai facilitar o exercício (requer que já tenha feito o FIRE).'
+                : 'Participante: você vai passar pelo exercício FIRE.'}
+            </Text>
+          </Card>
+        )}
 
-        {/* Action buttons */}
+        {/* Veículo — apenas para eventos não-FIRE */}
+        {!isFire && (
+          <Card>
+            <Text style={styles.toggleLabel}>Estou com veículo</Text>
+            <View style={styles.toggleRow}>
+              <Button
+                label="Sim"
+                variant={comVeiculo ? 'primary' : 'secondary'}
+                size="sm"
+                onPress={() => setComVeiculo(true)}
+                style={styles.toggleBtn}
+              />
+              <Button
+                label="Não"
+                variant={!comVeiculo ? 'primary' : 'secondary'}
+                size="sm"
+                onPress={() => setComVeiculo(false)}
+                style={styles.toggleBtn}
+              />
+            </View>
+            <Text style={styles.toggleHint}>
+              Esta informação ajuda na logística da operação.
+            </Text>
+          </Card>
+        )}
+
+        {/* Botões de ação */}
         <View style={styles.actions}>
           <Button
             label="REGISTRAR ENTRADA"
@@ -324,15 +352,28 @@ export function CheckinScreen() {
             loading={mutation.isPending && mutation.variables === 'IN'}
             onPress={() => handleCheckin('IN')}
           />
-          <Button
-            label="REGISTRAR SAÍDA"
-            variant="danger"
-            size="lg"
-            fullWidth
-            disabled={!checkinAvailability.canRegisterOut}
-            loading={mutation.isPending && mutation.variables === 'OUT'}
-            onPress={() => handleCheckin('OUT')}
-          />
+
+          {/* Saída: apenas para eventos não-FIRE */}
+          {!isFire && (
+            <Button
+              label="REGISTRAR SAÍDA"
+              variant="danger"
+              size="lg"
+              fullWidth
+              disabled={!checkinAvailability.canRegisterOut}
+              loading={mutation.isPending && mutation.variables === 'OUT'}
+              onPress={() => handleCheckin('OUT')}
+            />
+          )}
+
+          {isFire && estado === 'IN' && (
+            <Card style={styles.fireAutoCheckoutCard}>
+              <Text style={styles.fireAutoCheckoutText}>
+                A saída do evento FIRE é registrada automaticamente quando o evento for encerrado.
+              </Text>
+            </Card>
+          )}
+
           {checkinAvailability.blockingReason && (
             <Text style={styles.encerradoNote}>
               {checkinAvailability.blockingReason}
@@ -376,6 +417,16 @@ const styles = StyleSheet.create({
   toggleHint:  { fontSize: 12, color: colors.text.muted, marginTop: spacing.xs },
 
   actions: { gap: spacing.sm },
+
+  fireAutoCheckoutCard: {
+    backgroundColor: 'rgba(61,220,151,0.06)',
+    borderColor: colors.status.active,
+    borderWidth: 1,
+  },
+  fireAutoCheckoutText: {
+    fontSize: 13, color: colors.text.secondary, textAlign: 'center', lineHeight: 18,
+  },
+
   gpsNote: {
     fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
     paddingHorizontal: spacing.md,

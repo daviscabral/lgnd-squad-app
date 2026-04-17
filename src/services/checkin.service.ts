@@ -1,17 +1,21 @@
 import { api } from './api';
 
 export type CheckinTipo = 'IN' | 'OUT';
+export type CheckinFuncao = 'participante' | 'servidor';
 
 export interface CheckinEstadoResponse {
   estado: CheckinTipo;
   evento_id: number;
   usuario_id: number;
+  is_fire: boolean;
+  funcao: CheckinFuncao | null;
 }
 
 export interface CheckinPayload {
   evento_id: number;
   tipo: CheckinTipo;
   com_veiculo?: number;
+  funcao?: CheckinFuncao;   // obrigatório para eventos FIRE
   lat?: number;
   lng?: number;
   acc?: number;
@@ -22,6 +26,8 @@ export interface CheckinPayload {
 export interface CheckinResponse {
   estado: CheckinTipo;
   com_veiculo: boolean;
+  funcao: CheckinFuncao | null;
+  is_fire: boolean;
   gps: boolean;
 }
 
