@@ -26,22 +26,19 @@ import { AuthStackParamList } from '@/navigation/AuthNavigator';
 
 const squadLogo = require('../../../assets/logo.png');
 
-// ── Validation ────────────────────────────────────────────────────
-
 const schema = z.object({
-  cpf:   z.string().min(11, 'CPF inválido').max(14),
+  login: z.string().min(3, 'Informe CPF ou e-mail'),
   senha: z.string().min(1, 'Senha obrigatória'),
 });
 
 type FormData = z.infer<typeof schema>;
+type Nav = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
-// Strip non-digits from CPF before sending
-function cleanCpf(cpf: string) {
-  return cpf.replace(/\D/g, '');
-}
+function formatLogin(value: string) {
+  if (value.includes('@')) {
+    return value.trim().toLowerCase();
+  }
 
-// Format CPF display: 000.000.000-00
-function formatCpf(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 11);
   if (digits.length <= 3) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
@@ -49,14 +46,15 @@ function formatCpf(value: string) {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
-// ── Screen ────────────────────────────────────────────────────────
-
-type Nav = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
+function normalizeLogin(value: string) {
+  const trimmed = value.trim();
+  return trimmed.includes('@') ? trimmed.toLowerCase() : trimmed.replace(/\D/g, '');
+}
 
 export function LoginScreen() {
-  const insets    = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const login     = useAuthStore((s) => s.login);
+  const login = useAuthStore((s) => s.login);
 
   const {
     control,
@@ -65,9 +63,9 @@ export function LoginScreen() {
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
-  const onSubmit = async ({ cpf, senha }: FormData) => {
+  const onSubmit = async ({ login: rawLogin, senha }: FormData) => {
     try {
-      const result = await authService.login({ cpf: cleanCpf(cpf), senha });
+      const result = await authService.login({ login: normalizeLogin(rawLogin), senha });
       await login(result.user, result.access_token, result.refresh_token);
     } catch (err: any) {
       const msg: string =
@@ -88,27 +86,25 @@ export function LoginScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Logo / Brand */}
         <View style={styles.brand}>
           <Image source={squadLogo} style={styles.logo} resizeMode="contain" />
         </View>
 
-        {/* Form */}
         <View style={styles.form}>
           <Controller
             control={control}
-            name="cpf"
+            name="login"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="CPF"
-                icon="card-account-details-outline"
-                placeholder="000.000.000-00"
-                keyboardType="numeric"
+                label="CPF ou e-mail"
+                icon="account-outline"
+                placeholder="000.000.000-00 ou voce@email.com"
+                keyboardType="email-address"
                 value={value}
                 onBlur={onBlur}
-                onChangeText={(text) => onChange(formatCpf(text))}
-                error={errors.cpf?.message}
-                maxLength={14}
+                onChangeText={(text) => onChange(formatLogin(text))}
+                error={errors.login?.message}
+                autoCapitalize="none"
                 autoComplete="off"
               />
             )}
@@ -172,44 +168,14 @@ export function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex:    { flex: 1, backgroundColor: colors.background.primary },
-  scroll:  { flexGrow: 1, paddingHorizontal: spacing.lg },
-
-  brand: {
-    alignItems: 'center',
-    marginBottom: spacing.xxl,
-  },
-  logo: {
-    width: 220,
-    height: 220,
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: colors.text.primary,
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginTop: spacing.xs,
-    textAlign: 'center',
-  },
-
-  form:      { gap: spacing.md },
+  flex: { flex: 1, backgroundColor: colors.background.primary },
+  scroll: { flexGrow: 1, paddingHorizontal: spacing.lg },
+  brand: { alignItems: 'center', marginBottom: spacing.xxl },
+  logo: { width: 220, height: 220, marginBottom: spacing.md },
+  form: { gap: spacing.md },
   btnSubmit: { marginTop: spacing.sm },
-  forgotLink: {
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  forgotText: {
-    color: colors.text.secondary,
-    fontSize: 14,
-    textDecorationLine: 'underline',
-  },
+  forgotLink: { alignItems: 'center', paddingVertical: spacing.sm },
+  forgotText: { color: colors.text.secondary, fontSize: 14, textDecorationLine: 'underline' },
   registerBlock: {
     marginTop: spacing.md,
     gap: spacing.sm,
@@ -217,14 +183,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  registerTitle: {
-    color: colors.text.secondary,
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  registerActions: {
-    gap: spacing.sm,
-  },
+  registerTitle: { color: colors.text.secondary, fontSize: 13, textTransform: 'uppercase', letterSpacing: 1 },
+  registerActions: { gap: spacing.sm },
 });

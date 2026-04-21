@@ -80,6 +80,37 @@ export interface QrCodeResponse {
   qr_code: string;
 }
 
+export interface SaveProfilePayload {
+  nome: string;
+  email?: string;
+  telefone?: string;
+  cpf?: string;
+  numero_legendario?: string;
+  numero_squad?: string;
+  profissao?: string;
+  end_cep?: string;
+  end_rua?: string;
+  end_numero?: string;
+  end_complemento?: string;
+  end_bairro?: string;
+  end_cidade?: string;
+  end_estado?: string;
+  end_pais?: string;
+  alergias?: string;
+  problemas_saude?: string;
+  contato_emerg_nome?: string;
+  contato_emerg_tel?: string;
+  contato_emerg_parentesco?: string;
+}
+
+export interface UploadDocumentoPayload {
+  tipo: 'atestado_medico' | 'certificado_curso_teorico_fire' | 'certidao_antecedentes';
+  evento_id?: number;
+  uri: string;
+  name: string;
+  mimeType?: string;
+}
+
 export interface MissionJoinPayload {
   evento_id: number;
   equipe_id?: number;
@@ -106,6 +137,46 @@ export const meService = {
   async me(): Promise<AuthUser> {
     const { data } = await api.get<{ ok: boolean; data: AuthUser }>('/me');
     return data.data;
+  },
+
+  async saveProfile(payload: SaveProfilePayload): Promise<AuthUser> {
+    const { data } = await api.post<{ ok: boolean; data: AuthUser }>('/me/profile', payload);
+    return data.data;
+  },
+
+  async uploadFoto(uri: string, name: string, mimeType?: string): Promise<AuthUser> {
+    const formData = new FormData();
+    formData.append('foto', {
+      uri,
+      name,
+      type: mimeType ?? 'image/jpeg',
+    } as any);
+    const { data } = await api.post<{ ok: boolean; data: AuthUser }>(
+      '/me/foto',
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return data.data;
+  },
+
+  async uploadDocumento(payload: UploadDocumentoPayload): Promise<AuthUser> {
+    const formData = new FormData();
+    formData.append('tipo', payload.tipo);
+    if (payload.evento_id) {
+      formData.append('evento_id', String(payload.evento_id));
+    }
+    formData.append('arquivo', {
+      uri: payload.uri,
+      name: payload.name,
+      type: payload.mimeType ?? 'application/octet-stream',
+    } as any);
+
+    const { data } = await api.post<{ ok: boolean; data: { user: AuthUser } }>(
+      '/me/documentos/upload',
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return data.data.user;
   },
 
   async qrcode(): Promise<QrCodeResponse> {

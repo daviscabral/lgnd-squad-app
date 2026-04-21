@@ -3,7 +3,7 @@ import { AuthUser } from '@/store/auth.store';
 import { Evento } from '@/store/evento.store';
 
 export interface LoginPayload {
-  cpf: string;
+  login: string;
   senha: string;
   device_label?: string;
 }
@@ -17,11 +17,11 @@ export interface LoginResponse {
 }
 
 export interface ForgotPayload {
-  cpf: string;
+  login: string;
 }
 
 export interface ResetPayload {
-  cpf: string;
+  login: string;
   codigo: string;
   nova_senha: string;
 }
@@ -30,23 +30,11 @@ export interface CivilRegistrationPayload {
   evento_id: number;
   tipo_civil: 'legendario' | 'nao_legendario';
   nome: string;
-  cpf: string;
-  documento_tipo: string;
-  documento_numero: string;
-  telefone: string;
+  cpf?: string;
   email?: string;
-  profissao?: string;
-  nome_emergencia: string;
-  telefone_emergencia: string;
-  parentesco_emergencia: string;
   senha?: string;
   numero_legendario?: string;
-  tempo_permanencia?: string;
-  veiculo?: 'sim' | 'nao';
-  placa?: string;
-  observacoes?: string;
-  aceite_termo: boolean;
-  aceite_lgpd: boolean;
+  numero_squad?: string;
 }
 
 export interface CivilRegistrationResponse {

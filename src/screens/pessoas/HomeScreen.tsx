@@ -9,28 +9,39 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import QRCode from 'react-native-qrcode-svg';
 
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
 import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
+import { AuthUser } from '@/store/auth.store';
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrador',
   admin_fire: 'Admin FIRE',
+  hakuna: 'Hakuna',
   portaria: 'Portaria',
   fire: 'FIRE',
-  voluntario: 'Pessoa',
   civil: 'Civil',
   legendario: 'Legendário',
 };
 
-const ROLE_PRIORITY = ['admin', 'admin_fire', 'portaria', 'fire', 'legendario', 'civil', 'voluntario'] as const;
+const ROLE_PRIORITY = ['admin', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
+
+type CompletionCard = {
+  key: string;
+  title: string;
+  tone: 'complete' | 'pending';
+  summary: string;
+  buttonLabel?: string;
+};
 
 function resolveDisplayRole(roles: string[] | undefined, fallback: string): string {
   const allRoles = roles?.length ? roles : [fallback];
@@ -42,6 +53,10 @@ function resolveDisplayRole(roles: string[] | undefined, fallback: string): stri
   }
 
   return ROLE_LABELS[fallback] ?? fallback;
+}
+
+function filled(value: string | undefined | null): boolean {
+  return !!String(value ?? '').trim();
 }
 
 function initials(nome: string): string {
@@ -63,31 +78,108 @@ function resolvePhotoUrl(path: string | undefined): string | null {
 
 function faseLabel(fase: string): string {
   if (fase === 'em_andamento') return 'EM ANDAMENTO';
-  if (fase === 'encerrado')    return 'ENCERRADO';
+  if (fase === 'encerrado') return 'ENCERRADO';
   return 'PRÉ-EVENTO';
 }
+
 function faseBannerStyle(fase: string) {
   if (fase === 'em_andamento') return { backgroundColor: 'rgba(0,200,81,0.1)', borderLeftColor: colors.status.active };
-  if (fase === 'encerrado')    return { backgroundColor: 'rgba(108,117,125,0.15)', borderLeftColor: colors.status.out };
-  return {};
-}
-function faseTextStyle(fase: string) {
-  if (fase === 'em_andamento') return { color: colors.status.active };
-  if (fase === 'encerrado')    return { color: colors.status.out };
+  if (fase === 'encerrado') return { backgroundColor: 'rgba(108,117,125,0.15)', borderLeftColor: colors.status.out };
   return {};
 }
 
+function faseTextStyle(fase: string) {
+  if (fase === 'em_andamento') return { color: colors.status.active };
+  if (fase === 'encerrado') return { color: colors.status.out };
+  return {};
+}
+
+function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
+  if (!participant) {
+    return [];
+  }
+
+  const isLegendario = (participant.tipo_pessoa ?? participant.role) === 'legendario';
+  const accountOk = filled(participant.nome)
+    && filled(participant.email)
+    && filled(participant.telefone)
+    && (!isLegendario || (filled(participant.cpf) && filled(participant.numero_legendario) && filled(participant.numero_squad)));
+  const addressOk = [
+    participant.end_cep,
+    participant.end_rua,
+    participant.end_numero,
+    participant.end_bairro,
+    participant.end_cidade,
+    participant.end_estado,
+  ].every(filled);
+  const healthOk = [
+    participant.contato_emerg_nome,
+    participant.contato_emerg_tel,
+    participant.contato_emerg_parentesco,
+  ].every(filled);
+  const documentos = participant.documentos_fire ?? [];
+  const documentsRequired = isLegendario && documentos.length > 0;
+  const pendingDocuments = documentos.filter((documento) => documento.requer_envio);
+  const documentsOk = !documentsRequired || pendingDocuments.length === 0;
+
+  return [
+    {
+      key: 'account',
+      title: 'Cadastro básico',
+      tone: accountOk ? 'complete' : 'pending',
+      summary: accountOk
+        ? 'Identificação e acesso já estão consistentes.'
+        : isLegendario
+          ? 'Complete e-mail, telefone, CPF, número legendário ou squad.'
+          : 'Complete nome, e-mail ou telefone para fechar o cadastro básico.',
+      buttonLabel: accountOk ? undefined : 'Abrir cadastro',
+    },
+    {
+      key: 'address',
+      title: 'Endereço',
+      tone: addressOk ? 'complete' : 'pending',
+      summary: addressOk
+        ? 'Endereço pronto para uso logístico e operacional.'
+        : 'Ainda faltam CEP, rua, número, bairro, cidade ou UF.',
+      buttonLabel: addressOk ? undefined : 'Completar endereço',
+    },
+    {
+      key: 'health',
+      title: 'Saúde e emergência',
+      tone: healthOk ? 'complete' : 'pending',
+      summary: healthOk
+        ? 'Contato de emergência já está disponível.'
+        : 'Inclua nome, telefone e parentesco do contato de emergência.',
+      buttonLabel: healthOk ? undefined : 'Completar saúde',
+    },
+    {
+      key: 'documents',
+      title: 'Documentos',
+      tone: documentsOk ? 'complete' : 'pending',
+      summary: !documentsRequired
+        ? 'Sem exigência documental ativa para o seu perfil agora.'
+        : documentsOk
+          ? 'Todos os documentos exigidos estão válidos.'
+          : `${pendingDocuments.length} documento(s) precisam de envio ou nova validação.`,
+      buttonLabel: documentsOk ? undefined : 'Ver cadastro',
+    },
+  ];
+}
+
 export function HomeScreen() {
+  const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
-  const displayRole = resolveDisplayRole(participant?.roles, participant?.role ?? 'voluntario');
+  const displayRole = resolveDisplayRole(participant?.roles, participant?.role ?? 'civil');
   const photoUrl = resolvePhotoUrl(participant?.foto);
+  const completion = buildCompletionCards(participant ?? null);
+  const completedCount = completion.filter((item) => item.tone === 'complete').length;
+  const completionPercent = completion.length > 0 ? Math.round((completedCount / completion.length) * 100) : 0;
 
-  // screen padding (spacing.lg * 2) + card padding (spacing.md * 2) + gap between items (spacing.md)
   const visualItemSize = Math.floor((screenWidth - spacing.lg * 2 - spacing.md * 2 - spacing.md) / 2);
 
   return (
@@ -158,7 +250,10 @@ export function HomeScreen() {
               <Text style={styles.pessoaNome}>{participant?.nome ?? '—'}</Text>
               <View style={styles.metaRow}>
                 {!!participant?.numero_legendario && (
-                  <Text style={styles.pessoaLegenda}>Nº {participant.numero_legendario}</Text>
+                  <Text style={styles.pessoaLegenda}>LGND {participant.numero_legendario}</Text>
+                )}
+                {!!participant?.numero_squad && (
+                  <Text style={styles.pessoaLegenda}>LGND Squad {participant.numero_squad}</Text>
                 )}
                 <View style={styles.roleBadge}>
                   <Text style={styles.roleBadgeText}>{displayRole}</Text>
@@ -170,15 +265,74 @@ export function HomeScreen() {
               <View style={styles.infoBlock}>
                 {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
                 {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
+                {!!participant.email && <InfoRow label="E-mail" value={participant.email} />}
                 {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
               </View>
             )}
 
             <View style={styles.credencialFooter}>
               <Text style={styles.credencialFooterText}>
-                Apresente este QR code na portaria para registro de entrada e saída.
+                Apresente este QR code na portaria para registrar entrada e saída.
               </Text>
             </View>
+          </View>
+        </Card>
+
+        <Card style={styles.completionCard}>
+          <View style={styles.completionHeader}>
+            <View>
+              <Text style={styles.sectionEyebrow}>Cadastro</Text>
+              <Text style={styles.completionTitle}>Nível de completude</Text>
+            </View>
+            <View style={styles.completionBadge}>
+              <Text style={styles.completionBadgeText}>{completionPercent}%</Text>
+            </View>
+          </View>
+
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${completionPercent}%` }]} />
+          </View>
+
+          <Text style={styles.completionSummary}>
+            {completedCount} de {completion.length} blocos concluídos.
+          </Text>
+
+          <View style={styles.completionGrid}>
+            {completion.map((item) => (
+              <Card key={item.key} style={styles.completionItem}>
+                <View style={styles.completionItemHeader}>
+                  <Text style={styles.completionItemTitle}>{item.title}</Text>
+                  <View
+                    style={[
+                      styles.completionPill,
+                      item.tone === 'complete' ? styles.completionPillComplete : styles.completionPillPending,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.completionPillText,
+                        item.tone === 'complete' ? styles.completionPillTextComplete : styles.completionPillTextPending,
+                      ]}
+                    >
+                      {item.tone === 'complete' ? 'Completo' : 'Pendente'}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.completionItemText}>{item.summary}</Text>
+
+                {!!item.buttonLabel && (
+                  <Button
+                    label={item.buttonLabel}
+                    variant="secondary"
+                    size="sm"
+                    fullWidth
+                    style={styles.completionButton}
+                    onPress={() => navigation.navigate('Cadastro')}
+                  />
+                )}
+              </Card>
+            ))}
           </View>
         </Card>
 
@@ -196,9 +350,18 @@ export function HomeScreen() {
   );
 }
 
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.primary },
-  scroll:  { flex: 1, backgroundColor: colors.background.primary },
+  scroll: { flex: 1, backgroundColor: colors.background.primary },
   content: { paddingHorizontal: spacing.lg, gap: spacing.md },
 
   eventoBanner: {
@@ -210,32 +373,34 @@ const styles = StyleSheet.create({
     borderLeftColor: colors.brand.primary,
   },
   eventoLabel: {
-    fontSize: 10, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1.5,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.brand.primary,
+    letterSpacing: 1.5,
   },
   eventoNome: { fontSize: 15, fontWeight: '600', color: colors.text.primary, marginTop: 2 },
 
   credencial: { gap: spacing.md },
   credencialBody: { gap: spacing.md },
-
   credencialHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   credencialBrand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  fireEmblem: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: colors.brand.primary, alignItems: 'center', justifyContent: 'center',
-  },
-  fireEmblemText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   credencialTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
   credencialSubtitle: {
-    fontSize: 9, color: colors.text.muted, letterSpacing: 1, textTransform: 'uppercase',
+    fontSize: 9,
+    color: colors.text.muted,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
-
   divider: { height: 1, backgroundColor: colors.border },
-
   credencialVisualRow: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', gap: spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   avatarContainer: {
     borderRadius: 12,
@@ -260,16 +425,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1,
   },
-  pessoaInfoLeft:  { gap: 4 },
-  pessoaNome:      { fontSize: 20, fontWeight: '700', color: colors.text.primary },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  pessoaLegenda:   { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
-
   qrContainer: {
     backgroundColor: colors.background.surface,
     padding: spacing.sm,
@@ -280,15 +435,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   qrPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  infoBlock: { gap: 0 },
-
-  credencialFooter: {
-    borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm,
+  pessoaInfoLeft: { gap: 4 },
+  pessoaNome: { fontSize: 20, fontWeight: '700', color: colors.text.primary },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
   },
-  credencialFooterText: {
-    fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
-  },
-
+  pessoaLegenda: { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
   roleBadge: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(200,16,46,0.12)',
@@ -298,6 +453,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   roleBadgeText: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1 },
+  infoBlock: { gap: 0 },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -315,18 +471,122 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: spacing.md,
   },
+  credencialFooter: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  credencialFooterText: {
+    fontSize: 11,
+    color: colors.text.muted,
+    textAlign: 'center',
+    lineHeight: 16,
+  },
 
-  statusRow:  { paddingVertical: spacing.sm },
+  sectionEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.text.muted,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  completionCard: { gap: spacing.md },
+  completionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  completionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.text.primary,
+    marginTop: 2,
+  },
+  completionBadge: {
+    minWidth: 64,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: 999,
+    backgroundColor: 'rgba(245,166,35,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,166,35,0.35)',
+    alignItems: 'center',
+  },
+  completionBadgeText: {
+    color: colors.brand.accent,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: colors.background.elevated,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: colors.brand.primary,
+  },
+  completionSummary: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 18,
+  },
+  completionGrid: { gap: spacing.sm },
+  completionItem: {
+    gap: spacing.sm,
+    backgroundColor: colors.background.elevated,
+  },
+  completionItemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  completionItemTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text.primary,
+    flex: 1,
+  },
+  completionPill: {
+    borderRadius: 999,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+  },
+  completionPillComplete: {
+    backgroundColor: 'rgba(0,200,81,0.12)',
+  },
+  completionPillPending: {
+    backgroundColor: 'rgba(245,166,35,0.12)',
+  },
+  completionPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  completionPillTextComplete: {
+    color: colors.status.active,
+  },
+  completionPillTextPending: {
+    color: colors.brand.accent,
+  },
+  completionItemText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text.secondary,
+  },
+  completionButton: {
+    marginTop: spacing.xs,
+  },
+
+  statusRow: { paddingVertical: spacing.sm },
   statusInfo: {
-    fontSize: 13, color: colors.text.secondary, textAlign: 'center', lineHeight: 18,
+    fontSize: 13,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
-}

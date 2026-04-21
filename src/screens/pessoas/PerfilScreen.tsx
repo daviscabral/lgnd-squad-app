@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,28 +7,57 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/store/auth.store';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { api } from '@/services/api';
+import { meService } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
 
 const ROLE_LABELS: Record<string, string> = {
-  admin:      'Administrador',
+  admin: 'Administrador',
   admin_fire: 'Admin FIRE',
-  portaria:   'Portaria',
+  hakuna: 'Hakuna',
+  portaria: 'Portaria',
   fire: 'FIRE',
-  voluntario: 'Pessoa',
   civil: 'Civil',
   legendario: 'Legendário',
 };
 
-const ROLE_PRIORITY = ['admin', 'admin_fire', 'portaria', 'fire', 'legendario', 'civil', 'voluntario'] as const;
+const ROLE_PRIORITY = ['admin', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
+
+type EditableProfile = {
+  nome: string;
+  email: string;
+  telefone: string;
+  cpf: string;
+  numero_legendario: string;
+  numero_squad: string;
+  profissao: string;
+  end_cep: string;
+  end_rua: string;
+  end_numero: string;
+  end_complemento: string;
+  end_bairro: string;
+  end_cidade: string;
+  end_estado: string;
+  end_pais: string;
+  alergias: string;
+  problemas_saude: string;
+  contato_emerg_nome: string;
+  contato_emerg_tel: string;
+  contato_emerg_parentesco: string;
+};
 
 function resolveDisplayRole(roles: string[] | undefined, fallback: string): string {
   const allRoles = roles?.length ? roles : [fallback];
@@ -43,16 +72,227 @@ function resolveDisplayRole(roles: string[] | undefined, fallback: string): stri
 }
 
 function initials(nome: string): string {
-  const parts = nome.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  const parts = nome.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return (parts[0] ?? 'LG').slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function buildFormState(participant: NonNullable<ReturnType<typeof useParticipantProfile>['participant']>): EditableProfile {
+  return {
+    nome: participant.nome ?? '',
+    email: participant.email ?? '',
+    telefone: participant.telefone ?? '',
+    cpf: participant.cpf ?? '',
+    numero_legendario: participant.numero_legendario ?? '',
+    numero_squad: participant.numero_squad ?? '',
+    profissao: participant.profissao ?? '',
+    end_cep: participant.end_cep ?? '',
+    end_rua: participant.end_rua ?? '',
+    end_numero: participant.end_numero ?? '',
+    end_complemento: participant.end_complemento ?? '',
+    end_bairro: participant.end_bairro ?? '',
+    end_cidade: participant.end_cidade ?? '',
+    end_estado: participant.end_estado ?? '',
+    end_pais: participant.end_pais ?? 'Brasil',
+    alergias: participant.alergias ?? '',
+    problemas_saude: participant.problemas_saude ?? '',
+    contato_emerg_nome: participant.contato_emerg_nome ?? '',
+    contato_emerg_tel: participant.contato_emerg_tel ?? '',
+    contato_emerg_parentesco: participant.contato_emerg_parentesco ?? '',
+  };
+}
+
+function documentLabel(tipo: string): string {
+  if (tipo === 'atestado_medico') return 'Atestado médico';
+  if (tipo === 'certificado_curso_teorico_fire') return 'Certificado teórico';
+  if (tipo === 'certidao_antecedentes') return 'Certidão de antecedentes';
+  return tipo;
+}
+
+function documentStatus(documento: {
+  validade_ate: string | null;
+  requer_envio: boolean;
+  expirado: boolean;
+  status: string;
+}): string {
+  if (documento.requer_envio) {
+    return documento.expirado ? 'Expirado' : 'Pendente de validação';
+  }
+  if (documento.validade_ate) {
+    return `Válido até ${documento.validade_ate}`;
+  }
+  return documento.status === 'valido' ? 'Válido' : 'Pendente de validação';
 }
 
 export function PerfilScreen() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
+  const setUser = useAuthStore((state) => state.setUser);
   const { participant } = useParticipantProfile();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploadingType, setUploadingType] = useState<string | null>(null);
+  const [form, setForm] = useState<EditableProfile | null>(null);
+  const [cepLoading, setCepLoading] = useState(false);
+  const [uploadingFoto, setUploadingFoto] = useState(false);
+
+  useEffect(() => {
+    if (!participant) return;
+    setForm(buildFormState(participant));
+  }, [participant]);
+
+  useEffect(() => {
+    if (!form) return;
+
+    const cep = form.end_cep.replace(/\D+/g, '');
+    if (cep.length !== 8) {
+      setCepLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCepLoading(true);
+
+    fetch(`https://viacep.com.br/ws/${cep}/json/`)
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error('CEP lookup failed');
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled || data?.erro) {
+          return;
+        }
+
+        setForm((current) => {
+          if (!current || current.end_cep.replace(/\D+/g, '') !== cep) {
+            return current;
+          }
+
+          return {
+            ...current,
+            end_rua: data.logradouro ?? '',
+            end_bairro: data.bairro ?? '',
+            end_cidade: data.localidade ?? '',
+            end_estado: data.uf ?? '',
+            end_pais: 'Brasil',
+          };
+        });
+      })
+      .catch(() => {
+        // Ignore CEP lookup failures and keep manual editing available.
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCepLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [form?.end_cep]);
+
+  const isLegendario = (participant?.tipo_pessoa ?? participant?.role) === 'legendario';
+  const displayRole = participant ? resolveDisplayRole(participant.roles, participant.role) : '';
+
+  const pendingDocuments = useMemo(
+    () => participant?.documentos_fire?.filter((documento) => documento.requer_envio) ?? [],
+    [participant?.documentos_fire],
+  );
+
+  const syncUser = async (user: NonNullable<typeof participant>) => {
+    queryClient.setQueryData(['me', 'profile'], user);
+    await setUser(user);
+  };
+
+  const handleChange = (field: keyof EditableProfile, value: string) => {
+    setForm((current) => (current ? { ...current, [field]: value } : current));
+  };
+
+  const photoUrl = (() => {
+    const raw = (participant?.foto ?? '').trim();
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+    const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
+    return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
+  })();
+
+  const handlePickFoto = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['image/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      setUploadingFoto(true);
+      const updated = await meService.uploadFoto(
+        asset.uri,
+        asset.name ?? 'foto.jpg',
+        asset.mimeType ?? 'image/jpeg',
+      );
+      await syncUser(updated);
+    } catch (error: any) {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível enviar a foto.');
+    } finally {
+      setUploadingFoto(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!form || !participant) return;
+
+    setSaving(true);
+    try {
+      const updated = await meService.saveProfile(form);
+      await syncUser(updated);
+      Alert.alert('Cadastro atualizado', 'Seus dados foram salvos no app.');
+    } catch (error: any) {
+      Alert.alert('Erro ao salvar', error?.response?.data?.error?.message ?? 'Não foi possível salvar o cadastro.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpload = async (
+    tipo: 'atestado_medico' | 'certificado_curso_teorico_fire' | 'certidao_antecedentes',
+    eventoId?: number | null,
+  ) => {
+    if (!participant) return;
+
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      setUploadingType(tipo);
+      const updated = await meService.uploadDocumento({
+        tipo,
+        evento_id: eventoId ?? undefined,
+        uri: asset.uri,
+        name: asset.name ?? `${tipo}.pdf`,
+        mimeType: asset.mimeType ?? undefined,
+      });
+      await syncUser(updated);
+      Alert.alert('Arquivo enviado', 'O documento foi enviado e ficou pendente de validação.');
+    } catch (error: any) {
+      Alert.alert('Erro no upload', error?.response?.data?.error?.message ?? 'Não foi possível enviar o arquivo.');
+    } finally {
+      setUploadingType(null);
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -68,7 +308,7 @@ export function PerfilScreen() {
             try {
               await api.post('/auth/logout');
             } catch {
-              // Proceed even if API call fails — tokens are already invalid
+              // Proceed even if API call fails.
             }
             await logout();
           },
@@ -77,9 +317,7 @@ export function PerfilScreen() {
     );
   };
 
-  if (!participant) return null;
-
-  const displayRole = resolveDisplayRole(participant.roles, participant.role);
+  if (!participant || !form) return null;
 
   return (
     <ScrollView
@@ -89,46 +327,127 @@ export function PerfilScreen() {
         { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
       ]}
     >
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerLabel}>LGND SQUAD</Text>
-          <Text style={styles.headerTitle}>Meu Perfil</Text>
+        <Text style={styles.headerTitle}>Meu Cadastro</Text>
       </View>
 
-      {/* Avatar + nome */}
       <View style={styles.avatarRow}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(participant.nome)}</Text>
-        </View>
+        <TouchableOpacity style={styles.avatar} onPress={handlePickFoto} activeOpacity={0.8} disabled={uploadingFoto}>
+          {uploadingFoto ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : photoUrl ? (
+            <Image source={{ uri: photoUrl }} style={styles.avatarImage} />
+          ) : (
+            <Text style={styles.avatarText}>{initials(participant.nome)}</Text>
+          )}
+          <View style={styles.avatarEditBadge}>
+            <Text style={styles.avatarEditIcon}>✎</Text>
+          </View>
+        </TouchableOpacity>
         <View style={styles.avatarInfo}>
           <Text style={styles.userName}>{participant.nome}</Text>
           {!!participant.numero_legendario && (
-            <Text style={styles.userLegend}>Nº {participant.numero_legendario}</Text>
+            <Text style={styles.userLegend}>LGND {participant.numero_legendario}</Text>
+          )}
+          {!!participant.numero_squad && (
+            <Text style={styles.userLegend}>LGND Squad {participant.numero_squad}</Text>
           )}
           <View style={styles.roleBadge}>
-            <Text style={styles.roleBadgeText}>
-              {displayRole}
-            </Text>
+            <Text style={styles.roleBadgeText}>{displayRole}</Text>
           </View>
         </View>
       </View>
 
-      {/* Info card */}
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>INFORMAÇÕES</Text>
-
-        {!!participant.profissao && (
-          <InfoRow label="Profissão" value={participant.profissao} />
-        )}
-        {!!participant.telefone && (
-          <InfoRow label="Telefone" value={participant.telefone} />
-        )}
-        {!!participant.cpf && (
-          <InfoRow label="CPF" value={maskCpf(participant.cpf)} />
+        <Text style={styles.sectionLabel}>Cadastro Básico</Text>
+        <Input label="Nome" value={form.nome} onChangeText={(value) => handleChange('nome', value)} />
+        <Input label="E-mail" value={form.email} onChangeText={(value) => handleChange('email', value)} autoCapitalize="none" keyboardType="email-address" />
+        <Input label="Telefone" value={form.telefone} onChangeText={(value) => handleChange('telefone', value)} keyboardType="phone-pad" />
+        <Input label="Profissão" value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
+        {isLegendario && (
+          <>
+            <Input label="CPF" value={form.cpf} onChangeText={(value) => handleChange('cpf', value)} keyboardType="number-pad" />
+            <Input label="Número legendário" value={form.numero_legendario} onChangeText={(value) => handleChange('numero_legendario', value)} />
+            <Input label="Número do squad" value={form.numero_squad} onChangeText={(value) => handleChange('numero_squad', value)} />
+          </>
         )}
       </Card>
 
-      {/* Logout */}
+      <Card style={styles.infoCard}>
+        <Text style={styles.sectionLabel}>Endereço</Text>
+        <Input label="CEP" value={form.end_cep} onChangeText={(value) => handleChange('end_cep', value)} keyboardType="number-pad" />
+        {cepLoading && <Text style={styles.helperText}>Buscando endereço pelo CEP...</Text>}
+        <Input label="Rua" value={form.end_rua} onChangeText={(value) => handleChange('end_rua', value)} />
+        <View style={styles.inlineRow}>
+          <Input label="Número" value={form.end_numero} onChangeText={(value) => handleChange('end_numero', value)} containerStyle={styles.inlineField} />
+          <Input label="Complemento" value={form.end_complemento} onChangeText={(value) => handleChange('end_complemento', value)} containerStyle={styles.inlineField} />
+        </View>
+        <Input label="Bairro" value={form.end_bairro} onChangeText={(value) => handleChange('end_bairro', value)} />
+        <View style={styles.inlineRow}>
+          <Input label="Cidade" value={form.end_cidade} onChangeText={(value) => handleChange('end_cidade', value)} containerStyle={styles.inlineField} />
+          <Input label="UF" value={form.end_estado} onChangeText={(value) => handleChange('end_estado', value)} containerStyle={styles.inlineFieldSmall} autoCapitalize="characters" />
+        </View>
+        <Input label="País" value={form.end_pais} onChangeText={(value) => handleChange('end_pais', value)} />
+      </Card>
+
+      <Card style={styles.infoCard}>
+        <Text style={styles.sectionLabel}>Saúde e Emergência</Text>
+        <Input label="Contato de emergência" value={form.contato_emerg_nome} onChangeText={(value) => handleChange('contato_emerg_nome', value)} />
+        <Input label="Telefone de emergência" value={form.contato_emerg_tel} onChangeText={(value) => handleChange('contato_emerg_tel', value)} keyboardType="phone-pad" />
+        <Input label="Parentesco" value={form.contato_emerg_parentesco} onChangeText={(value) => handleChange('contato_emerg_parentesco', value)} />
+        <Input label="Alergias" value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
+        <Input label="Problemas de saúde" value={form.problemas_saude} onChangeText={(value) => handleChange('problemas_saude', value)} />
+      </Card>
+
+      <Button
+        label={saving ? 'Salvando...' : 'Salvar cadastro'}
+        onPress={handleSave}
+        loading={saving}
+        fullWidth
+      />
+
+      <Card style={styles.infoCard}>
+        <Text style={styles.sectionLabel}>Arquivos</Text>
+        {participant.documentos_fire?.length ? (
+          participant.documentos_fire.map((documento) => (
+            <View key={documento.id} style={styles.documentRow}>
+              <View style={styles.documentInfo}>
+                <Text style={styles.documentTitle}>{documentLabel(documento.tipo)}</Text>
+                <Text style={[styles.documentStatus, documento.requer_envio && styles.documentStatusPending]}>
+                  {documentStatus(documento)}
+                </Text>
+                {!!documento.arquivo_path && (
+                  <Text style={styles.documentPath}>Arquivo enviado</Text>
+                )}
+              </View>
+              <Button
+                label={uploadingType === documento.tipo ? 'Enviando...' : documento.requer_envio ? 'Enviar' : 'Trocar'}
+                variant={documento.requer_envio ? 'primary' : 'secondary'}
+                size="sm"
+                onPress={() => handleUpload(documento.tipo, documento.evento_id)}
+                loading={uploadingType === documento.tipo}
+              />
+            </View>
+          ))
+        ) : (
+          <Text style={styles.helperText}>Nenhum arquivo obrigatório para o seu perfil neste momento.</Text>
+        )}
+
+        {!!pendingDocuments.length && (
+          <Text style={styles.helperText}>
+            {pendingDocuments.length} arquivo(s) ainda aguardam envio ou nova validação.
+          </Text>
+        )}
+      </Card>
+
+      <Card style={styles.infoCard}>
+        <Text style={styles.sectionLabel}>Resumo Atual</Text>
+        {!!participant.cpf && <InfoRow label="CPF visível no app" value={maskCpf(participant.cpf)} />}
+        {!!participant.email && <InfoRow label="E-mail atual" value={participant.email} />}
+        {!!participant.telefone && <InfoRow label="Telefone atual" value={participant.telefone} />}
+      </Card>
+
       <TouchableOpacity
         style={[styles.logoutBtn, loggingOut && styles.logoutBtnDisabled]}
         onPress={handleLogout}
@@ -155,10 +474,10 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  scroll:   { flex: 1, backgroundColor: colors.background.primary },
-  content:  { paddingHorizontal: spacing.lg, gap: spacing.lg },
+  scroll: { flex: 1, backgroundColor: colors.background.primary },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.lg },
 
-  header:      { gap: 2 },
+  header: { gap: 2 },
   headerLabel: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 2 },
   headerTitle: { fontSize: 22, fontWeight: '700', color: colors.text.primary },
 
@@ -181,11 +500,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { color: '#fff', fontSize: 22, fontWeight: '800' },
-
-  avatarInfo:  { flex: 1, gap: 4 },
-  userName:    { fontSize: 17, fontWeight: '700', color: colors.text.primary },
-  userLegend:  { fontSize: 13, fontWeight: '600', color: colors.brand.primary },
-
+  avatarImage: { width: 64, height: 64, borderRadius: 32 },
+  avatarEditBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarEditIcon: { color: '#fff', fontSize: 11, lineHeight: 14 },
+  avatarInfo: { flex: 1, gap: 4 },
+  userName: { fontSize: 17, fontWeight: '700', color: colors.text.primary },
+  userLegend: { fontSize: 13, fontWeight: '600', color: colors.brand.primary },
   roleBadge: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(200,16,46,0.12)',
@@ -196,12 +526,59 @@ const styles = StyleSheet.create({
   },
   roleBadgeText: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1 },
 
-  infoCard:    { gap: spacing.sm },
+  infoCard: { gap: spacing.sm },
   sectionLabel: {
-    fontSize: 10, fontWeight: '700', color: colors.text.muted,
-    letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.text.muted,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    marginBottom: 4,
   },
-
+  inlineRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  inlineField: {
+    flex: 1,
+  },
+  inlineFieldSmall: {
+    width: 96,
+  },
+  helperText: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 18,
+  },
+  documentRow: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+    flexDirection: 'row',
+    gap: spacing.md,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  documentInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  documentTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  documentStatus: {
+    fontSize: 13,
+    color: colors.status.active,
+  },
+  documentStatusPending: {
+    color: colors.brand.accent,
+  },
+  documentPath: {
+    fontSize: 12,
+    color: colors.text.muted,
+  },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -211,7 +588,14 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   infoLabel: { fontSize: 13, color: colors.text.secondary },
-  infoValue: { fontSize: 13, fontWeight: '600', color: colors.text.primary, textAlign: 'right', flex: 1, marginLeft: spacing.md },
+  infoValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.primary,
+    textAlign: 'right',
+    flex: 1,
+    marginLeft: spacing.md,
+  },
 
   logoutBtn: {
     borderWidth: 1,

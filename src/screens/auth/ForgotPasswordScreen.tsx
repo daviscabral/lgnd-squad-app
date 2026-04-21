@@ -20,16 +20,14 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { authService } from '@/services/auth.service';
 
-// ── Step 1: request code ─────────────────────────────────────────
-
 const step1Schema = z.object({
-  cpf: z.string().min(11, 'CPF inválido').max(14),
+  login: z.string().min(3, 'Informe CPF ou e-mail'),
 });
 
 const step2Schema = z.object({
-  codigo:     z.string().length(6, 'Código deve ter 6 dígitos'),
+  codigo: z.string().length(6, 'Código deve ter 6 dígitos'),
   nova_senha: z.string().min(6, 'Mínimo 6 caracteres'),
-  confirmar:  z.string().min(6),
+  confirmar: z.string().min(6),
 }).refine((d) => d.nova_senha === d.confirmar, {
   message: 'As senhas não conferem',
   path: ['confirmar'],
@@ -38,40 +36,48 @@ const step2Schema = z.object({
 type Step1 = z.infer<typeof step1Schema>;
 type Step2 = z.infer<typeof step2Schema>;
 
-function cleanCpf(v: string) { return v.replace(/\D/g, ''); }
-function formatCpf(value: string) {
+function formatLogin(value: string) {
+  if (value.includes('@')) {
+    return value.trim().toLowerCase();
+  }
+
   const d = value.replace(/\D/g, '').slice(0, 11);
   if (d.length <= 3) return d;
-  if (d.length <= 6) return `${d.slice(0,3)}.${d.slice(3)}`;
-  if (d.length <= 9) return `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6)}`;
-  return `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+function normalizeLogin(value: string) {
+  const trimmed = value.trim();
+  return trimmed.includes('@') ? trimmed.toLowerCase() : trimmed.replace(/\D/g, '');
 }
 
 export function ForgotPasswordScreen() {
-  const insets     = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const [step, setStep]   = useState<1 | 2>(1);
-  const [cpf, setCpf]     = useState('');
-  const [done, setDone]   = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [login, setLogin] = useState('');
+  const [done, setDone] = useState(false);
 
   const form1 = useForm<Step1>({ resolver: zodResolver(step1Schema) });
   const form2 = useForm<Step2>({ resolver: zodResolver(step2Schema) });
 
-  const onStep1 = async ({ cpf: rawCpf }: Step1) => {
+  const onStep1 = async ({ login: rawLogin }: Step1) => {
+    const normalized = normalizeLogin(rawLogin);
     try {
-      await authService.forgot({ cpf: cleanCpf(rawCpf) });
-      setCpf(cleanCpf(rawCpf));
-      setStep(2);
+      await authService.forgot({ login: normalized });
     } catch {
-      // Always succeed to avoid enumeration — show step 2 regardless
-      setCpf(cleanCpf(rawCpf));
+      // evita enumeração
+    } finally {
+      setLogin(normalized);
       setStep(2);
     }
   };
 
   const onStep2 = async ({ codigo, nova_senha }: Step2) => {
     try {
-      await authService.reset({ cpf, codigo, nova_senha });
+      await authService.reset({ login, codigo, nova_senha });
       setDone(true);
     } catch (err: any) {
       const msg = err?.response?.data?.error?.message ?? 'Código inválido ou expirado.';
@@ -91,7 +97,6 @@ export function ForgotPasswordScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Back */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
           <Text style={styles.backText}>← Voltar</Text>
         </TouchableOpacity>
@@ -100,7 +105,7 @@ export function ForgotPasswordScreen() {
 
         {done ? (
           <View style={styles.successBox}>
-            <Text style={styles.successText}>Senha atualizada com sucesso!</Text>
+            <Text style={styles.successText}>Senha atualizada com sucesso.</Text>
             <Button
               label="IR PARA LOGIN"
               onPress={() => navigation.goBack()}
@@ -111,22 +116,22 @@ export function ForgotPasswordScreen() {
         ) : step === 1 ? (
           <View style={styles.form}>
             <Text style={styles.hint}>
-              Informe seu CPF e enviaremos um código de verificação.
+              Informe seu CPF ou e-mail e enviaremos um código de verificação.
             </Text>
             <Controller
               control={form1.control}
-              name="cpf"
+              name="login"
               render={({ field: { onChange, value, onBlur } }) => (
                 <Input
-                  label="CPF"
-                  icon="card-account-details-outline"
-                  placeholder="000.000.000-00"
-                  keyboardType="numeric"
+                  label="CPF ou e-mail"
+                  icon="account-outline"
+                  placeholder="000.000.000-00 ou voce@email.com"
+                  keyboardType="email-address"
                   value={value}
                   onBlur={onBlur}
-                  onChangeText={(t) => onChange(formatCpf(t))}
-                  error={form1.formState.errors.cpf?.message}
-                  maxLength={14}
+                  onChangeText={(t) => onChange(formatLogin(t))}
+                  error={form1.formState.errors.login?.message}
+                  autoCapitalize="none"
                 />
               )}
             />
@@ -207,13 +212,13 @@ export function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex:   { flex: 1, backgroundColor: colors.background.primary },
+  flex: { flex: 1, backgroundColor: colors.background.primary },
   scroll: { flexGrow: 1, paddingHorizontal: spacing.lg },
-  back:   { paddingVertical: spacing.sm, marginBottom: spacing.md },
+  back: { paddingVertical: spacing.sm, marginBottom: spacing.md },
   backText: { color: colors.text.secondary, fontSize: 14 },
-  title:  { fontSize: 24, fontWeight: '700', color: colors.text.primary, marginBottom: spacing.lg },
-  hint:   { color: colors.text.secondary, fontSize: 14, lineHeight: 20, marginBottom: spacing.md },
-  form:   { gap: spacing.md },
+  title: { fontSize: 24, fontWeight: '700', color: colors.text.primary, marginBottom: spacing.lg },
+  hint: { color: colors.text.secondary, fontSize: 14, lineHeight: 20, marginBottom: spacing.md },
+  form: { gap: spacing.md },
   successBox: { alignItems: 'center', marginTop: spacing.xxl },
   successText: { color: colors.status.active, fontSize: 18, fontWeight: '700', textAlign: 'center' },
 });

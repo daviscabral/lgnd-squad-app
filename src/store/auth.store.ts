@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 
-export type UserRole = 'admin' | 'portaria' | 'voluntario' | 'civil' | 'legendario' | 'admin_fire' | 'fire';
+export type UserRole = 'admin' | 'portaria' | 'civil' | 'legendario' | 'admin_fire' | 'fire' | 'hakuna';
 
 export interface AuthUser {
   id: number;
@@ -9,11 +9,44 @@ export interface AuthUser {
   cpf: string;
   role: UserRole;
   roles: UserRole[];   // all roles — use this for feature access checks
+  tipo_pessoa?: 'civil' | 'legendario' | string;
   numero_legendario: string;
+  numero_squad?: string;
   telefone: string;
   foto: string;
   profissao: string;
+  email?: string;
+  cidade?: string;
+  estado?: string;
+  data_nascimento?: string;
+  end_cep?: string;
+  end_rua?: string;
+  end_numero?: string;
+  end_complemento?: string;
+  end_bairro?: string;
+  end_cidade?: string;
+  end_estado?: string;
+  end_pais?: string;
+  alergias?: string;
+  problemas_saude?: string;
+  contato_emerg_nome?: string;
+  contato_emerg_tel?: string;
+  contato_emerg_parentesco?: string;
+  possui_veiculo?: boolean;
   ativo: boolean;
+  documentos_fire?: Array<{
+    id: number;
+    evento_id: number | null;
+    evento_nome: string | null;
+    tipo: 'atestado_medico' | 'certificado_curso_teorico_fire' | 'certidao_antecedentes';
+    status: 'pendente' | 'valido' | 'invalido';
+    arquivo_path: string;
+    validade_ate: string | null;
+    observacoes: string;
+    validado_em: string | null;
+    expirado: boolean;
+    requer_envio: boolean;
+  }>;
 }
 
 export function hasRole(user: AuthUser | null, role: UserRole): boolean {
@@ -31,7 +64,7 @@ export function resolveRoles(user: AuthUser | null): UserRole[] {
 export function canAccessPeopleArea(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
   return roles.some((role) =>
-    ['admin', 'voluntario', 'civil', 'legendario', 'fire', 'admin_fire'].includes(role),
+    ['admin', 'civil', 'legendario', 'fire', 'admin_fire', 'hakuna'].includes(role),
   );
 }
 

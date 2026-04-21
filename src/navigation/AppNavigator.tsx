@@ -2,6 +2,8 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   useAuthStore,
@@ -18,6 +20,7 @@ import { colors } from '@/theme/colors';
 import { HomeScreen }          from '@/screens/pessoas/HomeScreen';
 import { CheckinScreen }       from '@/screens/pessoas/CheckinScreen';
 import { MissoesScreen }       from '@/screens/pessoas/MissoesScreen';
+import { PerfilScreen }        from '@/screens/pessoas/PerfilScreen';
 
 // Portaria screens
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';
@@ -28,25 +31,43 @@ import { FireScreen } from '@/screens/fire/FireScreen';
 
 const Tab = createBottomTabNavigator();
 
-const tabBarStyle = {
-  backgroundColor: colors.background.surface,
-  borderTopColor: colors.border,
-  borderTopWidth: 1,
-  paddingBottom: 4,
-  height: 60,
-};
-
-const tabBarLabelStyle = {
-  fontSize: 11,
-  fontWeight: '600' as const,
-  marginBottom: 2,
-};
-
 export function AppNavigator() {
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
   const hasPeopleArea = canAccessPeopleArea(user);
   const hasFire = canAccessFire(user);
   const isPortariaOnly = isPortariaOnlyUser(user);
+  const isIos = Platform.OS === 'ios';
+  const tabBarBottomPadding = Math.max(insets.bottom, isIos ? 10 : 8);
+  const tabBarHeight = (isIos ? 58 : 62) + tabBarBottomPadding;
+  const tabBarStyle = {
+    backgroundColor: colors.background.surface,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopWidth: 1,
+    paddingTop: isIos ? 10 : 8,
+    paddingBottom: tabBarBottomPadding,
+    paddingHorizontal: isIos ? 14 : 8,
+    height: tabBarHeight,
+  } as const;
+  const tabBarLabelStyle = {
+    fontSize: 11,
+    fontWeight: '600' as const,
+    marginBottom: isIos ? 0 : 2,
+  };
+  const sharedScreenOptions = {
+    headerShown: false,
+    tabBarStyle,
+    tabBarLabelStyle,
+    tabBarItemStyle: {
+      paddingVertical: 2,
+    },
+    tabBarActiveTintColor: colors.brand.primary,
+    tabBarInactiveTintColor: colors.text.muted,
+    tabBarHideOnKeyboard: true,
+    tabBarIconStyle: {
+      marginTop: isIos ? 2 : 0,
+    },
+  } as const;
 
   const { eventoAtivo, eventosDisponiveis } = useOperationalContext({ withNotifications: hasPeopleArea });
   const isFire = eventoAtivo?.tipo === 'fire';
@@ -70,13 +91,7 @@ export function AppNavigator() {
   if (isPortariaOnly) {
     return (
       <Tab.Navigator
-        screenOptions={{
-          headerShown: false,
-          tabBarStyle,
-          tabBarLabelStyle,
-          tabBarActiveTintColor: colors.brand.primary,
-          tabBarInactiveTintColor: colors.text.muted,
-        }}
+        screenOptions={sharedScreenOptions}
       >
         <Tab.Screen
           name="Scan"
@@ -105,14 +120,19 @@ export function AppNavigator() {
   // Default: area comum de pessoas (admin also uses this for now)
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle,
-        tabBarLabelStyle,
-        tabBarActiveTintColor: colors.brand.primary,
-        tabBarInactiveTintColor: colors.text.muted,
-      }}
+      initialRouteName="Home"
+      screenOptions={sharedScreenOptions}
     >
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: 'Credencial',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="shield-account" color={color} size={size} />
+          ),
+        }}
+      />
       <Tab.Screen
         name="Checkin"
         component={CheckinScreen}
@@ -137,12 +157,12 @@ export function AppNavigator() {
         />
       )}
       <Tab.Screen
-        name="Home"
-        component={HomeScreen}
+        name="Cadastro"
+        component={PerfilScreen}
         options={{
-          tabBarLabel: 'Credencial',
+          tabBarLabel: 'Cadastro',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="shield-account" color={color} size={size} />
+            <MaterialCommunityIcons name="account-details" color={color} size={size} />
           ),
         }}
       />
