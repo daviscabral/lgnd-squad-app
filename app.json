@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "LGND Squad",
+    "owner": "lgnd-squad",
     "slug": "lgnd-squad-app",
     "version": "1.0.4",
     "orientation": "portrait",
@@ -80,7 +81,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "0385b871-ff4b-4b9b-b5f5-bdc745d75b18"
+        "projectId": "c1ce8f74-0932-4d62-8bf2-c870ed021f92"
       }
     }
   }
