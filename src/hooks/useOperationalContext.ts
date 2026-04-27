@@ -192,6 +192,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
   const missionNotifications = notificationsQuery.data?.notificacoes ?? [];
   const unreadMissionNotificationCount = notificationsQuery.data?.unread_count ?? 0;
   const checkinEstado = estadoQuery.data?.estado ?? null;
+  const checkinFuncao = estadoQuery.data?.funcao ?? null;
   const checkinAvailability = useMemo(
     () => resolveCheckinAvailability(
       eventoAtivo?.fase,
@@ -216,6 +217,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     refetchEvento,
     selectEventoAtivo,
     checkinEstado,
+    checkinFuncao,
     checkinAvailability,
     checkinEstadoQuery: estadoQuery,
     missoes,

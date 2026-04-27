@@ -5,8 +5,8 @@
   "scripts": {
     "start": "expo start",
     "start:tunnel": "expo start --tunnel",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "lint": "eslint src --ext .ts,.tsx",
     "test": "node --import tsx --test"
   },
@@ -19,6 +19,7 @@
     "@sentry/react-native": "~7.11.0",
     "@tanstack/react-query": "^5.62.0",
     "axios": "^1.7.9",
+    "babel-preset-expo": "~55.0.8",
     "expo": "^55.0.17",
     "expo-build-properties": "~55.0.13",
     "expo-camera": "~55.0.16",

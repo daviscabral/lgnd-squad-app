@@ -69,8 +69,12 @@ export function AppNavigator() {
     },
   } as const;
 
-  const { eventoAtivo, eventosDisponiveis } = useOperationalContext({ withNotifications: hasPeopleArea });
+  const { eventoAtivo, eventosDisponiveis, checkinFuncao } = useOperationalContext({
+    withNotifications: hasPeopleArea,
+    withCheckinState: hasPeopleArea,
+  });
   const isFire = eventoAtivo?.tipo === 'fire';
+  const isFireParticipante = isFire && checkinFuncao === 'participante';
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -143,7 +147,7 @@ export function AppNavigator() {
           ),
         }}
       />
-      {!isFire && (
+      {!isFireParticipante && (
         <Tab.Screen
           name="Missoes"
           component={MissoesScreen}
