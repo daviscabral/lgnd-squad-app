@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { useActiveEvento } from '@/hooks/useActiveEvento';
 import { meService, Missao, AlocacoesResponse, MissionJoinState, MissionNotification } from '@/services/me.service';
 import { checkinService } from '@/services/checkin.service';
+import { useEventoStore } from '@/store/evento.store';
 
 export interface OperationalAlert {
   id: string;
@@ -191,8 +192,25 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
   const missionJoin = missionJoinQuery.data ?? null;
   const missionNotifications = notificationsQuery.data?.notificacoes ?? [];
   const unreadMissionNotificationCount = notificationsQuery.data?.unread_count ?? 0;
-  const checkinEstado = estadoQuery.data?.estado ?? null;
-  const checkinFuncao = estadoQuery.data?.funcao ?? null;
+  const { setCheckinCache, checkinEstadoCache, checkinFuncaoCache } = useEventoStore();
+
+  const checkinEstadoLive = estadoQuery.data?.estado ?? null;
+  const checkinFuncaoLive = estadoQuery.data?.funcao ?? null;
+
+  useEffect(() => {
+    if (estadoQuery.data && eventoAtivo) {
+      setCheckinCache({
+        eventoId: eventoAtivo.id,
+        estado: estadoQuery.data.estado,
+        funcao: estadoQuery.data.funcao,
+      });
+    }
+  }, [estadoQuery.data, eventoAtivo, setCheckinCache]);
+
+  // Prefer live query data; fall back to persisted cache while query is loading
+  const checkinEstado = checkinEstadoLive ?? checkinEstadoCache;
+  const checkinFuncao = checkinFuncaoLive ?? checkinFuncaoCache;
+
   const checkinAvailability = useMemo(
     () => resolveCheckinAvailability(
       eventoAtivo?.fase,

@@ -134,6 +134,8 @@ export function PerfilScreen() {
   const [saving, setSaving] = useState(false);
   const [uploadingType, setUploadingType] = useState<string | null>(null);
   const [form, setForm] = useState<EditableProfile | null>(null);
+  const [senha, setSenha] = useState('');
+  const [senhaConfirmacao, setSenhaConfirmacao] = useState('');
   const [cepLoading, setCepLoading] = useState(false);
   const [uploadingFoto, setUploadingFoto] = useState(false);
 
@@ -247,10 +249,22 @@ export function PerfilScreen() {
   const handleSave = async () => {
     if (!form || !participant) return;
 
+    if (senha !== '' && senha.length < 6) {
+      Alert.alert('Senha inválida', 'A senha deve ter no mínimo 6 caracteres.');
+      return;
+    }
+    if (senha !== '' && senha !== senhaConfirmacao) {
+      Alert.alert('Senha inválida', 'As senhas não coincidem.');
+      return;
+    }
+
     setSaving(true);
     try {
-      const updated = await meService.saveProfile(form);
+      const payload = senha !== '' ? { ...form, senha, senha_confirmacao: senhaConfirmacao } : form;
+      const updated = await meService.saveProfile(payload);
       await syncUser(updated);
+      setSenha('');
+      setSenhaConfirmacao('');
       Alert.alert('Cadastro atualizado', 'Seus dados foram salvos no app.');
     } catch (error: any) {
       Alert.alert('Erro ao salvar', error?.response?.data?.error?.message ?? 'Não foi possível salvar o cadastro.');
@@ -398,6 +412,27 @@ export function PerfilScreen() {
         <Input label="Parentesco" value={form.contato_emerg_parentesco} onChangeText={(value) => handleChange('contato_emerg_parentesco', value)} />
         <Input label="Alergias" value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
         <Input label="Problemas de saúde" value={form.problemas_saude} onChangeText={(value) => handleChange('problemas_saude', value)} />
+      </Card>
+
+      <Card style={styles.infoCard}>
+        <Text style={styles.sectionLabel}>Acesso</Text>
+        <Input
+          label="Nova senha"
+          value={senha}
+          onChangeText={setSenha}
+          secureTextEntry
+          autoCapitalize="none"
+          placeholder="Deixe em branco para não alterar"
+        />
+        {senha !== '' && (
+          <Input
+            label="Confirmar nova senha"
+            value={senhaConfirmacao}
+            onChangeText={setSenhaConfirmacao}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+        )}
       </Card>
 
       <Button

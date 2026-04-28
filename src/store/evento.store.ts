@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 
+import { CheckinFuncao } from '@/services/checkin.service';
+
 export interface Evento {
   id: number;
   nome: string;
@@ -10,14 +12,24 @@ export interface Evento {
   end_estado?: string;
 }
 
+interface CheckinCache {
+  eventoId: number;
+  estado: 'IN' | 'OUT';
+  funcao: CheckinFuncao | null;
+}
+
 interface EventoState {
   eventoAtivo: Evento | null;
   eventosDisponiveis: Evento[];
   preferredEventoId: number | null;
   preferredEventoLoaded: boolean;
+  checkinEstadoCache: 'IN' | 'OUT' | null;
+  checkinFuncaoCache: CheckinFuncao | null;
   setEventoAtivo: (evento: Evento | null) => Promise<void>;
   setEventosDisponiveis: (eventos: Evento[]) => void;
   restorePreferredEvento: () => Promise<void>;
+  setCheckinCache: (cache: CheckinCache) => Promise<void>;
+  clearCheckinCache: () => Promise<void>;
 }
 
 export const useEventoStore = create<EventoState>((set) => ({
@@ -25,6 +37,9 @@ export const useEventoStore = create<EventoState>((set) => ({
   eventosDisponiveis: [],
   preferredEventoId: null,
   preferredEventoLoaded: false,
+  checkinEstadoCache: null,
+  checkinFuncaoCache: null,
+
   setEventoAtivo: async (evento) => {
     if (evento) {
       await SecureStore.setItemAsync('preferred_evento_id', String(evento.id));
@@ -33,16 +48,45 @@ export const useEventoStore = create<EventoState>((set) => ({
     }
 
     await SecureStore.deleteItemAsync('preferred_evento_id');
-    set({ eventoAtivo: null, preferredEventoId: null });
+    await SecureStore.deleteItemAsync('checkin_cache');
+    set({ eventoAtivo: null, preferredEventoId: null, checkinEstadoCache: null, checkinFuncaoCache: null });
   },
+
   setEventosDisponiveis: (eventos) => set({ eventosDisponiveis: eventos }),
+
+  setCheckinCache: async ({ eventoId, estado, funcao }) => {
+    await SecureStore.setItemAsync('checkin_cache', JSON.stringify({ eventoId, estado, funcao }));
+    set({ checkinEstadoCache: estado, checkinFuncaoCache: funcao });
+  },
+
+  clearCheckinCache: async () => {
+    await SecureStore.deleteItemAsync('checkin_cache');
+    set({ checkinEstadoCache: null, checkinFuncaoCache: null });
+  },
+
   restorePreferredEvento: async () => {
     try {
       const storedId = await SecureStore.getItemAsync('preferred_evento_id');
       const preferredEventoId = storedId ? Number(storedId) : null;
+
+      let checkinEstadoCache: 'IN' | 'OUT' | null = null;
+      let checkinFuncaoCache: CheckinFuncao | null = null;
+      const cacheRaw = await SecureStore.getItemAsync('checkin_cache');
+      if (cacheRaw) {
+        try {
+          const cache = JSON.parse(cacheRaw) as Partial<CheckinCache>;
+          if (cache.eventoId === preferredEventoId) {
+            checkinEstadoCache = cache.estado === 'IN' || cache.estado === 'OUT' ? cache.estado : null;
+            checkinFuncaoCache = cache.funcao === 'participante' || cache.funcao === 'servidor' ? cache.funcao : null;
+          }
+        } catch {}
+      }
+
       set({
         preferredEventoId: Number.isFinite(preferredEventoId) ? preferredEventoId : null,
         preferredEventoLoaded: true,
+        checkinEstadoCache,
+        checkinFuncaoCache,
       });
     } catch {
       set({ preferredEventoId: null, preferredEventoLoaded: true });

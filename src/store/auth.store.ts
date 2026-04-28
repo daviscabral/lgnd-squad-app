@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 
-export type UserRole = 'admin' | 'portaria' | 'civil' | 'legendario' | 'admin_fire' | 'fire' | 'hakuna';
+export type UserRole = 'superadmin' | 'admin' | 'portaria' | 'civil' | 'legendario' | 'admin_fire' | 'fire' | 'hakuna';
 
 export interface AuthUser {
   id: number;
@@ -64,7 +64,7 @@ export function resolveRoles(user: AuthUser | null): UserRole[] {
 export function canAccessPeopleArea(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
   return roles.some((role) =>
-    ['admin', 'civil', 'legendario', 'fire', 'admin_fire', 'hakuna'].includes(role),
+    ['superadmin', 'admin', 'civil', 'legendario', 'fire', 'admin_fire', 'hakuna'].includes(role),
   );
 }
 
@@ -74,7 +74,7 @@ export function canAccessPortaria(user: AuthUser | null): boolean {
 
 export function canAccessFire(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
-  return roles.some((role) => ['admin', 'admin_fire', 'fire'].includes(role));
+  return roles.some((role) => ['superadmin', 'admin', 'admin_fire', 'fire'].includes(role));
 }
 
 export function isPortariaOnlyUser(user: AuthUser | null): boolean {

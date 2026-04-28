@@ -101,6 +101,8 @@ export interface SaveProfilePayload {
   contato_emerg_nome?: string;
   contato_emerg_tel?: string;
   contato_emerg_parentesco?: string;
+  senha?: string;
+  senha_confirmacao?: string;
 }
 
 export interface UploadDocumentoPayload {
@@ -151,11 +153,7 @@ export const meService = {
       name,
       type: mimeType ?? 'image/jpeg',
     } as any);
-    const { data } = await api.post<{ ok: boolean; data: AuthUser }>(
-      '/me/foto',
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
+    const { data } = await api.post<{ ok: boolean; data: AuthUser }>('/me/foto', formData);
     return data.data;
   },
 
@@ -171,11 +169,7 @@ export const meService = {
       type: payload.mimeType ?? 'application/octet-stream',
     } as any);
 
-    const { data } = await api.post<{ ok: boolean; data: { user: AuthUser } }>(
-      '/me/documentos/upload',
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
+    const { data } = await api.post<{ ok: boolean; data: { user: AuthUser } }>('/me/documentos/upload', formData);
     return data.data.user;
   },
 

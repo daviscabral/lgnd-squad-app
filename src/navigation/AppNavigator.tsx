@@ -10,6 +10,7 @@ import {
   canAccessPeopleArea,
   canAccessFire,
   isPortariaOnlyUser,
+  hasRole,
 } from '@/store/auth.store';
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
@@ -69,12 +70,16 @@ export function AppNavigator() {
     },
   } as const;
 
-  const { eventoAtivo, eventosDisponiveis, checkinFuncao } = useOperationalContext({
+  const { eventoAtivo, eventosDisponiveis, checkinFuncao, checkinEstado } = useOperationalContext({
     withNotifications: hasPeopleArea,
     withCheckinState: hasPeopleArea,
   });
   const isFire = eventoAtivo?.tipo === 'fire';
-  const isFireParticipante = isFire && checkinFuncao === 'participante';
+  const isManager = hasRole(user, 'superadmin') || hasRole(user, 'admin');
+  const isCheckedIn = checkinEstado === 'IN';
+  const isFireParticipante = isFire && checkinFuncao === 'participante' && isCheckedIn;
+  const showMissoes = isManager || (isCheckedIn && !isFireParticipante);
+  const showFire = isManager || hasRole(user, 'admin_fire') || (hasFire && isCheckedIn);
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -147,7 +152,7 @@ export function AppNavigator() {
           ),
         }}
       />
-      {!isFireParticipante && (
+      {showMissoes && (
         <Tab.Screen
           name="Missoes"
           component={MissoesScreen}
@@ -170,7 +175,7 @@ export function AppNavigator() {
           ),
         }}
       />
-      {hasFire && (
+      {showFire && (
         <Tab.Screen
           name="Fire"
           component={FireScreen}
