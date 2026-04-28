@@ -103,6 +103,7 @@ export interface SaveProfilePayload {
   contato_emerg_parentesco?: string;
   senha?: string;
   senha_confirmacao?: string;
+  idioma?: string;
 }
 
 export interface UploadDocumentoPayload {

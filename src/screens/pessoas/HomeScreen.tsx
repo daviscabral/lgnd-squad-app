@@ -12,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import QRCode from 'react-native-qrcode-svg';
 
+import { useTranslation } from 'react-i18next';
+
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -23,36 +25,37 @@ import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
 import { AuthUser } from '@/store/auth.store';
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'Administrador',
-  admin_fire: 'Admin FIRE',
-  hakuna: 'Hakuna',
-  portaria: 'Portaria',
-  fire: 'FIRE',
-  civil: 'Civil',
-  legendario: 'Legendário',
+const ROLE_KEYS: Record<string, string> = {
+  admin: 'role.admin',
+  admin_fire: 'role.admin_fire',
+  hakuna: 'role.hakuna',
+  portaria: 'role.portaria',
+  fire: 'role.fire',
+  civil: 'role.civil',
+  legendario: 'role.legendario',
 };
 
 const ROLE_PRIORITY = ['admin', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
 
 type CompletionCard = {
   key: string;
-  title: string;
+  titleKey: string;
   tone: 'complete' | 'pending';
-  summary: string;
-  buttonLabel?: string;
+  summaryKey: string;
+  summaryOptions?: Record<string, unknown>;
+  buttonLabelKey?: string;
 };
 
-function resolveDisplayRole(roles: string[] | undefined, fallback: string): string {
+function resolveDisplayRoleKey(roles: string[] | undefined, fallback: string): string {
   const allRoles = roles?.length ? roles : [fallback];
 
   for (const currentRole of ROLE_PRIORITY) {
     if (allRoles.includes(currentRole)) {
-      return ROLE_LABELS[currentRole] ?? currentRole;
+      return ROLE_KEYS[currentRole] ?? currentRole;
     }
   }
 
-  return ROLE_LABELS[fallback] ?? fallback;
+  return ROLE_KEYS[fallback] ?? fallback;
 }
 
 function filled(value: string | undefined | null): boolean {
@@ -76,10 +79,10 @@ function resolvePhotoUrl(path: string | undefined): string | null {
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
 }
 
-function faseLabel(fase: string): string {
-  if (fase === 'em_andamento') return 'EM ANDAMENTO';
-  if (fase === 'encerrado') return 'ENCERRADO';
-  return 'PRÉ-EVENTO';
+function faseLabelKey(fase: string): string {
+  if (fase === 'em_andamento') return 'event.phase.in_progress';
+  if (fase === 'encerrado') return 'event.phase.closed';
+  return 'event.phase.pre';
 }
 
 function faseBannerStyle(fase: string) {
@@ -125,48 +128,38 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
   return [
     {
       key: 'account',
-      title: 'Cadastro básico',
+      titleKey: 'home.card_basic',
       tone: accountOk ? 'complete' : 'pending',
-      summary: accountOk
-        ? 'Identificação e acesso já estão consistentes.'
-        : isLegendario
-          ? 'Complete e-mail, telefone, CPF, número legendário ou squad.'
-          : 'Complete nome, e-mail ou telefone para fechar o cadastro básico.',
-      buttonLabel: accountOk ? undefined : 'Abrir cadastro',
+      summaryKey: accountOk ? 'home.basic_ok' : isLegendario ? 'home.basic_pending_legendario' : 'home.basic_pending',
+      buttonLabelKey: accountOk ? undefined : 'home.basic_btn',
     },
     {
       key: 'address',
-      title: 'Endereço',
+      titleKey: 'home.card_address',
       tone: addressOk ? 'complete' : 'pending',
-      summary: addressOk
-        ? 'Endereço pronto para uso logístico e operacional.'
-        : 'Ainda faltam CEP, rua, número, bairro, cidade ou UF.',
-      buttonLabel: addressOk ? undefined : 'Completar endereço',
+      summaryKey: addressOk ? 'home.address_ok' : 'home.address_pending',
+      buttonLabelKey: addressOk ? undefined : 'home.address_btn',
     },
     {
       key: 'health',
-      title: 'Saúde e emergência',
+      titleKey: 'home.card_health',
       tone: healthOk ? 'complete' : 'pending',
-      summary: healthOk
-        ? 'Contato de emergência já está disponível.'
-        : 'Inclua nome, telefone e parentesco do contato de emergência.',
-      buttonLabel: healthOk ? undefined : 'Completar saúde',
+      summaryKey: healthOk ? 'home.health_ok' : 'home.health_pending',
+      buttonLabelKey: healthOk ? undefined : 'home.health_btn',
     },
     {
       key: 'documents',
-      title: 'Documentos',
+      titleKey: 'home.card_documents',
       tone: documentsOk ? 'complete' : 'pending',
-      summary: !documentsRequired
-        ? 'Sem exigência documental ativa para o seu perfil agora.'
-        : documentsOk
-          ? 'Todos os documentos exigidos estão válidos.'
-          : `${pendingDocuments.length} documento(s) precisam de envio ou nova validação.`,
-      buttonLabel: documentsOk ? undefined : 'Ver cadastro',
+      summaryKey: !documentsRequired ? 'home.docs_not_required' : documentsOk ? 'home.docs_ok' : 'home.docs_pending',
+      summaryOptions: !documentsRequired || documentsOk ? undefined : { count: pendingDocuments.length },
+      buttonLabelKey: documentsOk ? undefined : 'home.docs_btn',
     },
   ];
 }
 
 export function HomeScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -174,7 +167,7 @@ export function HomeScreen() {
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
-  const displayRole = resolveDisplayRole(participant?.roles, participant?.role ?? 'civil');
+  const displayRole = t(resolveDisplayRoleKey(participant?.roles, participant?.role ?? 'civil'));
   const photoUrl = resolvePhotoUrl(participant?.foto);
   const completion = buildCompletionCards(participant ?? null);
   const completedCount = completion.filter((item) => item.tone === 'complete').length;
@@ -199,7 +192,7 @@ export function HomeScreen() {
         {eventoAtivo && (
           <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
             <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
-              {faseLabel(eventoAtivo.fase)}
+              {t(faseLabelKey(eventoAtivo.fase))}
             </Text>
             <Text style={styles.eventoNome}>{eventoAtivo.nome}</Text>
           </View>
@@ -210,7 +203,7 @@ export function HomeScreen() {
             <View style={styles.credencialBrand}>
               <View>
                 <Text style={styles.credencialTitle}>LGND SQUAD</Text>
-                <Text style={styles.credencialSubtitle}>CREDENCIAL OPERACIONAL</Text>
+                <Text style={styles.credencialSubtitle}>{t('home.credential_subtitle')}</Text>
               </View>
             </View>
             <StatusBadge status={estado === 'IN' ? 'IN' : 'OUT'} />
@@ -263,17 +256,15 @@ export function HomeScreen() {
 
             {!!participant && (
               <View style={styles.infoBlock}>
-                {!!participant.profissao && <InfoRow label="Profissão" value={participant.profissao} />}
-                {!!participant.telefone && <InfoRow label="Telefone" value={participant.telefone} />}
-                {!!participant.email && <InfoRow label="E-mail" value={participant.email} />}
-                {!!participant.cpf && <InfoRow label="CPF" value={maskCpf(participant.cpf)} />}
+                {!!participant.profissao && <InfoRow label={t('home.field_profession')} value={participant.profissao} />}
+                {!!participant.telefone && <InfoRow label={t('home.field_phone')} value={participant.telefone} />}
+                {!!participant.email && <InfoRow label={t('home.field_email')} value={participant.email} />}
+                {!!participant.cpf && <InfoRow label={t('home.field_cpf')} value={maskCpf(participant.cpf)} />}
               </View>
             )}
 
             <View style={styles.credencialFooter}>
-              <Text style={styles.credencialFooterText}>
-                Apresente este QR code na portaria para registrar entrada e saída.
-              </Text>
+              <Text style={styles.credencialFooterText}>{t('home.qr_hint')}</Text>
             </View>
           </View>
         </Card>
@@ -281,8 +272,8 @@ export function HomeScreen() {
         <Card style={styles.completionCard}>
           <View style={styles.completionHeader}>
             <View>
-              <Text style={styles.sectionEyebrow}>Cadastro</Text>
-              <Text style={styles.completionTitle}>Nível de completude</Text>
+              <Text style={styles.sectionEyebrow}>{t('home.registration_section')}</Text>
+              <Text style={styles.completionTitle}>{t('home.completion_title')}</Text>
             </View>
             <View style={styles.completionBadge}>
               <Text style={styles.completionBadgeText}>{completionPercent}%</Text>
@@ -294,14 +285,14 @@ export function HomeScreen() {
           </View>
 
           <Text style={styles.completionSummary}>
-            {completedCount} de {completion.length} blocos concluídos.
+            {t('home.blocks_completed', { completed: completedCount, total: completion.length })}
           </Text>
 
           <View style={styles.completionGrid}>
             {completion.map((item) => (
               <Card key={item.key} style={styles.completionItem}>
                 <View style={styles.completionItemHeader}>
-                  <Text style={styles.completionItemTitle}>{item.title}</Text>
+                  <Text style={styles.completionItemTitle}>{t(item.titleKey)}</Text>
                   <View
                     style={[
                       styles.completionPill,
@@ -314,16 +305,16 @@ export function HomeScreen() {
                         item.tone === 'complete' ? styles.completionPillTextComplete : styles.completionPillTextPending,
                       ]}
                     >
-                      {item.tone === 'complete' ? 'Completo' : 'Pendente'}
+                      {item.tone === 'complete' ? t('home.card_complete') : t('home.card_pending')}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.completionItemText}>{item.summary}</Text>
+                <Text style={styles.completionItemText}>{t(item.summaryKey, item.summaryOptions)}</Text>
 
-                {!!item.buttonLabel && (
+                {!!item.buttonLabelKey && (
                   <Button
-                    label={item.buttonLabel}
+                    label={t(item.buttonLabelKey)}
                     variant="secondary"
                     size="sm"
                     fullWidth
@@ -339,9 +330,7 @@ export function HomeScreen() {
         {eventoAtivo && !estadoLoading && (
           <View style={styles.statusRow}>
             <Text style={styles.statusInfo}>
-              {estado === 'IN'
-                ? 'Você está registrado como PRESENTE nesta missão.'
-                : 'Você ainda não registrou entrada nesta missão.'}
+              {estado === 'IN' ? t('home.present') : t('home.not_checked_in')}
             </Text>
           </View>
         )}

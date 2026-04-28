@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { api } from '@/services/api';
 import { meService } from '@/services/me.service';
+import { changeLocale } from '@/i18n';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -24,14 +26,14 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'Administrador',
-  admin_fire: 'Admin FIRE',
-  hakuna: 'Hakuna',
-  portaria: 'Portaria',
-  fire: 'FIRE',
-  civil: 'Civil',
-  legendario: 'Legendário',
+const ROLE_KEYS: Record<string, string> = {
+  admin: 'role.admin',
+  admin_fire: 'role.admin_fire',
+  hakuna: 'role.hakuna',
+  portaria: 'role.portaria',
+  fire: 'role.fire',
+  civil: 'role.civil',
+  legendario: 'role.legendario',
 };
 
 const ROLE_PRIORITY = ['admin', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
@@ -57,18 +59,19 @@ type EditableProfile = {
   contato_emerg_nome: string;
   contato_emerg_tel: string;
   contato_emerg_parentesco: string;
+  idioma: string;
 };
 
-function resolveDisplayRole(roles: string[] | undefined, fallback: string): string {
+function resolveDisplayRoleKey(roles: string[] | undefined, fallback: string): string {
   const allRoles = roles?.length ? roles : [fallback];
 
   for (const currentRole of ROLE_PRIORITY) {
     if (allRoles.includes(currentRole)) {
-      return ROLE_LABELS[currentRole] ?? currentRole;
+      return ROLE_KEYS[currentRole] ?? currentRole;
     }
   }
 
-  return ROLE_LABELS[fallback] ?? fallback;
+  return ROLE_KEYS[fallback] ?? fallback;
 }
 
 function initials(nome: string): string {
@@ -99,32 +102,32 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
     contato_emerg_nome: participant.contato_emerg_nome ?? '',
     contato_emerg_tel: participant.contato_emerg_tel ?? '',
     contato_emerg_parentesco: participant.contato_emerg_parentesco ?? '',
+    idioma: participant.idioma ?? '',
   };
 }
 
-function documentLabel(tipo: string): string {
-  if (tipo === 'atestado_medico') return 'Atestado médico';
-  if (tipo === 'certificado_curso_teorico_fire') return 'Certificado teórico';
-  if (tipo === 'certidao_antecedentes') return 'Certidão de antecedentes';
+function documentLabelKey(tipo: string): string {
+  if (tipo === 'atestado_medico') return 'profile.doc_medical';
+  if (tipo === 'certificado_curso_teorico_fire') return 'profile.doc_fire_cert';
+  if (tipo === 'certidao_antecedentes') return 'profile.doc_antecedents';
   return tipo;
 }
 
-function documentStatus(documento: {
-  validade_ate: string | null;
-  requer_envio: boolean;
-  expirado: boolean;
-  status: string;
-}): string {
+function documentStatus(
+  documento: { validade_ate: string | null; requer_envio: boolean; expirado: boolean; status: string },
+  t: (k: string, opts?: Record<string, unknown>) => string,
+): string {
   if (documento.requer_envio) {
-    return documento.expirado ? 'Expirado' : 'Pendente de validação';
+    return documento.expirado ? t('profile.doc_expired') : t('profile.doc_pending_validation');
   }
   if (documento.validade_ate) {
-    return `Válido até ${documento.validade_ate}`;
+    return t('profile.doc_valid_until', { date: documento.validade_ate });
   }
-  return documento.status === 'valido' ? 'Válido' : 'Pendente de validação';
+  return documento.status === 'valido' ? t('profile.doc_valid') : t('profile.doc_pending_validation');
 }
 
 export function PerfilScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
@@ -198,7 +201,7 @@ export function PerfilScreen() {
   }, [form?.end_cep]);
 
   const isLegendario = (participant?.tipo_pessoa ?? participant?.role) === 'legendario';
-  const displayRole = participant ? resolveDisplayRole(participant.roles, participant.role) : '';
+  const displayRole = participant ? t(resolveDisplayRoleKey(participant.roles, participant.role)) : '';
 
   const pendingDocuments = useMemo(
     () => participant?.documentos_fire?.filter((documento) => documento.requer_envio) ?? [],
@@ -240,7 +243,7 @@ export function PerfilScreen() {
       );
       await syncUser(updated);
     } catch (error: any) {
-      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível enviar a foto.');
+      Alert.alert(t('common.error'), error?.response?.data?.error?.message ?? t('profile.photo_error'));
     } finally {
       setUploadingFoto(false);
     }
@@ -250,11 +253,11 @@ export function PerfilScreen() {
     if (!form || !participant) return;
 
     if (senha !== '' && senha.length < 6) {
-      Alert.alert('Senha inválida', 'A senha deve ter no mínimo 6 caracteres.');
+      Alert.alert(t('profile.password_invalid'), t('profile.password_min_length'));
       return;
     }
     if (senha !== '' && senha !== senhaConfirmacao) {
-      Alert.alert('Senha inválida', 'As senhas não coincidem.');
+      Alert.alert(t('profile.password_invalid'), t('profile.passwords_mismatch'));
       return;
     }
 
@@ -262,12 +265,13 @@ export function PerfilScreen() {
     try {
       const payload = senha !== '' ? { ...form, senha, senha_confirmacao: senhaConfirmacao } : form;
       const updated = await meService.saveProfile(payload);
+      if (form.idioma) changeLocale(form.idioma);
       await syncUser(updated);
       setSenha('');
       setSenhaConfirmacao('');
-      Alert.alert('Cadastro atualizado', 'Seus dados foram salvos no app.');
+      Alert.alert(t('profile.saved_title'), t('profile.saved_message'));
     } catch (error: any) {
-      Alert.alert('Erro ao salvar', error?.response?.data?.error?.message ?? 'Não foi possível salvar o cadastro.');
+      Alert.alert(t('profile.error_save'), error?.response?.data?.error?.message ?? t('profile.error_save_generic'));
     } finally {
       setSaving(false);
     }
@@ -300,9 +304,9 @@ export function PerfilScreen() {
         mimeType: asset.mimeType ?? undefined,
       });
       await syncUser(updated);
-      Alert.alert('Arquivo enviado', 'O documento foi enviado e ficou pendente de validação.');
+      Alert.alert(t('profile.upload_success_title'), t('profile.upload_success_message'));
     } catch (error: any) {
-      Alert.alert('Erro no upload', error?.response?.data?.error?.message ?? 'Não foi possível enviar o arquivo.');
+      Alert.alert(t('profile.upload_error_title'), error?.response?.data?.error?.message ?? t('profile.upload_error_generic'));
     } finally {
       setUploadingType(null);
     }
@@ -310,12 +314,12 @@ export function PerfilScreen() {
 
   const handleLogout = () => {
     Alert.alert(
-      'Sair da conta',
-      'Deseja encerrar a sessão neste dispositivo?',
+      t('profile.logout_title'),
+      t('profile.logout_message'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Sair',
+          text: t('profile.logout_confirm'),
           style: 'destructive',
           onPress: async () => {
             setLoggingOut(true);
@@ -343,7 +347,7 @@ export function PerfilScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.headerLabel}>LGND SQUAD</Text>
-        <Text style={styles.headerTitle}>Meu Cadastro</Text>
+        <Text style={styles.headerTitle}>{t('profile.title')}</Text>
       </View>
 
       <View style={styles.avatarRow}>
@@ -374,59 +378,59 @@ export function PerfilScreen() {
       </View>
 
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>Cadastro Básico</Text>
-        <Input label="Nome" value={form.nome} onChangeText={(value) => handleChange('nome', value)} />
-        <Input label="E-mail" value={form.email} onChangeText={(value) => handleChange('email', value)} autoCapitalize="none" keyboardType="email-address" />
-        <Input label="Telefone" value={form.telefone} onChangeText={(value) => handleChange('telefone', value)} keyboardType="phone-pad" />
-        <Input label="Profissão" value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
+        <Text style={styles.sectionLabel}>{t('profile.section_basic')}</Text>
+        <Input label={t('profile.field_name')} value={form.nome} onChangeText={(value) => handleChange('nome', value)} />
+        <Input label={t('profile.field_email')} value={form.email} onChangeText={(value) => handleChange('email', value)} autoCapitalize="none" keyboardType="email-address" />
+        <Input label={t('profile.field_phone')} value={form.telefone} onChangeText={(value) => handleChange('telefone', value)} keyboardType="phone-pad" />
+        <Input label={t('profile.field_profession')} value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
         {isLegendario && (
           <>
-            <Input label="CPF" value={form.cpf} onChangeText={(value) => handleChange('cpf', value)} keyboardType="number-pad" />
-            <Input label="Número legendário" value={form.numero_legendario} onChangeText={(value) => handleChange('numero_legendario', value)} />
-            <Input label="Número do squad" value={form.numero_squad} onChangeText={(value) => handleChange('numero_squad', value)} />
+            <Input label={t('profile.field_cpf')} value={form.cpf} onChangeText={(value) => handleChange('cpf', value)} keyboardType="number-pad" />
+            <Input label={t('profile.field_legendary_number')} value={form.numero_legendario} onChangeText={(value) => handleChange('numero_legendario', value)} />
+            <Input label={t('profile.field_squad_number')} value={form.numero_squad} onChangeText={(value) => handleChange('numero_squad', value)} />
           </>
         )}
       </Card>
 
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>Endereço</Text>
-        <Input label="CEP" value={form.end_cep} onChangeText={(value) => handleChange('end_cep', value)} keyboardType="number-pad" />
-        {cepLoading && <Text style={styles.helperText}>Buscando endereço pelo CEP...</Text>}
-        <Input label="Rua" value={form.end_rua} onChangeText={(value) => handleChange('end_rua', value)} />
+        <Text style={styles.sectionLabel}>{t('profile.section_address')}</Text>
+        <Input label={t('profile.field_zip')} value={form.end_cep} onChangeText={(value) => handleChange('end_cep', value)} keyboardType="number-pad" />
+        {cepLoading && <Text style={styles.helperText}>{t('profile.zip_loading')}</Text>}
+        <Input label={t('profile.field_street')} value={form.end_rua} onChangeText={(value) => handleChange('end_rua', value)} />
         <View style={styles.inlineRow}>
-          <Input label="Número" value={form.end_numero} onChangeText={(value) => handleChange('end_numero', value)} containerStyle={styles.inlineField} />
-          <Input label="Complemento" value={form.end_complemento} onChangeText={(value) => handleChange('end_complemento', value)} containerStyle={styles.inlineField} />
+          <Input label={t('profile.field_number')} value={form.end_numero} onChangeText={(value) => handleChange('end_numero', value)} containerStyle={styles.inlineField} />
+          <Input label={t('profile.field_complement')} value={form.end_complemento} onChangeText={(value) => handleChange('end_complemento', value)} containerStyle={styles.inlineField} />
         </View>
-        <Input label="Bairro" value={form.end_bairro} onChangeText={(value) => handleChange('end_bairro', value)} />
+        <Input label={t('profile.field_neighborhood')} value={form.end_bairro} onChangeText={(value) => handleChange('end_bairro', value)} />
         <View style={styles.inlineRow}>
-          <Input label="Cidade" value={form.end_cidade} onChangeText={(value) => handleChange('end_cidade', value)} containerStyle={styles.inlineField} />
-          <Input label="UF" value={form.end_estado} onChangeText={(value) => handleChange('end_estado', value)} containerStyle={styles.inlineFieldSmall} autoCapitalize="characters" />
+          <Input label={t('profile.field_city')} value={form.end_cidade} onChangeText={(value) => handleChange('end_cidade', value)} containerStyle={styles.inlineField} />
+          <Input label={t('profile.field_state')} value={form.end_estado} onChangeText={(value) => handleChange('end_estado', value)} containerStyle={styles.inlineFieldSmall} autoCapitalize="characters" />
         </View>
-        <Input label="País" value={form.end_pais} onChangeText={(value) => handleChange('end_pais', value)} />
+        <Input label={t('profile.field_country')} value={form.end_pais} onChangeText={(value) => handleChange('end_pais', value)} />
       </Card>
 
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>Saúde e Emergência</Text>
-        <Input label="Contato de emergência" value={form.contato_emerg_nome} onChangeText={(value) => handleChange('contato_emerg_nome', value)} />
-        <Input label="Telefone de emergência" value={form.contato_emerg_tel} onChangeText={(value) => handleChange('contato_emerg_tel', value)} keyboardType="phone-pad" />
-        <Input label="Parentesco" value={form.contato_emerg_parentesco} onChangeText={(value) => handleChange('contato_emerg_parentesco', value)} />
-        <Input label="Alergias" value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
-        <Input label="Problemas de saúde" value={form.problemas_saude} onChangeText={(value) => handleChange('problemas_saude', value)} />
+        <Text style={styles.sectionLabel}>{t('profile.section_health')}</Text>
+        <Input label={t('profile.field_emergency_contact')} value={form.contato_emerg_nome} onChangeText={(value) => handleChange('contato_emerg_nome', value)} />
+        <Input label={t('profile.field_emergency_phone')} value={form.contato_emerg_tel} onChangeText={(value) => handleChange('contato_emerg_tel', value)} keyboardType="phone-pad" />
+        <Input label={t('profile.field_relationship')} value={form.contato_emerg_parentesco} onChangeText={(value) => handleChange('contato_emerg_parentesco', value)} />
+        <Input label={t('profile.field_allergies')} value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
+        <Input label={t('profile.field_health_issues')} value={form.problemas_saude} onChangeText={(value) => handleChange('problemas_saude', value)} />
       </Card>
 
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>Acesso</Text>
+        <Text style={styles.sectionLabel}>{t('profile.section_access')}</Text>
         <Input
-          label="Nova senha"
+          label={t('profile.field_new_password')}
           value={senha}
           onChangeText={setSenha}
           secureTextEntry
           autoCapitalize="none"
-          placeholder="Deixe em branco para não alterar"
+          placeholder={t('profile.new_password_placeholder')}
         />
         {senha !== '' && (
           <Input
-            label="Confirmar nova senha"
+            label={t('profile.field_confirm_password')}
             value={senhaConfirmacao}
             onChangeText={setSenhaConfirmacao}
             secureTextEntry
@@ -435,29 +439,47 @@ export function PerfilScreen() {
         )}
       </Card>
 
+      <Card style={styles.infoCard}>
+        <Text style={styles.sectionLabel}>{t('profile.section_preferences')}</Text>
+        <Text style={styles.helperText}>{t('profile.field_language')}</Text>
+        <View style={styles.langRow}>
+          {(['pt_BR', 'en_US', 'es_ES'] as const).map((lang) => (
+            <TouchableOpacity
+              key={lang}
+              style={[styles.langOption, form.idioma === lang && styles.langOptionActive]}
+              onPress={() => handleChange('idioma', lang)}
+            >
+              <Text style={[styles.langOptionText, form.idioma === lang && styles.langOptionTextActive]}>
+                {t(`common.language_${lang}` as any)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Card>
+
       <Button
-        label={saving ? 'Salvando...' : 'Salvar cadastro'}
+        label={saving ? t('common.saving') : t('profile.save')}
         onPress={handleSave}
         loading={saving}
         fullWidth
       />
 
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>Arquivos</Text>
+        <Text style={styles.sectionLabel}>{t('profile.section_files')}</Text>
         {participant.documentos_fire?.length ? (
           participant.documentos_fire.map((documento) => (
             <View key={documento.id} style={styles.documentRow}>
               <View style={styles.documentInfo}>
-                <Text style={styles.documentTitle}>{documentLabel(documento.tipo)}</Text>
+                <Text style={styles.documentTitle}>{t(documentLabelKey(documento.tipo))}</Text>
                 <Text style={[styles.documentStatus, documento.requer_envio && styles.documentStatusPending]}>
-                  {documentStatus(documento)}
+                  {documentStatus(documento, t)}
                 </Text>
                 {!!documento.arquivo_path && (
-                  <Text style={styles.documentPath}>Arquivo enviado</Text>
+                  <Text style={styles.documentPath}>{t('profile.doc_file_sent')}</Text>
                 )}
               </View>
               <Button
-                label={uploadingType === documento.tipo ? 'Enviando...' : documento.requer_envio ? 'Enviar' : 'Trocar'}
+                label={uploadingType === documento.tipo ? t('common.sending') : documento.requer_envio ? t('profile.doc_upload') : t('profile.doc_replace')}
                 variant={documento.requer_envio ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => handleUpload(documento.tipo, documento.evento_id)}
@@ -466,21 +488,21 @@ export function PerfilScreen() {
             </View>
           ))
         ) : (
-          <Text style={styles.helperText}>Nenhum arquivo obrigatório para o seu perfil neste momento.</Text>
+          <Text style={styles.helperText}>{t('profile.no_files')}</Text>
         )}
 
         {!!pendingDocuments.length && (
           <Text style={styles.helperText}>
-            {pendingDocuments.length} arquivo(s) ainda aguardam envio ou nova validação.
+            {t('profile.files_pending', { count: pendingDocuments.length })}
           </Text>
         )}
       </Card>
 
       <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>Resumo Atual</Text>
-        {!!participant.cpf && <InfoRow label="CPF visível no app" value={maskCpf(participant.cpf)} />}
-        {!!participant.email && <InfoRow label="E-mail atual" value={participant.email} />}
-        {!!participant.telefone && <InfoRow label="Telefone atual" value={participant.telefone} />}
+        <Text style={styles.sectionLabel}>{t('profile.section_summary')}</Text>
+        {!!participant.cpf && <InfoRow label={t('profile.cpf_visible')} value={maskCpf(participant.cpf)} />}
+        {!!participant.email && <InfoRow label={t('profile.current_email')} value={participant.email} />}
+        {!!participant.telefone && <InfoRow label={t('profile.current_phone')} value={participant.telefone} />}
       </Card>
 
       <TouchableOpacity
@@ -492,7 +514,7 @@ export function PerfilScreen() {
         {loggingOut ? (
           <ActivityIndicator color={colors.brand.primary} size="small" />
         ) : (
-          <Text style={styles.logoutText}>Encerrar sessão</Text>
+          <Text style={styles.logoutText}>{t('profile.logout')}</Text>
         )}
       </TouchableOpacity>
     </ScrollView>
@@ -641,4 +663,31 @@ const styles = StyleSheet.create({
   },
   logoutBtnDisabled: { opacity: 0.5 },
   logoutText: { color: colors.brand.primary, fontWeight: '700', fontSize: 15 },
+
+  langRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  langOption: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+  },
+  langOptionActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.08)',
+  },
+  langOptionText: {
+    fontSize: 12,
+    color: colors.text.secondary,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  langOptionTextActive: {
+    color: colors.brand.primary,
+  },
 });

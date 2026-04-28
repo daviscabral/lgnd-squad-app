@@ -14,27 +14,31 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
+import { useTranslation } from 'react-i18next';
+
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { authService } from '@/services/auth.service';
 
-const step1Schema = z.object({
-  login: z.string().min(3, 'Informe CPF ou e-mail'),
-});
+function makeSchemas(t: (k: string) => string) {
+  const step1 = z.object({
+    login: z.string().min(3, t('forgot.validation.cpf_email')),
+  });
+  const step2 = z.object({
+    codigo: z.string().length(6, t('forgot.validation.code_digits')),
+    nova_senha: z.string().min(6, t('forgot.validation.min_6_chars')),
+    confirmar: z.string().min(6),
+  }).refine((d) => d.nova_senha === d.confirmar, {
+    message: t('forgot.validation.passwords_mismatch'),
+    path: ['confirmar'],
+  });
+  return { step1, step2 };
+}
 
-const step2Schema = z.object({
-  codigo: z.string().length(6, 'Código deve ter 6 dígitos'),
-  nova_senha: z.string().min(6, 'Mínimo 6 caracteres'),
-  confirmar: z.string().min(6),
-}).refine((d) => d.nova_senha === d.confirmar, {
-  message: 'As senhas não conferem',
-  path: ['confirmar'],
-});
-
-type Step1 = z.infer<typeof step1Schema>;
-type Step2 = z.infer<typeof step2Schema>;
+type Step1 = z.infer<ReturnType<typeof makeSchemas>['step1']>;
+type Step2 = z.infer<ReturnType<typeof makeSchemas>['step2']>;
 
 function formatLogin(value: string) {
   if (value.includes('@')) {
@@ -54,12 +58,14 @@ function normalizeLogin(value: string) {
 }
 
 export function ForgotPasswordScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const [step, setStep] = useState<1 | 2>(1);
   const [login, setLogin] = useState('');
   const [done, setDone] = useState(false);
 
+  const { step1: step1Schema, step2: step2Schema } = makeSchemas(t);
   const form1 = useForm<Step1>({ resolver: zodResolver(step1Schema) });
   const form2 = useForm<Step2>({ resolver: zodResolver(step2Schema) });
 
@@ -80,7 +86,7 @@ export function ForgotPasswordScreen() {
       await authService.reset({ login, codigo, nova_senha });
       setDone(true);
     } catch (err: any) {
-      const msg = err?.response?.data?.error?.message ?? 'Código inválido ou expirado.';
+      const msg = err?.response?.data?.error?.message ?? t('forgot.error.invalid_code');
       form2.setError('codigo', { message: msg });
     }
   };
@@ -98,16 +104,16 @@ export function ForgotPasswordScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
-          <Text style={styles.backText}>← Voltar</Text>
+          <Text style={styles.backText}>{t('common.back')}</Text>
         </TouchableOpacity>
 
-        <Text style={styles.title}>Recuperar senha</Text>
+        <Text style={styles.title}>{t('forgot.title')}</Text>
 
         {done ? (
           <View style={styles.successBox}>
-            <Text style={styles.successText}>Senha atualizada com sucesso.</Text>
+            <Text style={styles.successText}>{t('forgot.success')}</Text>
             <Button
-              label="IR PARA LOGIN"
+              label={t('forgot.go_to_login')}
               onPress={() => navigation.goBack()}
               fullWidth
               style={{ marginTop: spacing.lg }}
@@ -115,28 +121,26 @@ export function ForgotPasswordScreen() {
           </View>
         ) : step === 1 ? (
           <View style={styles.form}>
-            <Text style={styles.hint}>
-              Informe seu CPF ou e-mail e enviaremos um código de verificação.
-            </Text>
+            <Text style={styles.hint}>{t('forgot.hint1')}</Text>
             <Controller
               control={form1.control}
               name="login"
               render={({ field: { onChange, value, onBlur } }) => (
                 <Input
-                  label="CPF ou e-mail"
+                  label={t('login.cpf_email_label')}
                   icon="account-outline"
-                  placeholder="000.000.000-00 ou voce@email.com"
+                  placeholder={t('login.cpf_email_placeholder')}
                   keyboardType="email-address"
                   value={value}
                   onBlur={onBlur}
-                  onChangeText={(t) => onChange(formatLogin(t))}
+                  onChangeText={(text) => onChange(formatLogin(text))}
                   error={form1.formState.errors.login?.message}
                   autoCapitalize="none"
                 />
               )}
             />
             <Button
-              label="ENVIAR CÓDIGO"
+              label={t('forgot.submit1')}
               onPress={form1.handleSubmit(onStep1)}
               loading={form1.formState.isSubmitting}
               fullWidth
@@ -145,15 +149,13 @@ export function ForgotPasswordScreen() {
           </View>
         ) : (
           <View style={styles.form}>
-            <Text style={styles.hint}>
-              Digite o código recebido e sua nova senha.
-            </Text>
+            <Text style={styles.hint}>{t('forgot.hint2')}</Text>
             <Controller
               control={form2.control}
               name="codigo"
               render={({ field: { onChange, value, onBlur } }) => (
                 <Input
-                  label="Código"
+                  label={t('forgot.code_label')}
                   icon="numeric"
                   placeholder="000000"
                   keyboardType="numeric"
@@ -170,9 +172,9 @@ export function ForgotPasswordScreen() {
               name="nova_senha"
               render={({ field: { onChange, value, onBlur } }) => (
                 <Input
-                  label="Nova senha"
+                  label={t('forgot.new_password_label')}
                   icon="lock-outline"
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder={t('forgot.new_password_placeholder')}
                   secure
                   value={value}
                   onBlur={onBlur}
@@ -186,9 +188,9 @@ export function ForgotPasswordScreen() {
               name="confirmar"
               render={({ field: { onChange, value, onBlur } }) => (
                 <Input
-                  label="Confirmar senha"
+                  label={t('forgot.confirm_password_label')}
                   icon="lock-check-outline"
-                  placeholder="Repita a nova senha"
+                  placeholder={t('forgot.confirm_password_placeholder')}
                   secure
                   value={value}
                   onBlur={onBlur}
@@ -198,7 +200,7 @@ export function ForgotPasswordScreen() {
               )}
             />
             <Button
-              label="REDEFINIR SENHA"
+              label={t('forgot.submit2')}
               onPress={form2.handleSubmit(onStep2)}
               loading={form2.formState.isSubmitting}
               fullWidth

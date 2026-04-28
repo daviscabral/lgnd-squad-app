@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
+import { changeLocale } from '@/i18n';
 
 export type UserRole = 'superadmin' | 'admin' | 'portaria' | 'civil' | 'legendario' | 'admin_fire' | 'fire' | 'hakuna';
 
@@ -34,6 +35,7 @@ export interface AuthUser {
   contato_emerg_parentesco?: string;
   possui_veiculo?: boolean;
   ativo: boolean;
+  idioma?: string;
   documentos_fire?: Array<{
     id: number;
     evento_id: number | null;
@@ -106,6 +108,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     await SecureStore.setItemAsync('access_token', accessToken);
     await SecureStore.setItemAsync('refresh_token', refreshToken);
     await SecureStore.setItemAsync('auth_user', JSON.stringify(user));
+    changeLocale(user.idioma);
     set({ user, accessToken, refreshToken, isAuthenticated: true });
   },
 
@@ -124,6 +127,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
       if (accessToken && refreshToken) {
         const user = userJson ? (JSON.parse(userJson) as AuthUser) : null;
+        if (user?.idioma) changeLocale(user.idioma);
         // Tokens exist — the API interceptor will handle refresh if needed.
         // We set isAuthenticated optimistically; the first API call will
         // clear tokens and force re-login if the refresh token is also expired.

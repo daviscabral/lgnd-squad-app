@@ -11,6 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import { useTranslation } from 'react-i18next';
+
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { checkinService, CheckinTipo, CheckinFuncao } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
@@ -26,94 +28,56 @@ type CheckinErrorPresentation = {
   message: string;
 };
 
-function resolveCheckinErrorPresentation(err: any): CheckinErrorPresentation {
+type TFunc = (key: string) => string;
+
+function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresentation {
   const responseData = err?.response?.data;
   const errorData = responseData?.error ?? {};
   const code = String(errorData?.code ?? '');
-  const backendMessage =
+  const backendMessage: string =
     errorData?.message ??
     (typeof responseData === 'string' ? responseData.slice(0, 220) : '') ??
     err?.message ??
-    'Não foi possível registrar o check-in.';
+    t('checkin.generic_error');
 
   const fallback: CheckinErrorPresentation = {
-    title: 'Check-in não concluído',
+    title: t('checkin.error.not_done'),
     message: backendMessage,
   };
 
-  const map: Record<string, CheckinErrorPresentation> = {
-    CHECKIN_EVENT_REQUIRED: {
-      title: 'Evento não selecionado',
-      message: 'Selecione a missão correta antes de registrar o check-in.',
-    },
-    CHECKIN_TYPE_INVALID: {
-      title: 'Ação inválida',
-      message: 'O app tentou enviar um tipo de check-in inválido. Feche e abra a tela novamente.',
-    },
-    CHECKIN_EVENT_UNAVAILABLE: {
-      title: 'Evento indisponível',
-      message: 'O evento selecionado está inativo, encerrado ou não foi encontrado. Atualize o evento ativo e tente de novo.',
-    },
-    CHECKIN_EVENT_CITY_NOT_CONFIGURED: {
-      title: 'Evento sem localização',
-      message: 'A cidade da missão ainda não foi configurada no painel. Um admin precisa ajustar o evento ou registrar manualmente.',
-    },
-    CHECKIN_GPS_CITY_UNAVAILABLE: {
-      title: 'Localização não confirmada',
-      message: 'O app não conseguiu identificar sua cidade pelo GPS. Confira a permissão de localização e tente novamente.',
-    },
-    CHECKIN_GPS_OUT_OF_CITY: {
-      title: 'Fora da cidade da missão',
-      message: 'Sua localização atual não bate com a cidade configurada para esta missão. Confirme a cidade/UF do evento no painel ou peça apoio ao admin.',
-    },
-    CHECKIN_GPS_OUT_OF_STATE: {
-      title: 'UF divergente',
-      message: 'A UF retornada pelo GPS está diferente da UF configurada para esta missão. Vale revisar o cadastro do evento.',
-    },
-    CHECKIN_LOCATION_VALIDATION_UNAVAILABLE: {
-      title: 'Validação de localização indisponível',
-      message: 'Não foi possível validar a localização agora. Tente novamente em instantes ou faça o registro manual para não travar a operação.',
-    },
-    CHECKIN_ALREADY_IN: {
-      title: 'Entrada já registrada',
-      message: 'Sua entrada já estava lançada neste evento. Se isso estiver errado, um admin pode revisar o último check-in.',
-    },
-    CHECKIN_ALREADY_OUT: {
-      title: 'Saída já registrada',
-      message: 'Sua saída já está registrada ou não há uma entrada aberta para encerrar.',
-    },
-    CHECKIN_REGISTER_FAILED: {
-      title: 'Falha ao salvar',
-      message: 'O sistema não conseguiu gravar o check-in agora. A missão não deve parar por isso: tente novamente ou use o registro manual.',
-    },
-    CHECKIN_FIRE_NO_MANUAL_OUT: {
-      title: 'Saída automática',
-      message: 'A saída do evento FIRE é registrada automaticamente quando o evento for encerrado.',
-    },
-    CHECKIN_FIRE_FUNCAO_REQUIRED: {
-      title: 'Selecione sua função',
-      message: 'Informe se você é participante ou servidor para registrar o check-in no evento FIRE.',
-    },
-    CHECKIN_FIRE_SERVIDOR_SEM_NUMERO_LGND: {
-      title: 'Check-in como servidor bloqueado',
-      message: 'Servidores precisam ter feito o FIRE anteriormente. O check-in como servidor requer número do LGND Squad cadastrado.',
-    },
+  const codeMap: Record<string, [string, string]> = {
+    CHECKIN_EVENT_REQUIRED: ['checkin.error.event_required_title', 'checkin.error.event_required'],
+    CHECKIN_TYPE_INVALID: ['checkin.error.type_invalid_title', 'checkin.error.type_invalid'],
+    CHECKIN_EVENT_UNAVAILABLE: ['checkin.error.event_unavailable_title', 'checkin.error.event_unavailable'],
+    CHECKIN_EVENT_CITY_NOT_CONFIGURED: ['checkin.error.city_not_configured_title', 'checkin.error.city_not_configured'],
+    CHECKIN_GPS_CITY_UNAVAILABLE: ['checkin.error.gps_city_unavailable_title', 'checkin.error.gps_city_unavailable'],
+    CHECKIN_GPS_OUT_OF_CITY: ['checkin.error.gps_out_of_city_title', 'checkin.error.gps_out_of_city'],
+    CHECKIN_GPS_OUT_OF_STATE: ['checkin.error.gps_out_of_state_title', 'checkin.error.gps_out_of_state'],
+    CHECKIN_LOCATION_VALIDATION_UNAVAILABLE: ['checkin.error.location_validation_unavailable_title', 'checkin.error.location_validation_unavailable'],
+    CHECKIN_ALREADY_IN: ['checkin.error.already_in_title', 'checkin.error.already_in'],
+    CHECKIN_ALREADY_OUT: ['checkin.error.already_out_title', 'checkin.error.already_out'],
+    CHECKIN_REGISTER_FAILED: ['checkin.error.register_failed_title', 'checkin.error.register_failed'],
+    CHECKIN_FIRE_NO_MANUAL_OUT: ['checkin.error.fire_no_manual_out_title', 'checkin.error.fire_no_manual_out'],
+    CHECKIN_FIRE_FUNCAO_REQUIRED: ['checkin.error.fire_funcao_required_title', 'checkin.error.fire_funcao_required'],
+    CHECKIN_FIRE_SERVIDOR_SEM_NUMERO_LGND: ['checkin.error.fire_servidor_sem_numero_title', 'checkin.error.fire_servidor_sem_numero'],
   };
 
-  if (code && map[code]) {
+  if (code && codeMap[code]) {
+    const [titleKey, msgKey] = codeMap[code];
+    const localMsg = t(msgKey);
     return {
-      title: map[code].title,
-      message: backendMessage !== map[code].message ? `${map[code].message}\n\nDetalhe: ${backendMessage}` : map[code].message,
+      title: t(titleKey),
+      message: backendMessage !== localMsg ? `${localMsg}\n\n${t('common.detail')}: ${backendMessage}` : localMsg,
     };
   }
 
   return fallback;
 }
 
-function faseLabel(fase: string): string {
-  if (fase === 'em_andamento') return 'EM ANDAMENTO';
-  if (fase === 'encerrado')    return 'ENCERRADO';
-  return 'PRÉ-EVENTO';
+function faseLabelKey(fase: string): string {
+  if (fase === 'em_andamento') return 'event.phase.in_progress';
+  if (fase === 'encerrado')    return 'event.phase.closed';
+  return 'event.phase.pre';
 }
 function faseBannerStyle(fase: string) {
   if (fase === 'em_andamento') return { backgroundColor: 'rgba(0,200,81,0.1)', borderLeftColor: colors.status.active };
@@ -127,6 +91,7 @@ function faseTextStyle(fase: string) {
 }
 
 export function CheckinScreen() {
+  const { t } = useTranslation();
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -160,7 +125,7 @@ export function CheckinScreen() {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
           if (!isAdmin) {
-            throw new Error('Permissão de localização é obrigatória para registrar check-in.');
+            throw new Error(t('checkin.location_required'));
           }
 
           return checkinService.checkin({
@@ -184,11 +149,11 @@ export function CheckinScreen() {
         gpsEstado = geo?.region ?? undefined;
 
         if (!gpsCidade && !isAdmin) {
-          throw new Error('Não foi possível confirmar sua cidade atual pelo GPS.');
+          throw new Error(t('checkin.city_unavailable'));
         }
       } catch (error: any) {
         if (!isAdmin) {
-          throw new Error(error?.message ?? 'Não foi possível validar sua localização atual.');
+          throw new Error(error?.message ?? t('checkin.location_error'));
         }
       }
 
@@ -214,19 +179,18 @@ export function CheckinScreen() {
       });
     },
     onError: (err: any) => {
-      const errorInfo = resolveCheckinErrorPresentation(err);
+      const errorInfo = resolveCheckinErrorPresentation(err, t);
       Alert.alert(errorInfo.title, errorInfo.message);
     },
   });
 
   const handleCheckin = (tipo: CheckinTipo) => {
-    const label = tipo === 'IN' ? 'ENTRADA' : 'SAÍDA';
     Alert.alert(
-      `Registrar ${label}?`,
+      tipo === 'IN' ? t('checkin.register_in') : t('checkin.register_out'),
       eventoAtivo?.nome,
       [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Confirmar', style: tipo === 'IN' ? 'default' : 'destructive', onPress: () => mutation.mutate(tipo) },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.confirm'), style: tipo === 'IN' ? 'default' : 'destructive', onPress: () => mutation.mutate(tipo) },
       ],
     );
   };
@@ -235,8 +199,8 @@ export function CheckinScreen() {
     return (
       <View style={styles.empty}>
         <MaterialCommunityIcons name="calendar-remove" size={48} color={colors.text.muted} />
-        <Text style={styles.emptyTitle}>Sem missão ativa</Text>
-        <Text style={styles.emptyText}>Você não está alocado em nenhuma missão no momento.</Text>
+        <Text style={styles.emptyTitle}>{t('checkin.no_event_title')}</Text>
+        <Text style={styles.emptyText}>{t('checkin.no_event_text')}</Text>
       </View>
     );
   }
@@ -257,25 +221,25 @@ export function CheckinScreen() {
         {/* Phase banner */}
         <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>
           <Text style={[styles.faseLabel, faseTextStyle(eventoAtivo.fase)]}>
-            {faseLabel(eventoAtivo.fase)}
-            {isFire ? '  •  EVENTO FIRE' : ''}
+            {t(faseLabelKey(eventoAtivo.fase))}
+            {isFire ? `  •  ${t('checkin.fire_badge')}` : ''}
           </Text>
         </View>
 
         {/* Current state */}
         <Card style={styles.stateCard}>
-          <Text style={styles.stateLabel}>SITUAÇÃO ATUAL</Text>
+          <Text style={styles.stateLabel}>{t('checkin.current_status')}</Text>
           {estadoLoading ? (
-            <Text style={styles.stateLoading}>Verificando...</Text>
+            <Text style={styles.stateLoading}>{t('checkin.checking')}</Text>
           ) : (
             <View style={styles.stateRow}>
               <StatusBadge status={checkinEstado === 'IN' ? 'IN' : checkinEstado === 'OUT' ? 'OUT' : 'STANDBY'} />
               <Text style={styles.stateDescription}>
                 {checkinEstado === 'IN'
-                  ? 'Você está registrado como presente.'
+                  ? t('checkin.present')
                   : checkinEstado === 'OUT'
-                    ? 'Você não está registrado como presente.'
-                    : 'Sua situação atual não pôde ser confirmada neste momento.'}
+                    ? t('checkin.absent')
+                    : t('checkin.status_unknown')}
               </Text>
             </View>
           )}
@@ -290,17 +254,17 @@ export function CheckinScreen() {
         {/* Seletor de função — apenas para eventos FIRE */}
         {isFire && estado === 'OUT' && (
           <Card>
-            <Text style={styles.toggleLabel}>Minha função no FIRE</Text>
+            <Text style={styles.toggleLabel}>{t('checkin.fire_role_label')}</Text>
             <View style={styles.toggleRow}>
               <Button
-                label="Participante"
+                label={t('checkin.role_participant')}
                 variant={funcao === 'participante' ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setFuncao('participante')}
                 style={styles.toggleBtn}
               />
               <Button
-                label="Servidor"
+                label={t('checkin.role_server')}
                 variant={funcao === 'servidor' ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setFuncao('servidor')}
@@ -308,9 +272,7 @@ export function CheckinScreen() {
               />
             </View>
             <Text style={styles.toggleHint}>
-              {funcao === 'servidor'
-                ? 'Servidor: você vai facilitar o exercício (requer que já tenha feito o FIRE).'
-                : 'Participante: você vai passar pelo exercício FIRE.'}
+              {funcao === 'servidor' ? t('checkin.role_server_hint') : t('checkin.role_participant_hint')}
             </Text>
           </Card>
         )}
@@ -318,33 +280,31 @@ export function CheckinScreen() {
         {/* Veículo — apenas para eventos não-FIRE */}
         {!isFire && (
           <Card>
-            <Text style={styles.toggleLabel}>Estou com veículo</Text>
+            <Text style={styles.toggleLabel}>{t('checkin.has_vehicle')}</Text>
             <View style={styles.toggleRow}>
               <Button
-                label="Sim"
+                label={t('checkin.yes')}
                 variant={comVeiculo ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setComVeiculo(true)}
                 style={styles.toggleBtn}
               />
               <Button
-                label="Não"
+                label={t('checkin.no')}
                 variant={!comVeiculo ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setComVeiculo(false)}
                 style={styles.toggleBtn}
               />
             </View>
-            <Text style={styles.toggleHint}>
-              Esta informação ajuda na logística da operação.
-            </Text>
+            <Text style={styles.toggleHint}>{t('checkin.vehicle_hint')}</Text>
           </Card>
         )}
 
         {/* Botões de ação */}
         <View style={styles.actions}>
           <Button
-            label="REGISTRAR ENTRADA"
+            label={t('checkin.register_in_btn')}
             variant="primary"
             size="lg"
             fullWidth
@@ -356,7 +316,7 @@ export function CheckinScreen() {
           {/* Saída: apenas para eventos não-FIRE */}
           {!isFire && (
             <Button
-              label="REGISTRAR SAÍDA"
+              label={t('checkin.register_out_btn')}
               variant="danger"
               size="lg"
               fullWidth
@@ -368,9 +328,7 @@ export function CheckinScreen() {
 
           {isFire && estado === 'IN' && (
             <Card style={styles.fireAutoCheckoutCard}>
-              <Text style={styles.fireAutoCheckoutText}>
-                A saída do evento FIRE é registrada automaticamente quando o evento for encerrado.
-              </Text>
+              <Text style={styles.fireAutoCheckoutText}>{t('checkin.fire_auto_checkout')}</Text>
             </Card>
           )}
 
@@ -382,9 +340,7 @@ export function CheckinScreen() {
         </View>
 
         <Text style={styles.gpsNote}>
-          {isAdmin
-            ? 'Para admin, o check-in pode ser feito mesmo sem validação completa de GPS.'
-            : 'A localização GPS é registrada automaticamente se disponível, para fins de segurança.'}
+          {isAdmin ? t('checkin.gps_note_admin') : t('checkin.gps_note_normal')}
         </Text>
       </ScrollView>
     </View>

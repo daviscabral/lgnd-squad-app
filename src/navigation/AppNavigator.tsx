@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 
 import {
   useAuthStore,
@@ -33,6 +34,7 @@ import { FireScreen } from '@/screens/fire/FireScreen';
 const Tab = createBottomTabNavigator();
 
 export function AppNavigator() {
+  const { t } = useTranslation();
   const { user } = useAuthStore();
   const insets = useSafeAreaInsets();
   const hasPeopleArea = canAccessPeopleArea(user);
@@ -106,7 +108,7 @@ export function AppNavigator() {
           name="Scan"
           component={ScanScreen}
           options={{
-            tabBarLabel: 'Escanear',
+            tabBarLabel: t('nav.scan'),
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="qrcode-scan" color={color} size={size} />
             ),
@@ -116,7 +118,7 @@ export function AppNavigator() {
           name="Manual"
           component={ManualScreen}
           options={{
-            tabBarLabel: 'Busca Manual',
+            tabBarLabel: t('nav.manual_search'),
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="account-search" color={color} size={size} />
             ),
@@ -136,7 +138,7 @@ export function AppNavigator() {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarLabel: 'Credencial',
+          tabBarLabel: t('nav.credential'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="shield-account" color={color} size={size} />
           ),
@@ -146,7 +148,7 @@ export function AppNavigator() {
         name="Checkin"
         component={CheckinScreen}
         options={{
-          tabBarLabel: 'Checkin',
+          tabBarLabel: t('nav.checkin'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="map-marker-check" color={color} size={size} />
           ),
@@ -157,7 +159,7 @@ export function AppNavigator() {
           name="Missoes"
           component={MissoesScreen}
           options={{
-            tabBarLabel: 'Missões',
+            tabBarLabel: t('nav.missions'),
             tabBarBadge: notifBadge,
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="flag-variant" color={color} size={size} />
@@ -169,7 +171,7 @@ export function AppNavigator() {
         name="Cadastro"
         component={PerfilScreen}
         options={{
-          tabBarLabel: 'Cadastro',
+          tabBarLabel: t('nav.profile'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="account-details" color={color} size={size} />
           ),
@@ -180,7 +182,7 @@ export function AppNavigator() {
           name="Fire"
           component={FireScreen}
           options={{
-            tabBarLabel: 'FIRE',
+            tabBarLabel: t('nav.fire'),
             tabBarBadge: fireBadge,
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="fire" color={color} size={size} />

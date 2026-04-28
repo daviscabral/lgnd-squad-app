@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { useTranslation } from 'react-i18next';
+
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/theme/colors';
@@ -26,12 +28,15 @@ import { AuthStackParamList } from '@/navigation/AuthNavigator';
 
 const squadLogo = require('../../../assets/logo.png');
 
-const schema = z.object({
-  login: z.string().min(3, 'Informe CPF ou e-mail'),
-  senha: z.string().min(1, 'Senha obrigatória'),
-});
+function makeSchema(t: (k: string) => string) {
+  return z.object({
+    login: z.string().min(3, t('login.validation.cpf_email_required')),
+    senha: z.string().min(1, t('login.validation.password_required')),
+  });
+}
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof makeSchema>>;
+
 type Nav = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
 function formatLogin(value: string) {
@@ -52,9 +57,12 @@ function normalizeLogin(value: string) {
 }
 
 export function LoginScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const login = useAuthStore((s) => s.login);
+
+  const schema = makeSchema(t);
 
   const {
     control,
@@ -69,7 +77,7 @@ export function LoginScreen() {
       await login(result.user, result.access_token, result.refresh_token);
     } catch (err: any) {
       const msg: string =
-        err?.response?.data?.error?.message ?? 'Não foi possível conectar. Tente novamente.';
+        err?.response?.data?.error?.message ?? t('login.error.generic');
       setError('senha', { message: msg });
     }
   };
@@ -96,9 +104,9 @@ export function LoginScreen() {
             name="login"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="CPF ou e-mail"
+                label={t('login.cpf_email_label')}
                 icon="account-outline"
-                placeholder="000.000.000-00 ou voce@email.com"
+                placeholder={t('login.cpf_email_placeholder')}
                 keyboardType="email-address"
                 value={value}
                 onBlur={onBlur}
@@ -115,7 +123,7 @@ export function LoginScreen() {
             name="senha"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="Senha"
+                label={t('login.password_label')}
                 icon="lock-outline"
                 placeholder="••••••••"
                 secure
@@ -129,7 +137,7 @@ export function LoginScreen() {
           />
 
           <Button
-            label="ENTRAR"
+            label={t('login.submit')}
             onPress={handleSubmit(onSubmit)}
             loading={isSubmitting}
             fullWidth
@@ -141,20 +149,20 @@ export function LoginScreen() {
             onPress={() => navigation.navigate('ForgotPassword')}
             style={styles.forgotLink}
           >
-            <Text style={styles.forgotText}>Esqueci minha senha</Text>
+            <Text style={styles.forgotText}>{t('login.forgot')}</Text>
           </TouchableOpacity>
 
           <View style={styles.registerBlock}>
-            <Text style={styles.registerTitle}>Primeiro acesso</Text>
+            <Text style={styles.registerTitle}>{t('login.first_access')}</Text>
             <View style={styles.registerActions}>
               <Button
-                label="Civil Legendário"
+                label={t('login.legendary_civil')}
                 variant="secondary"
                 onPress={() => navigation.navigate('RegisterLegendario', { tipoCivil: 'legendario' })}
                 fullWidth
               />
               <Button
-                label="Civil Não Legendário"
+                label={t('login.non_legendary_civil')}
                 variant="ghost"
                 onPress={() => navigation.navigate('RegisterNaoLegendario', { tipoCivil: 'nao_legendario' })}
                 fullWidth

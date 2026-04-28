@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react-native';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import '@/i18n';
 
 Sentry.init({
   dsn: 'https://e22456a70cc18f1bfef689a1881a11ee@o4511176233844736.ingest.us.sentry.io/4511176240988160',
