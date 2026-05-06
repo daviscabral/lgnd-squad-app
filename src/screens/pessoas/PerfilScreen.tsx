@@ -123,7 +123,10 @@ function documentStatus(
   if (documento.validade_ate) {
     return t('profile.doc_valid_until', { date: documento.validade_ate });
   }
-  return documento.status === 'valido' ? t('profile.doc_valid') : t('profile.doc_pending_validation');
+  if (documento.status === 'valido') {
+    return t('profile.doc_valid_this_event');
+  }
+  return t('profile.doc_pending_validation');
 }
 
 export function PerfilScreen() {

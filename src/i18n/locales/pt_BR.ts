@@ -153,6 +153,7 @@ const pt_BR = {
   'profile.doc_pending_validation': 'Pendente de validação',
   'profile.doc_valid_until': 'Válido até {{date}}',
   'profile.doc_valid': 'Válido',
+  'profile.doc_valid_this_event': 'Válido para este evento',
   'profile.doc_upload': 'Enviar',
   'profile.doc_replace': 'Trocar',
   'profile.doc_file_sent': 'Arquivo enviado',

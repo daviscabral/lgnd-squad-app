@@ -106,8 +106,13 @@ export function MissoesScreen() {
       queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
     },
     onError: (err: any) => {
+      const code = err?.response?.data?.error?.code;
       const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o status da tarefa agora.';
-      Alert.alert('Erro', msg);
+      if (code === 'MISSAO_VENCIDA') {
+        Alert.alert('Prazo expirado', msg);
+      } else {
+        Alert.alert('Erro', msg);
+      }
     },
   });
 
@@ -325,31 +330,37 @@ function MissaoCard({
   const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
   const concluida = missao.status_usuario === 'CONCLUIDA';
   const emAndamento = missao.status_usuario === 'EM_ANDAMENTO';
+  const vencida = missao.vencida;
 
   // For QUALQUER: can the current user toggle? Only if they are executor.
-  // For TODOS: always toggleable unless mission is closed.
-  const podeToggle = !missaoEncerrada && (isQualquer ? euSouExecutor && (emAndamento || concluida) : true);
+  // For TODOS: always toggleable unless mission is closed or overdue.
+  const podeToggle = !missaoEncerrada && !vencida && (isQualquer ? euSouExecutor && (emAndamento || concluida) : true);
 
   // Show "Assumir" when QUALQUER + ATIVA + user hasn't assumed yet
   const podeAssumir = isQualquer && missao.status === 'ATIVA';
 
   // Accent color
-  const accentStyle = concluida
-    ? styles.missaoAccentDone
-    : emExecucao
-      ? styles.missaoAccentExec
-      : styles.missaoAccent;
+  const accentStyle = vencida
+    ? styles.missaoAccentVencida
+    : concluida
+      ? styles.missaoAccentDone
+      : emExecucao
+        ? styles.missaoAccentExec
+        : styles.missaoAccent;
 
   // Badge label
   let badgeLabel = 'PENDENTE';
   let badgeStyle = styles.statusAtiva;
-  if (concluida) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
+  if (vencida && !concluida) { badgeLabel = 'VENCIDA'; badgeStyle = styles.statusVencida; }
+  else if (concluida) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
   else if (emAndamento) { badgeLabel = 'EM ANDAMENTO'; badgeStyle = styles.statusExec; }
   else if (emExecucao && !euSouExecutor) { badgeLabel = 'EM EXECUÇÃO'; badgeStyle = styles.statusExec; }
 
   // Helper text
   let helperText = '';
-  if (missaoEncerrada) {
+  if (vencida && !concluida) {
+    helperText = 'Prazo expirado. Conclua via administração se necessário.';
+  } else if (missaoEncerrada) {
     helperText = 'Missão encerrada pela coordenação.';
   } else if (isQualquer) {
     if (missao.status === 'ATIVA') {
@@ -413,6 +424,19 @@ function MissaoCard({
             </View>
           )}
         </View>
+
+        {!!missao.prazo_at && (
+          <View style={styles.prazoRow}>
+            <MaterialCommunityIcons
+              name="clock-alert-outline"
+              size={12}
+              color={vencida ? colors.status.critical : colors.text.muted}
+            />
+            <Text style={[styles.prazoText, vencida && styles.prazoTextVencida]}>
+              Prazo: {new Date(missao.prazo_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
+        )}
 
         {!!helperText && <Text style={styles.missaoHelperText}>{helperText}</Text>}
 
@@ -717,6 +741,7 @@ const styles = StyleSheet.create({
   missaoAccent: { height: 3, backgroundColor: colors.brand.primary },
   missaoAccentDone: { height: 3, backgroundColor: colors.status.active },
   missaoAccentExec: { height: 3, backgroundColor: colors.brand.accent },
+  missaoAccentVencida: { height: 3, backgroundColor: colors.status.critical },
   missaoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   missaoTitulo: { fontSize: 14, fontWeight: '600', color: colors.text.primary, flex: 1 },
   missaoTituloDone: { color: colors.text.muted, textDecorationLine: 'line-through' },
@@ -761,10 +786,14 @@ const styles = StyleSheet.create({
   statusBadge: {
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
   },
-  statusAtiva: { backgroundColor: 'rgba(200,16,46,0.15)' },
-  statusDone:  { backgroundColor: 'rgba(0,200,81,0.12)' },
-  statusExec:  { backgroundColor: 'rgba(245,166,35,0.18)' },
-  statusText:  { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.text.primary },
+  statusAtiva:   { backgroundColor: 'rgba(200,16,46,0.15)' },
+  statusDone:    { backgroundColor: 'rgba(0,200,81,0.12)' },
+  statusExec:    { backgroundColor: 'rgba(245,166,35,0.18)' },
+  statusVencida: { backgroundColor: 'rgba(200,16,46,0.25)' },
+  statusText:    { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.text.primary },
+  prazoRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 26, marginTop: 2 },
+  prazoText: { fontSize: 11, color: colors.text.muted },
+  prazoTextVencida: { color: colors.status.critical, fontWeight: '600' },
   notificationCard: { gap: spacing.xs },
   notificationCardUnread: { borderColor: colors.brand.primary },
   notificationUnread: { backgroundColor: 'rgba(200,16,46,0.15)' },

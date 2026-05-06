@@ -153,6 +153,7 @@ const es_ES = {
   'profile.doc_pending_validation': 'Pendiente de validación',
   'profile.doc_valid_until': 'Válido hasta {{date}}',
   'profile.doc_valid': 'Válido',
+  'profile.doc_valid_this_event': 'Válido para este evento',
   'profile.doc_upload': 'Enviar',
   'profile.doc_replace': 'Cambiar',
   'profile.doc_file_sent': 'Archivo enviado',

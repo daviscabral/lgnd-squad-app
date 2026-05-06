@@ -27,6 +27,8 @@ export interface Missao {
   status_usuario: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
   equipe_nome: string;
   concluded_at: string | null;
+  prazo_at: string | null;
+  vencida: boolean;
   concluido_em_usuario: string | null;
   visualizada: boolean;
   membros: MissaoMembro[];
@@ -237,5 +239,9 @@ export const meService = {
 
   async marcarTodasNotificacoesLidas(eventoId: number): Promise<void> {
     await api.post('/me/notificacoes/read', { evento_id: eventoId, mark_all: true });
+  },
+
+  async registerPushToken(token: string): Promise<void> {
+    await api.post('/me/push-token', { token });
   },
 };

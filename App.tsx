@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react-native';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 import '@/i18n';
 
 Sentry.init({
@@ -21,11 +22,20 @@ const queryClient = new QueryClient({
   },
 });
 
+function AppInner() {
+  usePushNotifications();
+  return (
+    <>
+      <StatusBar style="light" />
+      <RootNavigator />
+    </>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="light" />
-      <RootNavigator />
+      <AppInner />
     </QueryClientProvider>
   );
 }
