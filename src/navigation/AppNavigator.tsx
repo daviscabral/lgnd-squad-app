@@ -10,6 +10,7 @@ import {
   useAuthStore,
   canAccessPeopleArea,
   canAccessFire,
+  canAccessHakuna,
   isPortariaOnlyUser,
   hasRole,
 } from '@/store/auth.store';
@@ -31,6 +32,9 @@ import { ManualScreen } from '@/screens/portaria/ManualScreen';
 // Fire screens
 import { FireScreen } from '@/screens/fire/FireScreen';
 
+// Hakuna screens
+import { HakunaNavigator } from '@/navigation/HakunaNavigator';
+
 const Tab = createBottomTabNavigator();
 
 export function AppNavigator() {
@@ -39,6 +43,7 @@ export function AppNavigator() {
   const insets = useSafeAreaInsets();
   const hasPeopleArea = canAccessPeopleArea(user);
   const hasFire = canAccessFire(user);
+  const hasHakuna = canAccessHakuna(user);
   const isPortariaOnly = isPortariaOnlyUser(user);
   const isIos = Platform.OS === 'ios';
   const tabBarBottomPadding = Math.max(insets.bottom, isIos ? 10 : 8);
@@ -186,6 +191,18 @@ export function AppNavigator() {
             tabBarBadge: fireBadge,
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="fire" color={color} size={size} />
+            ),
+          }}
+        />
+      )}
+      {hasHakuna && (
+        <Tab.Screen
+          name="Hakuna"
+          component={HakunaNavigator}
+          options={{
+            tabBarLabel: 'Hakuna',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialCommunityIcons name="medical-bag" color={color} size={size} />
             ),
           }}
         />

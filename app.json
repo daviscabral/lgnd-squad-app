@@ -90,7 +90,8 @@
           "project": "react-native",
           "organization": "lgnd-squad"
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "extra": {
       "eas": {

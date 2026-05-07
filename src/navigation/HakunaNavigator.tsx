@@ -1,0 +1,63 @@
+import React, { useEffect } from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { colors } from '@/theme/colors';
+import { initHakunaStore } from '@/store/hakuna.store';
+import { HakunaSyncScreen } from '@/screens/hakuna/HakunaSyncScreen';
+import { HakunaListScreen } from '@/screens/hakuna/HakunaListScreen';
+import { HakunaScanScreen } from '@/screens/hakuna/HakunaScanScreen';
+import { HakunaProntuarioScreen } from '@/screens/hakuna/HakunaProntuarioScreen';
+import { HakunaAtendimentoScreen } from '@/screens/hakuna/HakunaAtendimentoScreen';
+
+export type HakunaStackParamList = {
+  HakunaSync: undefined;
+  HakunaList: undefined;
+  HakunaScan: undefined;
+  HakunaProntuario: { prontuarioId: number };
+  HakunaAtendimento: { prontuarioId: number };
+};
+
+const Stack = createNativeStackNavigator<HakunaStackParamList>();
+
+const screenOptions = {
+  headerStyle: { backgroundColor: colors.background.surface },
+  headerTintColor: colors.text.primary,
+  headerTitleStyle: { color: colors.text.primary, fontWeight: '600' as const },
+  contentStyle: { backgroundColor: colors.background.primary },
+};
+
+export function HakunaNavigator() {
+  useEffect(() => {
+    initHakunaStore();
+  }, []);
+
+  return (
+    <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Screen
+        name="HakunaSync"
+        component={HakunaSyncScreen}
+        options={{ title: 'Hakuna · FIRE', headerShown: false }}
+      />
+      <Stack.Screen
+        name="HakunaList"
+        component={HakunaListScreen}
+        options={{ title: 'Prontuários' }}
+      />
+      <Stack.Screen
+        name="HakunaScan"
+        component={HakunaScanScreen}
+        options={{ title: 'Escanear Pulseira', headerTransparent: true, headerTitle: '' }}
+      />
+      <Stack.Screen
+        name="HakunaProntuario"
+        component={HakunaProntuarioScreen}
+        options={{ title: 'Prontuário' }}
+      />
+      <Stack.Screen
+        name="HakunaAtendimento"
+        component={HakunaAtendimentoScreen}
+        options={{ title: 'Registrar Atendimento' }}
+      />
+    </Stack.Navigator>
+  );
+}

@@ -79,6 +79,11 @@ export function canAccessFire(user: AuthUser | null): boolean {
   return roles.some((role) => ['superadmin', 'admin', 'admin_fire', 'fire'].includes(role));
 }
 
+export function canAccessHakuna(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
+  return roles.some((role) => ['superadmin', 'admin', 'admin_fire', 'hakuna'].includes(role));
+}
+
 export function isPortariaOnlyUser(user: AuthUser | null): boolean {
   return canAccessPortaria(user) && !canAccessPeopleArea(user) && !hasRole(user, 'admin');
 }
