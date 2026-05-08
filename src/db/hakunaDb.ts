@@ -90,6 +90,8 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     'ALTER TABLE atendimentos_queue ADD COLUMN evento_id INTEGER',
     'ALTER TABLE atendimentos_history ADD COLUMN evento_id INTEGER',
     'ALTER TABLE atendimentos_history ADD COLUMN evento_nome TEXT',
+    'ALTER TABLE atendimentos_queue ADD COLUMN extended_json TEXT',
+    'ALTER TABLE atendimentos_history ADD COLUMN extended_json TEXT',
   ];
   for (const sql of migrations) {
     try { await db.execAsync(sql); } catch {}
@@ -223,6 +225,29 @@ export async function clearEventos(db: SQLite.SQLiteDatabase): Promise<void> {
 
 // ── Atendimentos queue ────────────────────────────────────────────
 
+export type ExtendedAtendimento = {
+  crm?: string;
+  tipo_atendimento?: string;
+  tipo_atendimento_outros?: string;
+  motivos?: string[];
+  motivo_especifique?: string;
+  avaliacao_inicial?: Record<string, boolean>;
+  march_m?: { ausente?: boolean; presente?: boolean; descricao?: string };
+  march_a?: Record<string, boolean>;
+  march_r?: Record<string, boolean>;
+  march_c?: Record<string, boolean | string | Record<string, boolean>>;
+  march_h?: Record<string, boolean>;
+  intervencoes?: Record<string, Record<string, boolean | string>>;
+  avaliacao_secundaria?: Record<string, string>;
+  exame_fisico?: Record<string, { normal?: boolean; obs?: string } | string>;
+  vitais?: { fr?: string; hgt?: string; gcs?: string };
+  desfecho?: string;
+  encaminhamento?: string;
+  evolucao?: string;
+  avaliacao_fechamento?: string;
+  obs_complementares?: string;
+};
+
 export type QueuedAtendimento = {
   local_id: string;
   prontuario_id: number;
@@ -235,6 +260,7 @@ export type QueuedAtendimento = {
   spo2: string;
   temp: string;
   obs: string;
+  extended_json: string | null;
   created_at: string;
   synced: number;
 };
@@ -242,9 +268,9 @@ export type QueuedAtendimento = {
 export async function enqueueAtendimento(db: SQLite.SQLiteDatabase, a: QueuedAtendimento): Promise<void> {
   await db.runAsync(
     `INSERT INTO atendimentos_queue
-      (local_id, prontuario_id, exercicio_id, evento_id, queixa, conduta, pa, fc, spo2, temp, obs, created_at, synced)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0)`,
-    [a.local_id, a.prontuario_id, a.exercicio_id, a.evento_id, a.queixa, a.conduta, a.pa, a.fc, a.spo2, a.temp, a.obs, a.created_at],
+      (local_id, prontuario_id, exercicio_id, evento_id, queixa, conduta, pa, fc, spo2, temp, obs, extended_json, created_at, synced)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0)`,
+    [a.local_id, a.prontuario_id, a.exercicio_id, a.evento_id, a.queixa, a.conduta, a.pa, a.fc, a.spo2, a.temp, a.obs, a.extended_json, a.created_at],
   );
 }
 
@@ -281,6 +307,7 @@ export type LocalAtendimento = {
   spo2: string | null;
   temp: string | null;
   obs: string | null;
+  extended_json: string | null;
   hakuna_nome: string | null;
   created_at: string | null;
 };
@@ -289,12 +316,12 @@ export async function upsertAtendimentoHistory(db: SQLite.SQLiteDatabase, a: Loc
   await db.runAsync(
     `INSERT OR REPLACE INTO atendimentos_history
       (id, prontuario_id, exercicio_id, exercicio_nome, evento_id, evento_nome,
-       queixa, conduta, pa, fc, spo2, temp, obs, hakuna_nome, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       queixa, conduta, pa, fc, spo2, temp, obs, extended_json, hakuna_nome, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       a.id, a.prontuario_id, a.exercicio_id, a.exercicio_nome,
       a.evento_id, a.evento_nome,
-      a.queixa, a.conduta, a.pa, a.fc, a.spo2, a.temp, a.obs, a.hakuna_nome, a.created_at,
+      a.queixa, a.conduta, a.pa, a.fc, a.spo2, a.temp, a.obs, a.extended_json, a.hakuna_nome, a.created_at,
     ],
   );
 }

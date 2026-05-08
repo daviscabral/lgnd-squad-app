@@ -167,6 +167,7 @@ export function HomeScreen() {
   const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
+  const isFire = eventoAtivo?.tipo === 'fire';
   const displayRole = t(resolveDisplayRoleKey(participant?.roles, participant?.role ?? 'civil'));
   const photoUrl = resolvePhotoUrl(participant?.foto);
   const completion = buildCompletionCards(participant ?? null);
@@ -193,8 +194,8 @@ export function HomeScreen() {
           <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
             <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
               {t(faseLabelKey(eventoAtivo.fase))}
+              {isFire ? `  •  ${t('checkin.fire_badge')}` : ''}
             </Text>
-            <Text style={styles.eventoNome}>{eventoAtivo.nome}</Text>
           </View>
         )}
 
@@ -354,20 +355,19 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, gap: spacing.md },
 
   eventoBanner: {
-    backgroundColor: 'rgba(200,16,46,0.1)',
-    borderRadius: 8,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
     paddingHorizontal: spacing.md,
+    borderRadius: 6,
     borderLeftWidth: 3,
     borderLeftColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.08)',
   },
   eventoLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    color: colors.brand.primary,
     letterSpacing: 1.5,
+    color: colors.brand.primary,
   },
-  eventoNome: { fontSize: 15, fontWeight: '600', color: colors.text.primary, marginTop: 2 },
 
   credencial: { gap: spacing.md },
   credencialBody: { gap: spacing.md },

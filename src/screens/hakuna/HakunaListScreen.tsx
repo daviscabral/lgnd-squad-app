@@ -80,7 +80,7 @@ export function HakunaListScreen({ navigation }: Props) {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       <View style={styles.searchBar}>
         <MaterialCommunityIcons name="magnify" size={20} color={colors.text.muted} />
         <TextInput

@@ -10,19 +10,22 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
 interface FloatingOperationalHeaderProps {
-  eventoAtivo: Evento | null;
-  eventosDisponiveis: Evento[];
-  onSelectEvento: (evento: Evento) => void;
+  eventoAtivo?: Evento | null;
+  eventosDisponiveis?: Evento[];
+  onSelectEvento?: (evento: Evento) => void;
   missionAlertBadge?: string;
   missionAlertLabelByEventId?: Record<number, string | null | undefined>;
+  /** When set, shows a static page title instead of the event selector. */
+  title?: string;
 }
 
 export function FloatingOperationalHeader({
-  eventoAtivo,
-  eventosDisponiveis,
-  onSelectEvento,
+  eventoAtivo = null,
+  eventosDisponiveis = [],
+  onSelectEvento = () => {},
   missionAlertBadge,
   missionAlertLabelByEventId,
+  title,
 }: FloatingOperationalHeaderProps) {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
@@ -52,7 +55,7 @@ export function FloatingOperationalHeader({
   };
 
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top }]}>
+    <View style={[styles.wrap, { paddingTop: insets.top, minHeight: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT }]}>
       <Image
         source={require('../../../assets/logo.png')}
         style={[styles.logo, { top: insets.top + 14 }]}
@@ -69,17 +72,21 @@ export function FloatingOperationalHeader({
         </View>
 
         <View style={styles.row}>
-          <View style={styles.eventBlock}>
-            <EventSelector
-              events={eventosDisponiveis}
-              selectedEventId={eventoAtivo?.id ?? null}
-              onSelect={onSelectEvento}
-              compact
-              compactPlaceholder="Sem missão ativa"
-              compactAlertBadge={missionAlertBadge}
-              alertLabelByEventId={missionAlertLabelByEventId}
-            />
-          </View>
+          {title ? (
+            <Text style={styles.pageTitle}>{title}</Text>
+          ) : (
+            <View style={styles.eventBlock}>
+              <EventSelector
+                events={eventosDisponiveis}
+                selectedEventId={eventoAtivo?.id ?? null}
+                onSelect={onSelectEvento}
+                compact
+                compactPlaceholder="Sem missão ativa"
+                compactAlertBadge={missionAlertBadge}
+                alertLabelByEventId={missionAlertLabelByEventId}
+              />
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -138,5 +145,11 @@ const styles = StyleSheet.create({
   },
   eventBlock: {
     flex: 1,
+  },
+  pageTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    paddingLeft: 5,
   },
 });

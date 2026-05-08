@@ -121,6 +121,7 @@ export const useHakunaStore = create<HakunaStore>((set, get) => ({
               spo2: a.spo2 ?? null,
               temp: a.temp ?? null,
               obs: a.obs ?? null,
+              extended_json: a.extended_json ?? null,
               hakuna_nome: a.hakuna_nome ?? null,
               created_at: a.created_at ?? null,
             });
@@ -184,6 +185,7 @@ export const useHakunaStore = create<HakunaStore>((set, get) => ({
         spo2: a.spo2,
         temp: a.temp,
         obs: a.obs,
+        extended_json: a.extended_json ?? null,
         created_at: a.created_at,
       }));
 

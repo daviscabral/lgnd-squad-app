@@ -22,6 +22,7 @@ import { changeLocale } from '@/i18n';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
@@ -341,17 +342,15 @@ export function PerfilScreen() {
   if (!participant || !form) return null;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
-      ]}
-    >
-      <View style={styles.header}>
-        <Text style={styles.headerLabel}>LGND SQUAD</Text>
-        <Text style={styles.headerTitle}>{t('profile.title')}</Text>
-      </View>
+    <View style={styles.screen}>
+      <FloatingOperationalHeader title={t('profile.title')} />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xl },
+        ]}
+      >
 
       <View style={styles.avatarRow}>
         <TouchableOpacity style={styles.avatar} onPress={handlePickFoto} activeOpacity={0.8} disabled={uploadingFoto}>
@@ -520,7 +519,8 @@ export function PerfilScreen() {
           <Text style={styles.logoutText}>{t('profile.logout')}</Text>
         )}
       </TouchableOpacity>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -534,12 +534,9 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background.primary },
+  screen: { flex: 1, backgroundColor: colors.background.primary },
+  scroll: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-
-  header: { gap: 2 },
-  headerLabel: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 2 },
-  headerTitle: { fontSize: 22, fontWeight: '700', color: colors.text.primary },
 
   avatarRow: {
     flexDirection: 'row',

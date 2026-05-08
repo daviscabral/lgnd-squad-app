@@ -36,6 +36,7 @@ export type ApiAtendimento = {
   spo2: string | null;
   temp: string | null;
   obs: string | null;
+  extended_json: string | null;
   hakuna_nome: string | null;
   created_at: string | null;
 };
@@ -73,6 +74,7 @@ export type SyncVisit = {
   spo2: string;
   temp: string;
   obs: string;
+  extended_json: string | null;
   created_at: string;
 };
 

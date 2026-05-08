@@ -17,6 +17,7 @@ import { spacing } from '@/theme/spacing';
 import { useHakunaStore } from '@/store/hakuna.store';
 import { type Evento } from '@/store/evento.store';
 import { EventSelector } from '@/components/ui/EventSelector';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { getDb, getAllEventos, type LocalEvento } from '@/db/hakunaDb';
 import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
 
@@ -89,22 +90,19 @@ export function HakunaSyncScreen({ navigation }: Props) {
     : 'Nunca';
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + spacing.sm,
-          paddingBottom: insets.bottom + spacing.xl,
-        },
-      ]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.header}>
-        <MaterialCommunityIcons name="medical-bag" size={36} color={colors.brand.primary} />
-        <Text style={styles.title}>Hakuna — Prontuários</Text>
-        <Text style={styles.subtitle}>Módulo médico FIRE</Text>
-      </View>
+    <View style={styles.screen}>
+      <FloatingOperationalHeader title="Hakuna" />
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md,
+            paddingBottom: insets.bottom + spacing.xl,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
 
       {/* Status cards */}
       <View style={styles.statsRow}>
@@ -209,16 +207,15 @@ export function HakunaSyncScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       )}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background.primary },
+  screen: { flex: 1, backgroundColor: colors.background.primary },
+  container: { flex: 1 },
   content: { padding: spacing.md },
-  header: { alignItems: 'center', paddingVertical: spacing.lg },
-  title: { fontSize: 22, fontWeight: '700', color: colors.text.primary, marginTop: spacing.sm },
-  subtitle: { fontSize: 13, color: colors.text.secondary, marginTop: 2 },
 
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   statCard: {
