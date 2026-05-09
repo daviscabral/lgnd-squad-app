@@ -8,11 +8,15 @@ import { HakunaListScreen } from '@/screens/hakuna/HakunaListScreen';
 import { HakunaScanScreen } from '@/screens/hakuna/HakunaScanScreen';
 import { HakunaProntuarioScreen } from '@/screens/hakuna/HakunaProntuarioScreen';
 import { HakunaAtendimentoScreen } from '@/screens/hakuna/HakunaAtendimentoScreen';
+import { HakunaDocumentosScreen } from '@/screens/hakuna/HakunaDocumentosScreen';
+import { HakunaDocumentoReviewScreen } from '@/screens/hakuna/HakunaDocumentoReviewScreen';
 
 export type HakunaStackParamList = {
   HakunaSync: undefined;
   HakunaList: undefined;
   HakunaScan: undefined;
+  HakunaDocumentos: undefined;
+  HakunaDocumentoReview: { documentId: number };
   HakunaProntuario: { prontuarioId: number };
   HakunaAtendimento: { prontuarioId: number };
 };
@@ -47,6 +51,16 @@ export function HakunaNavigator() {
         name="HakunaScan"
         component={HakunaScanScreen}
         options={{ title: 'Escanear Pulseira', headerTransparent: true, headerTitle: '' }}
+      />
+      <Stack.Screen
+        name="HakunaDocumentos"
+        component={HakunaDocumentosScreen}
+        options={{ title: 'Validação FIRE' }}
+      />
+      <Stack.Screen
+        name="HakunaDocumentoReview"
+        component={HakunaDocumentoReviewScreen}
+        options={{ title: 'Revisar documento' }}
       />
       <Stack.Screen
         name="HakunaProntuario"

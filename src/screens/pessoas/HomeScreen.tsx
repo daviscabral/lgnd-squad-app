@@ -122,7 +122,9 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
     participant.contato_emerg_tel,
     participant.contato_emerg_parentesco,
   ].every(filled);
-  const documentos = participant.documentos_fire ?? [];
+  const documentos = (participant.documentos_fire ?? []).filter(
+    (documento) => documento.tipo !== 'certidao_antecedentes',
+  );
   const documentsRequired = isLegendario && documentos.length > 0;
   const pendingDocuments = documentos.filter((documento) => documento.requer_envio);
   const documentsOk = !documentsRequired || pendingDocuments.length === 0;

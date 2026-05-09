@@ -112,7 +112,6 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
 function documentLabelKey(tipo: string): string {
   if (tipo === 'atestado_medico') return 'profile.doc_medical';
   if (tipo === 'certificado_curso_teorico_fire') return 'profile.doc_fire_cert';
-  if (tipo === 'certidao_antecedentes') return 'profile.doc_antecedents';
   return tipo;
 }
 
@@ -210,7 +209,16 @@ export function PerfilScreen() {
   const displayRole = participant ? t(resolveDisplayRoleKey(participant.roles, participant.role)) : '';
 
   const pendingDocuments = useMemo(
-    () => participant?.documentos_fire?.filter((documento) => documento.requer_envio) ?? [],
+    () => participant?.documentos_fire?.filter((documento) => documento.tipo !== 'certidao_antecedentes' && documento.requer_envio) ?? [],
+    [participant?.documentos_fire],
+  );
+
+  const visibleDocuments = useMemo(
+    () => participant?.documentos_fire?.filter(
+      (
+        documento,
+      ): documento is typeof documento & { tipo: 'atestado_medico' | 'certificado_curso_teorico_fire' } => documento.tipo !== 'certidao_antecedentes',
+    ) ?? [],
     [participant?.documentos_fire],
   );
 
@@ -284,7 +292,7 @@ export function PerfilScreen() {
   };
 
   const handleUpload = async (
-    tipo: 'atestado_medico' | 'certificado_curso_teorico_fire' | 'certidao_antecedentes',
+    tipo: 'atestado_medico' | 'certificado_curso_teorico_fire',
     eventoId?: number | null,
   ) => {
     if (!participant) return;
@@ -470,8 +478,8 @@ export function PerfilScreen() {
 
       <Card style={styles.infoCard}>
         <Text style={styles.sectionLabel}>{t('profile.section_files')}</Text>
-        {participant.documentos_fire?.length ? (
-          participant.documentos_fire.map((documento) => (
+        {visibleDocuments.length ? (
+          visibleDocuments.map((documento) => (
             <View key={documento.id} style={styles.documentRow}>
               <View style={styles.documentInfo}>
                 <Text style={styles.documentTitle}>{t(documentLabelKey(documento.tipo))}</Text>

@@ -84,6 +84,39 @@ export type SyncResult = {
   errors: string[];
 };
 
+export type FireDocumentReviewStatus = 'todos' | 'pendente' | 'valido' | 'invalido';
+
+export type FireDocumentReviewType = 'atestado_medico' | 'certificado_curso_teorico_fire';
+
+export type FireDocumentReviewRow = {
+  id: number;
+  usuario_id: number;
+  evento_id: number | null;
+  tipo: FireDocumentReviewType;
+  status: Exclude<FireDocumentReviewStatus, 'todos'>;
+  arquivo_path: string;
+  validade_ate: string | null;
+  observacoes: string | null;
+  validado_em: string | null;
+  nome: string | null;
+  email: string | null;
+  cpf: string | null;
+  numero_legendario: string | null;
+  evento_nome: string | null;
+  validado_por_nome: string | null;
+};
+
+export type FireDocumentReviewEvento = {
+  id: number;
+  nome: string;
+};
+
+export type FireDocumentReviewListResponse = {
+  eventos: FireDocumentReviewEvento[];
+  tipos: FireDocumentReviewType[];
+  rows: FireDocumentReviewRow[];
+};
+
 export async function downloadSync(exercicioId: number = 0, eventoId: number = 0): Promise<SyncPack> {
   const { data } = await api.get<{ ok: boolean; data: SyncPack }>(
     '/hakuna/sync',
@@ -121,4 +154,48 @@ export async function pushSync(visits: SyncVisit[]): Promise<SyncResult> {
     { visits },
   );
   return data.data;
+}
+
+export async function fetchFireDocuments(params?: {
+  evento_id?: number;
+  status?: FireDocumentReviewStatus;
+  tipo?: FireDocumentReviewType | 'todos';
+  q?: string;
+}): Promise<FireDocumentReviewListResponse> {
+  const { data } = await api.get<{ ok: boolean; data: FireDocumentReviewListResponse }>(
+    '/hakuna/documentos',
+    { params },
+  );
+  return data.data;
+}
+
+export async function fetchFireDocument(id: number): Promise<FireDocumentReviewRow> {
+  const { data } = await api.get<{ ok: boolean; data: { documento: FireDocumentReviewRow } }>(
+    '/hakuna/documento',
+    { params: { id } },
+  );
+  return data.data.documento;
+}
+
+export async function reviewFireDocument(payload: {
+  id: number;
+  status: Exclude<FireDocumentReviewStatus, 'todos'>;
+  validade_ate?: string;
+  observacoes?: string;
+}): Promise<FireDocumentReviewRow> {
+  const formData = new FormData();
+  formData.append('id', String(payload.id));
+  formData.append('status', payload.status);
+  if (payload.validade_ate) {
+    formData.append('validade_ate', payload.validade_ate);
+  }
+  if (payload.observacoes) {
+    formData.append('observacoes', payload.observacoes);
+  }
+
+  const { data } = await api.post<{ ok: boolean; data: { documento: FireDocumentReviewRow } }>(
+    '/hakuna/documento/review',
+    formData,
+  );
+  return data.data.documento;
 }

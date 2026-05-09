@@ -1,0 +1,589 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking, Image, Platform, Modal, Pressable } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import {
+  fetchFireDocument,
+  reviewFireDocument,
+  type FireDocumentReviewStatus,
+} from '@/services/hakuna.service';
+import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
+import { useHakunaStore } from '@/store/hakuna.store';
+
+type Props = NativeStackScreenProps<HakunaStackParamList, 'HakunaDocumentoReview'>;
+
+const STATUS_OPTIONS: Array<{ value: Exclude<FireDocumentReviewStatus, 'todos'>; label: string }> = [
+  { value: 'pendente', label: 'Pendente' },
+  { value: 'valido', label: 'Válido' },
+  { value: 'invalido', label: 'Inválido' },
+];
+
+function parseDate(value: string): Date {
+  if (!value) return new Date();
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return new Date();
+  return new Date(year, month - 1, day);
+}
+
+function formatDate(value: Date): string {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatDateLabel(value: string): string {
+  if (!value) return 'Sem validade definida';
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return value;
+  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+}
+
+function fileUrl(path: string): string | null {
+  const raw = path.trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
+  return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
+}
+
+function isImageFile(path?: string | null): boolean {
+  const raw = (path ?? '').toLowerCase();
+  return raw.endsWith('.jpg') || raw.endsWith('.jpeg') || raw.endsWith('.png') || raw.endsWith('.webp');
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear()
+    && a.getMonth() === b.getMonth()
+    && a.getDate() === b.getDate();
+}
+
+function monthLabel(date: Date): string {
+  return date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+}
+
+function buildCalendarDays(anchor: Date): Array<{ date: Date; inMonth: boolean }> {
+  const firstDayOfMonth = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const startWeekday = firstDayOfMonth.getDay();
+  const gridStart = new Date(firstDayOfMonth);
+  gridStart.setDate(firstDayOfMonth.getDate() - startWeekday);
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + index);
+    return {
+      date,
+      inMonth: date.getMonth() === anchor.getMonth(),
+    };
+  });
+}
+
+export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
+  const { documentId } = route.params;
+  const queryClient = useQueryClient();
+  const selectedEventoId = useHakunaStore((state) => state.selectedEventoId);
+  const hasSelectedEvento = selectedEventoId > 0;
+  const documentQuery = useQuery({
+    queryKey: ['hakuna', 'documento', documentId],
+    queryFn: () => fetchFireDocument(documentId),
+    enabled: hasSelectedEvento,
+  });
+
+  const [status, setStatus] = useState<Exclude<FireDocumentReviewStatus, 'todos'>>('pendente');
+  const [validadeAte, setValidadeAte] = useState('');
+  const [observacoes, setObservacoes] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [draftDate, setDraftDate] = useState<Date>(new Date());
+  const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
+
+  useEffect(() => {
+    const documento = documentQuery.data;
+    if (!documento) return;
+    setStatus(documento.status);
+    setValidadeAte(documento.validade_ate ?? '');
+    setObservacoes(documento.observacoes ?? '');
+    const parsedDate = parseDate(documento.validade_ate ?? '');
+    setDraftDate(parsedDate);
+    setCalendarMonth(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1));
+  }, [documentQuery.data]);
+
+  const reviewMutation = useMutation({
+    mutationFn: () => reviewFireDocument({
+      id: documentId,
+      status,
+      validade_ate: validadeAte.trim() || undefined,
+      observacoes: observacoes.trim() || undefined,
+    }),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(['hakuna', 'documento', documentId], updated);
+      await queryClient.invalidateQueries({ queryKey: ['hakuna', 'documentos'] });
+      Alert.alert('Validação salva', 'O documento foi atualizado com sucesso.');
+      navigation.setOptions({ title: updated.nome?.trim() || 'Revisar documento' });
+    },
+    onError: () => {
+      Alert.alert('Erro', 'Não foi possível salvar a validação.');
+    },
+  });
+
+  const documento = documentQuery.data;
+  const arquivoUrl = useMemo(
+    () => fileUrl(documento?.arquivo_path ?? ''),
+    [documento?.arquivo_path],
+  );
+  const arquivoIsImage = useMemo(
+    () => isImageFile(documento?.arquivo_path ?? ''),
+    [documento?.arquivo_path],
+  );
+  const calendarDays = useMemo(
+    () => buildCalendarDays(calendarMonth),
+    [calendarMonth],
+  );
+
+  const handleOpenDatePicker = () => {
+    const parsedDate = parseDate(validadeAte);
+    setDraftDate(parsedDate);
+    setCalendarMonth(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1));
+    setShowDatePicker(true);
+  };
+
+  const handleConfirmDate = () => {
+    setValidadeAte(formatDate(draftDate));
+    setShowDatePicker(false);
+  };
+
+  const handleCancelDate = () => {
+    setDraftDate(parseDate(validadeAte));
+    setShowDatePicker(false);
+  };
+
+  useEffect(() => {
+    if (documento?.nome) {
+      navigation.setOptions({ title: documento.nome });
+    }
+  }, [documento?.nome, navigation]);
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {!hasSelectedEvento ? (
+          <Card>
+            <Text style={styles.errorText}>Selecione uma missão FIRE ativa antes de revisar documentos.</Text>
+            <Button
+              label="Selecionar missão FIRE"
+              onPress={() => navigation.navigate('HakunaSync')}
+              fullWidth
+              style={styles.fileButton}
+            />
+          </Card>
+        ) : null}
+
+        {hasSelectedEvento && documentQuery.isLoading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color={colors.brand.primary} />
+          </View>
+        ) : null}
+
+        {hasSelectedEvento && documentQuery.isError ? (
+          <Card>
+            <Text style={styles.errorText}>Não foi possível carregar este documento.</Text>
+          </Card>
+        ) : null}
+
+        {hasSelectedEvento && documento ? (
+          <>
+            <Card style={styles.heroCard}>
+              <Text style={styles.name}>{documento.nome}</Text>
+              <Text style={styles.emailText}>{documento.email || 'Sem e-mail'}</Text>
+              <View style={styles.heroBadges}>
+                <View style={styles.heroBadge}>
+                  <Text style={styles.heroBadgeText}>
+                    {documento.numero_legendario ? `LGND ${documento.numero_legendario}` : 'Sem número LGND'}
+                  </Text>
+                </View>
+                <View style={styles.heroBadge}>
+                  <Text style={styles.heroBadgeText}>
+                    {documento.tipo === 'atestado_medico' ? 'Atestado médico' : 'Certificado teórico'}
+                  </Text>
+                </View>
+              </View>
+              {!!documento.validado_por_nome && (
+                <Text style={styles.metaReview}>Última revisão: {documento.validado_por_nome}</Text>
+              )}
+              {!!arquivoUrl && arquivoIsImage ? (
+                <View style={styles.previewWrap}>
+                  <Image source={{ uri: arquivoUrl }} style={styles.previewImage} resizeMode="contain" />
+                </View>
+              ) : null}
+              {!!arquivoUrl && (
+                <Button
+                  label={arquivoIsImage ? 'Abrir imagem' : 'Abrir arquivo'}
+                  variant="secondary"
+                  onPress={async () => {
+                    try {
+                      const supported = await Linking.canOpenURL(arquivoUrl);
+                      if (!supported) {
+                        Alert.alert('Arquivo indisponível', 'Não foi possível abrir o arquivo enviado.');
+                        return;
+                      }
+                      await Linking.openURL(arquivoUrl);
+                    } catch {
+                      Alert.alert('Erro', 'Não foi possível abrir o arquivo enviado.');
+                    }
+                  }}
+                  style={styles.fileButton}
+                />
+              )}
+            </Card>
+
+            <Card style={styles.formCard}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Status</Text>
+                <Text style={styles.sectionHint}>Defina o resultado da revisão</Text>
+              </View>
+              <View style={styles.chipsRow}>
+                {STATUS_OPTIONS.map((option) => (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[styles.chip, status === option.value && styles.chipActive]}
+                    onPress={() => setStatus(option.value)}
+                  >
+                    <Text style={[styles.chipText, status === option.value && styles.chipTextActive]}>
+                      {option.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Validade</Text>
+                <View style={styles.valueCard}>
+                  <Text style={[styles.valueText, !validadeAte && styles.valueTextMuted]}>
+                    {validadeAte ? formatDateLabel(validadeAte) : 'Sem validade definida'}
+                  </Text>
+                </View>
+                <View style={styles.inlineActions}>
+                  <Button
+                    label={validadeAte ? 'Alterar data' : 'Selecionar data'}
+                    variant="secondary"
+                    onPress={handleOpenDatePicker}
+                    style={styles.inlineActionPrimary}
+                  />
+                  {validadeAte ? (
+                    <Button
+                      label="Limpar"
+                      variant="ghost"
+                      onPress={() => setValidadeAte('')}
+                      style={styles.inlineActionSecondary}
+                    />
+                  ) : null}
+                </View>
+              </View>
+
+              <Input
+                label="Observações"
+                value={observacoes}
+                onChangeText={setObservacoes}
+                placeholder="Motivo, ajuste ou orientação"
+                multiline
+                textAlignVertical="top"
+                style={styles.textArea}
+              />
+              <Button
+                label={reviewMutation.isPending ? 'Salvando...' : 'Salvar validação'}
+                onPress={() => reviewMutation.mutate()}
+                loading={reviewMutation.isPending}
+                fullWidth
+              />
+            </Card>
+          </>
+        ) : null}
+      </ScrollView>
+
+      <Modal
+        visible={showDatePicker}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCancelDate}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={handleCancelDate}>
+          <Pressable style={styles.modalCard} onPress={(event) => event.stopPropagation()}>
+            <Text style={styles.modalTitle}>Selecionar validade</Text>
+            <View style={styles.calendarHeader}>
+              <TouchableOpacity
+                style={styles.calendarNav}
+                onPress={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}
+              >
+                <Text style={styles.calendarNavText}>‹</Text>
+              </TouchableOpacity>
+              <Text style={styles.calendarMonth}>{monthLabel(calendarMonth)}</Text>
+              <TouchableOpacity
+                style={styles.calendarNav}
+                onPress={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}
+              >
+                <Text style={styles.calendarNavText}>›</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.weekdaysRow}>
+              {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((label, index) => (
+                <Text key={`${label}-${index}`} style={styles.weekdayText}>{label}</Text>
+              ))}
+            </View>
+            <View style={styles.calendarGrid}>
+              {calendarDays.map(({ date, inMonth }) => {
+                const selected = sameDay(date, draftDate);
+                return (
+                  <TouchableOpacity
+                    key={date.toISOString()}
+                    style={styles.calendarCell}
+                    onPress={() => setDraftDate(date)}
+                  >
+                    <View style={[styles.calendarCellInner, selected && styles.calendarCellInnerSelected]}>
+                      <Text style={[
+                        styles.calendarCellText,
+                        !inMonth && styles.calendarCellTextMuted,
+                        selected && styles.calendarCellTextSelected,
+                      ]}>
+                        {date.getDate()}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Text style={styles.selectedDateText}>Selecionado: {formatDateLabel(formatDate(draftDate))}</Text>
+            <View style={styles.modalActions}>
+              <Button
+                label="Cancelar"
+                variant="ghost"
+                onPress={handleCancelDate}
+                style={styles.dateActionButton}
+              />
+              <Button
+                label="Confirmar"
+                onPress={handleConfirmDate}
+                style={styles.dateActionButton}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background.primary },
+  content: { padding: spacing.md, gap: spacing.md },
+  loadingWrap: { paddingVertical: spacing.xl },
+  errorText: { color: colors.status.critical, fontSize: 14 },
+  heroCard: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  name: { color: colors.text.primary, fontSize: 22, fontWeight: '800' },
+  emailText: { color: colors.text.secondary, fontSize: 15 },
+  heroBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  heroBadge: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.background.elevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  heroBadgeText: {
+    color: colors.text.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  metaReview: { color: colors.text.secondary, fontSize: 13 },
+  fileButton: { marginTop: spacing.md },
+  previewWrap: {
+    marginTop: spacing.md,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.elevated,
+  },
+  previewImage: {
+    width: '100%',
+    height: 320,
+    backgroundColor: colors.background.elevated,
+  },
+  formCard: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  sectionHeader: {
+    gap: 4,
+  },
+  sectionTitle: {
+    color: colors.text.primary,
+    fontSize: 24,
+    fontWeight: '800',
+  },
+  sectionHint: {
+    color: colors.text.secondary,
+    fontSize: 13,
+  },
+  chipsRow: { flexDirection: 'row', gap: spacing.sm },
+  chip: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 999,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.elevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.18)',
+  },
+  chipText: { color: colors.text.secondary, fontSize: 13, fontWeight: '700' },
+  chipTextActive: { color: colors.text.primary },
+  fieldBlock: {
+    gap: spacing.sm,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text.secondary,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  valueCard: {
+    minHeight: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.primary,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+  },
+  valueText: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  valueTextMuted: {
+    color: colors.text.muted,
+    fontWeight: '500',
+  },
+  inlineActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  inlineActionPrimary: { flex: 1 },
+  inlineActionSecondary: { minWidth: 110 },
+  dateActionButton: { flex: 1 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    backgroundColor: colors.background.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
+  modalTitle: {
+    color: colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  calendarNav: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background.elevated,
+  },
+  calendarNavText: {
+    color: colors.text.primary,
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  calendarMonth: {
+    color: colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  weekdaysRow: {
+    flexDirection: 'row',
+    marginBottom: spacing.xs,
+  },
+  weekdayText: {
+    flex: 1,
+    textAlign: 'center',
+    color: colors.text.secondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: spacing.md,
+  },
+  calendarCell: {
+    width: `${100 / 7}%`,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarCellInner: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarCellInnerSelected: {
+    backgroundColor: colors.brand.primary,
+  },
+  calendarCellText: {
+    color: colors.text.primary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  calendarCellTextMuted: {
+    color: colors.text.muted,
+  },
+  calendarCellTextSelected: {
+    color: colors.text.primary,
+    fontWeight: '800',
+  },
+  selectedDateText: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    marginBottom: spacing.md,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  textArea: { minHeight: 96, paddingTop: spacing.sm },
+});

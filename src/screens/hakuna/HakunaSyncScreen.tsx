@@ -185,6 +185,17 @@ export function HakunaSyncScreen({ navigation }: Props) {
           <Text style={styles.sectionTitle}>Acesso rápido</Text>
           <TouchableOpacity
             style={styles.navCard}
+            onPress={() => navigation.navigate('HakunaDocumentos')}
+          >
+            <MaterialCommunityIcons name="file-check-outline" size={22} color={colors.brand.accent} />
+            <View style={styles.navCardText}>
+              <Text style={styles.navCardTitle}>Validação FIRE</Text>
+              <Text style={styles.navCardSub}>Revise documentos enviados no app</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text.muted} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.navCard}
             onPress={() => navigation.navigate('HakunaList')}
           >
             <MaterialCommunityIcons name="format-list-bulleted" size={22} color={colors.brand.accent} />
@@ -202,6 +213,22 @@ export function HakunaSyncScreen({ navigation }: Props) {
             <View style={styles.navCardText}>
               <Text style={styles.navCardTitle}>Escanear pulseira QR</Text>
               <Text style={styles.navCardSub}>Identifique o paciente pela pulseira</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text.muted} />
+          </TouchableOpacity>
+        </View>
+      )}
+      {prontuariosCount === 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Acesso rápido</Text>
+          <TouchableOpacity
+            style={styles.navCard}
+            onPress={() => navigation.navigate('HakunaDocumentos')}
+          >
+            <MaterialCommunityIcons name="file-check-outline" size={22} color={colors.brand.accent} />
+            <View style={styles.navCardText}>
+              <Text style={styles.navCardTitle}>Validação FIRE</Text>
+              <Text style={styles.navCardSub}>Revise documentos enviados no app</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text.muted} />
           </TouchableOpacity>
