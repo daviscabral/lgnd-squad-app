@@ -18,7 +18,9 @@ const pt_BR = {
 
   // ── Roles ────────────────────────────────────────────────────────────────
   'role.admin': 'Administrador',
+  'role.admin_coordenador': 'Admin Coordenador',
   'role.admin_fire': 'Admin FIRE',
+  'role.gestor_pedidos': 'Gestor de Pedidos',
   'role.hakuna': 'Hakuna',
   'role.portaria': 'Portaria',
   'role.fire': 'FIRE',

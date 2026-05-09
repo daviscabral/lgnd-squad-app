@@ -1,0 +1,1038 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import QRCode from 'react-native-qrcode-svg';
+
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { Input } from '@/components/ui/Input';
+import { lojaService, LojaPedido, LojaProduto } from '@/services/loja.service';
+import { useAuthStore, canManageLojaEstoque, canManageLojaPedidos } from '@/store/auth.store';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+
+type LojaTab = 'catalogo' | 'pedidos' | 'gestao_pedidos' | 'estoque';
+
+type ProdutoFormState = {
+  id: number | null;
+  nome: string;
+  tipo: string;
+  tamanho: string;
+  ean: string;
+  quantidade: string;
+  preco: string;
+  fotoUri: string;
+  fotoNome: string;
+  fotoMimeType: string;
+  removerFoto: boolean;
+};
+
+type ProdutoGroup = {
+  tipo: string;
+  nome: string;
+  fotoUrl: string | null;
+  variants: LojaProduto[];
+};
+
+const STATUS_OPTIONS = ['pendente', 'aprovado', 'preparando', 'pronto_retirada', 'enviado', 'entregue', 'cancelado'];
+
+function formatMoney(value: number | null | undefined): string {
+  if (value === null || value === undefined) return 'Sob consulta';
+  return `R$ ${value.toFixed(2).replace('.', ',')}`;
+}
+
+function formatDate(value: string): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('pt-BR');
+}
+
+function resolveAssetUrl(path: string | undefined): string | null {
+  const raw = (path ?? '').trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
+  return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
+}
+
+function emptyProdutoForm(): ProdutoFormState {
+  return {
+    id: null,
+    nome: '',
+    tipo: '',
+    tamanho: 'Tamanho unico',
+    ean: '',
+    quantidade: '0',
+    preco: '',
+    fotoUri: '',
+    fotoNome: '',
+    fotoMimeType: '',
+    removerFoto: false,
+  };
+}
+
+function groupProdutos(produtos: LojaProduto[]): ProdutoGroup[] {
+  const grouped = new Map<string, ProdutoGroup>();
+
+  for (const produto of produtos) {
+    const key = `${produto.tipo}::${produto.nome}`;
+    const existing = grouped.get(key);
+
+    if (existing) {
+      existing.variants.push(produto);
+      if (!existing.fotoUrl) {
+        existing.fotoUrl = resolveAssetUrl(produto.foto_arquivo);
+      }
+      continue;
+    }
+
+    grouped.set(key, {
+      tipo: produto.tipo,
+      nome: produto.nome,
+      fotoUrl: resolveAssetUrl(produto.foto_arquivo),
+      variants: [produto],
+    });
+  }
+
+  return Array.from(grouped.values());
+}
+
+export function LojaScreen() {
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const canOrdersAdmin = canManageLojaPedidos(user);
+  const canStockAdmin = canManageLojaEstoque(user);
+
+  const [activeTab, setActiveTab] = useState<LojaTab>('catalogo');
+  const [quantidades, setQuantidades] = useState<Record<number, number>>({});
+  const [tipoEntrega, setTipoEntrega] = useState<'retirada' | 'envio'>('retirada');
+  const [observacoes, setObservacoes] = useState('');
+  const [comprovante, setComprovante] = useState<{ uri: string; name: string; mimeType: string } | null>(null);
+  const [selectedPedido, setSelectedPedido] = useState<LojaPedido | null>(null);
+  const [pedidoStatus, setPedidoStatus] = useState('pendente');
+  const [pedidoObsAdmin, setPedidoObsAdmin] = useState('');
+  const [produtoForm, setProdutoForm] = useState<ProdutoFormState>(emptyProdutoForm());
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [pixCopied, setPixCopied] = useState(false);
+
+  const catalogoQuery = useQuery({
+    queryKey: ['loja', 'catalogo'],
+    queryFn: lojaService.catalogo,
+  });
+  const meusPedidosQuery = useQuery({
+    queryKey: ['loja', 'meus-pedidos'],
+    queryFn: lojaService.meusPedidos,
+  });
+  const adminPedidosQuery = useQuery({
+    queryKey: ['loja', 'admin', 'pedidos'],
+    queryFn: () => lojaService.adminPedidos(),
+    enabled: canOrdersAdmin,
+  });
+  const adminProdutosQuery = useQuery({
+    queryKey: ['loja', 'admin', 'produtos'],
+    queryFn: () => lojaService.adminProdutos(),
+    enabled: canStockAdmin,
+  });
+
+  const pixPreviewMutation = useMutation({
+    mutationFn: (itens: Array<{ produto_id: number; quantidade: number }>) => lojaService.pixPreview(itens),
+    onSuccess: (data) => {
+      if (!data?.pix?.configured) {
+        Alert.alert('PIX indisponível', 'O PIX da Loja FIRE não está configurado no servidor no momento.');
+        return;
+      }
+      if (!data?.pix?.payload) {
+        Alert.alert('PIX indisponível', 'O servidor não retornou um payload PIX válido para este pedido.');
+      }
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível gerar o PIX agora.');
+    },
+  });
+
+  const pedidoMutation = useMutation({
+    mutationFn: () => {
+      const itens = selectedItens();
+      if (!comprovante) {
+        throw new Error('Selecione o comprovante antes de enviar.');
+      }
+      return lojaService.criarPedido({
+        itens,
+        tipoEntrega,
+        observacoes,
+        comprovanteUri: comprovante.uri,
+        comprovanteNome: comprovante.name,
+        comprovanteMimeType: comprovante.mimeType,
+      });
+    },
+    onSuccess: () => {
+      setQuantidades({});
+      setObservacoes('');
+      setComprovante(null);
+      queryClient.invalidateQueries({ queryKey: ['loja'] });
+      Alert.alert('Pedido enviado', 'O pedido foi registrado com sucesso.');
+      setActiveTab('pedidos');
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? error?.message ?? 'Não foi possível enviar o pedido.');
+    },
+  });
+
+  const updatePedidoMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedPedido) throw new Error('Selecione um pedido.');
+      return lojaService.atualizarPedido(selectedPedido.id, {
+        status: pedidoStatus,
+        observacoes_admin: pedidoObsAdmin,
+      });
+    },
+    onSuccess: (pedido) => {
+      setSelectedPedido(pedido);
+      queryClient.invalidateQueries({ queryKey: ['loja', 'admin', 'pedidos'] });
+      queryClient.invalidateQueries({ queryKey: ['loja', 'meus-pedidos'] });
+      Alert.alert('Pedido atualizado', 'O status foi salvo.');
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível atualizar o pedido.');
+    },
+  });
+
+  const saveProdutoMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        nome: produtoForm.nome.trim(),
+        tipo: produtoForm.tipo.trim(),
+        tamanho: produtoForm.tamanho.trim(),
+        ean: produtoForm.ean.trim(),
+        quantidade: Number.parseInt(produtoForm.quantidade || '0', 10) || 0,
+        preco: produtoForm.preco.trim(),
+        fotoUri: produtoForm.fotoUri || undefined,
+        fotoNome: produtoForm.fotoNome || undefined,
+        fotoMimeType: produtoForm.fotoMimeType || undefined,
+        removerFoto: produtoForm.removerFoto,
+      };
+      if (produtoForm.id) {
+        return lojaService.atualizarProduto(produtoForm.id, payload);
+      }
+      return lojaService.criarProduto(payload);
+    },
+    onSuccess: () => {
+      setProdutoForm(emptyProdutoForm());
+      queryClient.invalidateQueries({ queryKey: ['loja', 'admin', 'produtos'] });
+      queryClient.invalidateQueries({ queryKey: ['loja', 'catalogo'] });
+      Alert.alert('Produto salvo', 'O estoque da loja foi atualizado.');
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível salvar o produto.');
+    },
+  });
+
+  const toggleProdutoMutation = useMutation({
+    mutationFn: (id: number) => lojaService.toggleProduto(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['loja', 'admin', 'produtos'] });
+      queryClient.invalidateQueries({ queryKey: ['loja', 'catalogo'] });
+    },
+  });
+
+  const removerProdutoMutation = useMutation({
+    mutationFn: (id: number) => lojaService.removerProduto(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['loja', 'admin', 'produtos'] });
+      queryClient.invalidateQueries({ queryKey: ['loja', 'catalogo'] });
+      setProdutoForm(emptyProdutoForm());
+    },
+  });
+
+  useEffect(() => {
+    if (!selectedPedido) return;
+    setPedidoStatus(selectedPedido.status);
+    setPedidoObsAdmin(selectedPedido.observacoes_admin ?? '');
+  }, [selectedPedido]);
+
+  const produtos = catalogoQuery.data?.produtos ?? [];
+  const produtosAgrupados = groupProdutos(produtos);
+  const meusPedidos = meusPedidosQuery.data ?? catalogoQuery.data?.meus_pedidos ?? [];
+  const adminPedidos = adminPedidosQuery.data?.pedidos ?? [];
+  const adminCounts = adminPedidosQuery.data?.counts ?? {};
+  const adminProdutos = adminProdutosQuery.data?.produtos ?? [];
+
+  function selectedItens() {
+    return Object.entries(quantidades)
+      .map(([produtoId, quantidade]) => ({ produto_id: Number(produtoId), quantidade }))
+      .filter((item) => item.quantidade > 0);
+  }
+
+  const itensSelecionados = selectedItens();
+  const totalSelecionado = itensSelecionados.reduce((sum, item) => {
+    const produto = produtos.find((entry) => entry.id === item.produto_id);
+    return sum + ((produto?.preco ?? 0) * item.quantidade);
+  }, 0);
+
+  useEffect(() => {
+    pixPreviewMutation.reset();
+    setPixCopied(false);
+  }, [quantidades, tipoEntrega]);
+
+  async function pickComprovante() {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    setComprovante({
+      uri: asset.uri,
+      name: asset.name ?? 'comprovante',
+      mimeType: asset.mimeType ?? 'application/octet-stream',
+    });
+  }
+
+  async function pickFoto() {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['image/*'],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    setProdutoForm((current) => ({
+      ...current,
+      fotoUri: asset.uri,
+      fotoNome: asset.name ?? 'produto.jpg',
+      fotoMimeType: asset.mimeType ?? 'image/jpeg',
+      removerFoto: false,
+    }));
+  }
+
+  async function copyPixPayload(payload: string) {
+    await Clipboard.setStringAsync(payload);
+    setPixCopied(true);
+    setTimeout(() => setPixCopied(false), 1800);
+  }
+
+  function applyProduto(produto: LojaProduto) {
+    setProdutoForm({
+      id: produto.id,
+      nome: produto.nome,
+      tipo: produto.tipo,
+      tamanho: produto.tamanho,
+      ean: produto.ean,
+      quantidade: String(produto.quantidade),
+      preco: produto.preco !== null ? String(produto.preco) : '',
+      fotoUri: '',
+      fotoNome: '',
+      fotoMimeType: '',
+      removerFoto: false,
+    });
+    setActiveTab('estoque');
+  }
+
+  function updateQuantidade(produtoId: number, diff: number) {
+    setQuantidades((current) => {
+      const next = Math.max(0, (current[produtoId] ?? 0) + diff);
+      return { ...current, [produtoId]: next };
+    });
+  }
+
+  const tabs: Array<{ key: LojaTab; label: string }> = [
+    { key: 'catalogo', label: 'Loja' },
+    { key: 'pedidos', label: 'Meus pedidos' },
+  ];
+  if (canOrdersAdmin) tabs.push({ key: 'gestao_pedidos', label: 'Gestão pedidos' });
+  if (canStockAdmin) tabs.push({ key: 'estoque', label: 'Estoque' });
+
+  return (
+    <View style={styles.screen}>
+      <FloatingOperationalHeader title="Loja FIRE" />
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md,
+          paddingBottom: insets.bottom + spacing.xl,
+          paddingHorizontal: spacing.md,
+          gap: spacing.md,
+        }}
+      >
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+          {tabs.map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.tabChip, activeTab === tab.key && styles.tabChipActive]}
+              onPress={() => setActiveTab(tab.key)}
+            >
+              <Text style={[styles.tabChipText, activeTab === tab.key && styles.tabChipTextActive]}>{tab.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {activeTab === 'catalogo' && (
+          <>
+            {catalogoQuery.isLoading ? (
+              <Card><Text style={styles.muted}>Carregando catálogo...</Text></Card>
+            ) : (
+              <>
+                {produtosAgrupados.map((grupo) => (
+                  <Card key={`${grupo.tipo}-${grupo.nome}`} style={styles.productCard}>
+                    <View style={styles.productHeader}>
+                      <View style={styles.productMeta}>
+                        <Text style={styles.productSectionLabel}>{grupo.tipo}</Text>
+                        <Text style={styles.productName}>{grupo.nome}</Text>
+                      </View>
+                      {grupo.fotoUrl ? (
+                        <TouchableOpacity activeOpacity={0.9} onPress={() => setLightboxImage(grupo.fotoUrl)}>
+                          <Image source={{ uri: grupo.fotoUrl }} style={styles.productImage} />
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.variantList}>
+                      {grupo.variants.map((produto) => {
+                        const qtd = quantidades[produto.id] ?? 0;
+                        return (
+                          <View key={produto.id} style={styles.variantRow}>
+                            <View style={styles.variantMeta}>
+                              <Text style={styles.variantSize}>
+                                {produto.tamanho === 'Tamanho unico' ? 'Único' : produto.tamanho}
+                              </Text>
+                              <Text style={styles.variantPrice}>{formatMoney(produto.preco)}</Text>
+                            </View>
+                            <View style={styles.quantityRow}>
+                              <Button label="−" size="sm" variant="secondary" onPress={() => updateQuantidade(produto.id, -1)} />
+                              <Text style={styles.quantityValue}>{qtd}</Text>
+                              <Button label="+" size="sm" onPress={() => updateQuantidade(produto.id, 1)} />
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </Card>
+                ))}
+                <Card>
+                  <Text style={styles.sectionTitle}>Fechar pedido</Text>
+                  <View style={styles.choiceRow}>
+                    <TouchableOpacity
+                      style={[styles.choiceChip, tipoEntrega === 'retirada' && styles.choiceChipActive]}
+                      onPress={() => setTipoEntrega('retirada')}
+                    >
+                      <Text style={styles.choiceChipText}>Retirada</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.choiceChip, tipoEntrega === 'envio' && styles.choiceChipActive]}
+                      onPress={() => setTipoEntrega('envio')}
+                    >
+                      <Text style={styles.choiceChipText}>Envio</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Input
+                    label="Observações"
+                    value={observacoes}
+                    onChangeText={setObservacoes}
+                    multiline
+                    numberOfLines={3}
+                  />
+                  <View style={styles.checkoutBlock}>
+                    <Text style={styles.blockTitle}>Resumo</Text>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Itens selecionados</Text>
+                      <Text style={styles.summaryValue}>{itensSelecionados.length}</Text>
+                    </View>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Total estimado</Text>
+                      <Text style={styles.summaryValue}>{formatMoney(totalSelecionado)}</Text>
+                    </View>
+                    {itensSelecionados.length === 0 ? (
+                      <Text style={styles.helperText}>Escolha ao menos um item acima para liberar o pagamento.</Text>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.checkoutBlock}>
+                    <Text style={styles.blockTitle}>Pagamento</Text>
+                    <Text style={styles.helperText}>
+                      Gere o PIX para conferir o valor e copiar o código de pagamento.
+                    </Text>
+                    <Button
+                      label="Gerar PIX"
+                      variant="secondary"
+                      fullWidth
+                      disabled={itensSelecionados.length === 0}
+                      loading={pixPreviewMutation.isPending}
+                      onPress={() => pixPreviewMutation.mutate(itensSelecionados)}
+                    />
+                    {pixPreviewMutation.data?.pix?.configured && pixPreviewMutation.data.pix.payload ? (
+                      <View style={styles.pixBox}>
+                        <TouchableOpacity
+                          activeOpacity={0.9}
+                          onPress={() => copyPixPayload(pixPreviewMutation.data!.pix.payload!)}
+                          style={styles.pixQrButton}
+                        >
+                          <View style={styles.pixQrWrap}>
+                            <QRCode
+                              value={pixPreviewMutation.data.pix.payload}
+                              size={180}
+                              color="#000000"
+                              backgroundColor="#FFFFFF"
+                            />
+                          </View>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          activeOpacity={0.9}
+                          onPress={() => copyPixPayload(pixPreviewMutation.data!.pix.payload!)}
+                          style={styles.pixCodeButton}
+                        >
+                          <Text style={styles.pixCode}>{pixPreviewMutation.data.pix.payload}</Text>
+                          <MaterialCommunityIcons name="content-copy" size={18} color={colors.brand.accent} />
+                        </TouchableOpacity>
+                        <Text style={styles.pixHint}>
+                          Toque no QR code, no código PIX ou no ícone para copiar.
+                        </Text>
+                        {pixCopied ? <Text style={styles.pixCopied}>Código PIX copiado.</Text> : null}
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.checkoutBlock}>
+                    <Text style={styles.blockTitle}>Envio do pedido</Text>
+                    <Text style={styles.helperText}>
+                      Depois do pagamento, anexe o comprovante e confirme o pedido.
+                    </Text>
+                    <Button
+                      label={comprovante ? `Comprovante: ${comprovante.name}` : 'Selecionar comprovante'}
+                      variant="secondary"
+                      onPress={pickComprovante}
+                      fullWidth
+                    />
+                    <Button
+                      label="Enviar pedido"
+                      fullWidth
+                      disabled={itensSelecionados.length === 0 || !comprovante}
+                      loading={pedidoMutation.isPending}
+                      onPress={() => pedidoMutation.mutate()}
+                    />
+                  </View>
+                </Card>
+              </>
+            )}
+          </>
+        )}
+
+        {activeTab === 'pedidos' && (
+          <>
+            {meusPedidos.map((pedido) => (
+              <PedidoCard key={pedido.id} pedido={pedido} onPress={() => setSelectedPedido(pedido)} />
+            ))}
+            {!meusPedidos.length && (
+              <Card><Text style={styles.muted}>Você ainda não tem pedidos na Loja FIRE.</Text></Card>
+            )}
+          </>
+        )}
+
+        {activeTab === 'gestao_pedidos' && canOrdersAdmin && (
+          <>
+            <Card>
+              <Text style={styles.sectionTitle}>Visão rápida</Text>
+              <View style={styles.countGrid}>
+                {STATUS_OPTIONS.map((status) => (
+                  <View key={status} style={styles.countCard}>
+                    <Text style={styles.countValue}>{adminCounts[status] ?? 0}</Text>
+                    <Text style={styles.countLabel}>{status}</Text>
+                  </View>
+                ))}
+              </View>
+            </Card>
+            {adminPedidos.map((pedido) => (
+              <PedidoCard key={pedido.id} pedido={pedido} onPress={() => setSelectedPedido(pedido)} admin />
+            ))}
+            {!adminPedidos.length && (
+              <Card><Text style={styles.muted}>Nenhum pedido encontrado.</Text></Card>
+            )}
+          </>
+        )}
+
+        {activeTab === 'estoque' && canStockAdmin && (
+          <>
+            <Card>
+              <Text style={styles.sectionTitle}>{produtoForm.id ? 'Editar produto' : 'Novo produto'}</Text>
+              <Input label="Nome" value={produtoForm.nome} onChangeText={(value) => setProdutoForm((current) => ({ ...current, nome: value }))} />
+              <Input label="Tipo" value={produtoForm.tipo} onChangeText={(value) => setProdutoForm((current) => ({ ...current, tipo: value }))} />
+              <Input label="Tamanho" value={produtoForm.tamanho} onChangeText={(value) => setProdutoForm((current) => ({ ...current, tamanho: value }))} />
+              <Input label="EAN" value={produtoForm.ean} onChangeText={(value) => setProdutoForm((current) => ({ ...current, ean: value }))} />
+              <Input label="Quantidade" keyboardType="numeric" value={produtoForm.quantidade} onChangeText={(value) => setProdutoForm((current) => ({ ...current, quantidade: value }))} />
+              <Input label="Preço" keyboardType="decimal-pad" value={produtoForm.preco} onChangeText={(value) => setProdutoForm((current) => ({ ...current, preco: value }))} />
+              <Button
+                label={produtoForm.fotoNome ? `Foto: ${produtoForm.fotoNome}` : 'Selecionar foto'}
+                variant="secondary"
+                fullWidth
+                onPress={pickFoto}
+              />
+              {produtoForm.id ? (
+                <Button
+                  label={produtoForm.removerFoto ? 'Foto será removida' : 'Remover foto atual'}
+                  variant="ghost"
+                  fullWidth
+                  onPress={() => setProdutoForm((current) => ({ ...current, removerFoto: !current.removerFoto }))}
+                />
+              ) : null}
+              <Button
+                label={produtoForm.id ? 'Salvar produto' : 'Adicionar produto'}
+                fullWidth
+                loading={saveProdutoMutation.isPending}
+                onPress={() => saveProdutoMutation.mutate()}
+              />
+              {produtoForm.id ? (
+                <Button label="Cancelar edição" variant="ghost" fullWidth onPress={() => setProdutoForm(emptyProdutoForm())} />
+              ) : null}
+            </Card>
+            {adminProdutos.map((produto) => (
+              <Card key={produto.id}>
+                <View style={styles.stockRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.productName}>{produto.nome}</Text>
+                    <Text style={styles.productInfo}>{produto.tipo} • {produto.tamanho}</Text>
+                    <Text style={styles.productInfo}>Estoque: {produto.quantidade} • {formatMoney(produto.preco)}</Text>
+                    {resolveAssetUrl(produto.foto_arquivo) ? (
+                      <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={() => setLightboxImage(resolveAssetUrl(produto.foto_arquivo))}
+                        style={styles.stockImageButton}
+                      >
+                        <Image source={{ uri: resolveAssetUrl(produto.foto_arquivo)! }} style={styles.stockImage} />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  <View style={styles.stockActions}>
+                    <Button label={produto.ativo ? 'Desativar' : 'Ativar'} size="sm" variant="secondary" onPress={() => toggleProdutoMutation.mutate(produto.id)} />
+                    <Button label="Editar" size="sm" onPress={() => applyProduto(produto)} />
+                    <Button
+                      label="Remover"
+                      size="sm"
+                      variant="danger"
+                      onPress={() => Alert.alert('Remover produto', 'Confirmar remoção deste produto?', [
+                        { text: 'Cancelar' },
+                        { text: 'Remover', style: 'destructive', onPress: () => removerProdutoMutation.mutate(produto.id) },
+                      ])}
+                    />
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </>
+        )}
+
+        {selectedPedido ? (
+          <Card style={styles.detailCard}>
+            <View style={styles.detailHeader}>
+              <Text style={styles.sectionTitle}>Pedido #{selectedPedido.id}</Text>
+              <TouchableOpacity onPress={() => setSelectedPedido(null)}>
+                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.detailText}>{selectedPedido.nome} • {selectedPedido.numero_legendario || 'Sem número'}</Text>
+            <Text style={styles.detailText}>{selectedPedido.tipo_entrega} • {selectedPedido.status}</Text>
+            <Text style={styles.detailText}>{formatDate(selectedPedido.criado_em)}</Text>
+            <Text style={styles.detailText}>{selectedPedido.endereco || 'Sem endereço consolidado'}</Text>
+            {selectedPedido.itens.map((item) => (
+              <View key={`${selectedPedido.id}-${item.id}-${item.produto_id}`} style={styles.detailItem}>
+                <Text style={styles.detailText}>{item.produto_nome}</Text>
+                <Text style={styles.detailMuted}>{item.quantidade}x • {item.produto_tamanho}</Text>
+              </View>
+            ))}
+            {canOrdersAdmin ? (
+              <>
+                <Text style={styles.fieldLabel}>Status</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choiceRow}>
+                  {STATUS_OPTIONS.map((status) => (
+                    <TouchableOpacity
+                      key={status}
+                      style={[styles.choiceChip, pedidoStatus === status && styles.choiceChipActive]}
+                      onPress={() => setPedidoStatus(status)}
+                    >
+                      <Text style={styles.choiceChipText}>{status}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <Text style={styles.fieldLabel}>Observações administrativas</Text>
+                <TextInput
+                  value={pedidoObsAdmin}
+                  onChangeText={setPedidoObsAdmin}
+                  multiline
+                  numberOfLines={4}
+                  style={styles.textArea}
+                  placeholder="Anotações internas"
+                  placeholderTextColor={colors.text.muted}
+                />
+                <Button label="Salvar status" fullWidth loading={updatePedidoMutation.isPending} onPress={() => updatePedidoMutation.mutate()} />
+              </>
+            ) : null}
+          </Card>
+        ) : null}
+      </ScrollView>
+
+      <Modal visible={!!lightboxImage} transparent animationType="fade" onRequestClose={() => setLightboxImage(null)}>
+        <TouchableOpacity style={styles.lightboxOverlay} activeOpacity={1} onPress={() => setLightboxImage(null)}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+            {lightboxImage ? <Image source={{ uri: lightboxImage }} style={styles.lightboxImage} resizeMode="contain" /> : null}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.lightboxClose} onPress={() => setLightboxImage(null)}>
+            <MaterialCommunityIcons name="close" size={24} color={colors.text.primary} />
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+    </View>
+  );
+}
+
+function PedidoCard({
+  pedido,
+  onPress,
+  admin = false,
+}: {
+  pedido: LojaPedido;
+  onPress: () => void;
+  admin?: boolean;
+}) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
+      <Card>
+        <View style={styles.detailHeader}>
+          <Text style={styles.productName}>Pedido #{pedido.id}</Text>
+          <Text style={styles.statusPill}>{pedido.status}</Text>
+        </View>
+        <Text style={styles.productInfo}>{pedido.tipo_entrega} • {formatDate(pedido.criado_em)}</Text>
+        <Text style={styles.productPrice}>{formatMoney(pedido.valor_total)}</Text>
+        <Text style={styles.detailMuted}>{pedido.itens.length} item(ns)</Text>
+        {admin ? <Text style={styles.detailMuted}>{pedido.nome} • {pedido.numero_legendario || 'Sem número'}</Text> : null}
+      </Card>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
+  tabsRow: {
+    gap: spacing.sm,
+  },
+  tabChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+  },
+  tabChipActive: {
+    backgroundColor: colors.brand.primary,
+    borderColor: colors.brand.primary,
+  },
+  tabChipText: {
+    color: colors.text.secondary,
+    fontWeight: '700',
+  },
+  tabChipTextActive: {
+    color: colors.text.primary,
+  },
+  sectionTitle: {
+    color: colors.text.primary,
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: spacing.md,
+  },
+  muted: {
+    color: colors.text.secondary,
+  },
+  productCard: {
+    gap: spacing.md,
+  },
+  productHeader: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'center',
+  },
+  productMeta: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  productSectionLabel: {
+    color: colors.brand.accent,
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  productName: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  productInfo: {
+    color: colors.text.secondary,
+  },
+  productPrice: {
+    color: colors.brand.accent,
+    fontWeight: '800',
+    marginTop: spacing.xs,
+  },
+  variantList: {
+    gap: spacing.sm,
+  },
+  variantRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  variantMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  variantSize: {
+    color: colors.text.primary,
+    fontWeight: '700',
+  },
+  variantPrice: {
+    color: colors.text.secondary,
+    fontSize: 13,
+  },
+  productImage: {
+    width: 72,
+    height: 72,
+    borderRadius: 10,
+    backgroundColor: colors.background.elevated,
+  },
+  stockImageButton: {
+    marginTop: spacing.sm,
+    alignSelf: 'flex-start',
+  },
+  stockImage: {
+    width: 88,
+    height: 88,
+    borderRadius: 10,
+    backgroundColor: colors.background.elevated,
+  },
+  quantityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    justifyContent: 'flex-end',
+  },
+  quantityValue: {
+    minWidth: 24,
+    textAlign: 'center',
+    color: colors.text.primary,
+    fontWeight: '700',
+  },
+  choiceRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  choiceChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  choiceChipActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.18)',
+  },
+  choiceChipText: {
+    color: colors.text.primary,
+    fontWeight: '700',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  checkoutBlock: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: spacing.sm,
+  },
+  blockTitle: {
+    color: colors.text.primary,
+    fontSize: 14,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  helperText: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  summaryLabel: {
+    color: colors.text.secondary,
+  },
+  summaryValue: {
+    color: colors.text.primary,
+    fontWeight: '800',
+  },
+  pixBox: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginVertical: spacing.sm,
+  },
+  pixQrButton: {
+    borderRadius: 12,
+  },
+  pixQrWrap: {
+    padding: spacing.sm,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+  },
+  pixCodeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+  },
+  pixCode: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  pixHint: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  pixCopied: {
+    color: colors.status.active,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  countGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  countCard: {
+    width: '31%',
+    minWidth: 90,
+    backgroundColor: colors.background.primary,
+    borderRadius: 10,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  countValue: {
+    color: colors.text.primary,
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  countLabel: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  detailCard: {
+    backgroundColor: colors.background.elevated,
+  },
+  detailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  detailText: {
+    color: colors.text.primary,
+    marginTop: spacing.xs,
+  },
+  detailMuted: {
+    color: colors.text.secondary,
+    marginTop: spacing.xs,
+  },
+  detailItem: {
+    paddingTop: spacing.sm,
+    marginTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  fieldLabel: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  textArea: {
+    minHeight: 100,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    backgroundColor: colors.background.surface,
+    color: colors.text.primary,
+    padding: spacing.md,
+    textAlignVertical: 'top',
+    marginBottom: spacing.md,
+  },
+  statusPill: {
+    color: colors.brand.accent,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+  },
+  stockRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'flex-start',
+  },
+  stockActions: {
+    gap: spacing.sm,
+    width: 110,
+  },
+  lightboxOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.88)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  lightboxImage: {
+    width: 320,
+    height: 420,
+    maxWidth: '100%',
+    maxHeight: '82%',
+    borderRadius: 12,
+  },
+  lightboxClose: {
+    position: 'absolute',
+    top: 56,
+    right: 24,
+    padding: spacing.sm,
+  },
+});

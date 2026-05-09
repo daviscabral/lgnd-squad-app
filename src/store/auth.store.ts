@@ -2,7 +2,17 @@ import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { changeLocale } from '@/i18n';
 
-export type UserRole = 'superadmin' | 'admin' | 'portaria' | 'civil' | 'legendario' | 'admin_fire' | 'fire' | 'hakuna';
+export type UserRole =
+  | 'superadmin'
+  | 'admin'
+  | 'admin_coordenador'
+  | 'gestor_pedidos'
+  | 'portaria'
+  | 'civil'
+  | 'legendario'
+  | 'admin_fire'
+  | 'fire'
+  | 'hakuna';
 
 export interface AuthUser {
   id: number;
@@ -82,6 +92,23 @@ export function canAccessFire(user: AuthUser | null): boolean {
 export function canAccessHakuna(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
   return roles.some((role) => ['superadmin', 'admin', 'admin_fire', 'hakuna'].includes(role));
+}
+
+export function canAccessLoja(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
+  return roles.some((role) =>
+    ['superadmin', 'admin', 'admin_coordenador', 'gestor_pedidos', 'civil', 'legendario', 'fire', 'admin_fire', 'hakuna'].includes(role),
+  );
+}
+
+export function canManageLojaPedidos(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
+  return roles.some((role) => ['superadmin', 'admin', 'admin_coordenador', 'gestor_pedidos'].includes(role));
+}
+
+export function canManageLojaEstoque(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
+  return roles.some((role) => ['superadmin', 'admin'].includes(role));
 }
 
 export function isPortariaOnlyUser(user: AuthUser | null): boolean {

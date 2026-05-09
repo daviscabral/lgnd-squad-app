@@ -27,7 +27,9 @@ import { AuthUser } from '@/store/auth.store';
 
 const ROLE_KEYS: Record<string, string> = {
   admin: 'role.admin',
+  admin_coordenador: 'role.admin_coordenador',
   admin_fire: 'role.admin_fire',
+  gestor_pedidos: 'role.gestor_pedidos',
   hakuna: 'role.hakuna',
   portaria: 'role.portaria',
   fire: 'role.fire',
@@ -35,7 +37,7 @@ const ROLE_KEYS: Record<string, string> = {
   legendario: 'role.legendario',
 };
 
-const ROLE_PRIORITY = ['admin', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
+const ROLE_PRIORITY = ['admin', 'admin_coordenador', 'gestor_pedidos', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
 
 type CompletionCard = {
   key: string;

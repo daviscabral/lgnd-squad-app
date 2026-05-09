@@ -18,7 +18,9 @@ const en_US = {
 
   // ── Roles ────────────────────────────────────────────────────────────────
   'role.admin': 'Administrator',
+  'role.admin_coordenador': 'Coordinator Admin',
   'role.admin_fire': 'Admin FIRE',
+  'role.gestor_pedidos': 'Order Manager',
   'role.hakuna': 'Hakuna',
   'role.portaria': 'Gate',
   'role.fire': 'FIRE',

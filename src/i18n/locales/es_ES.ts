@@ -18,7 +18,9 @@ const es_ES = {
 
   // ── Roles ────────────────────────────────────────────────────────────────
   'role.admin': 'Administrador',
+  'role.admin_coordenador': 'Admin Coordinador',
   'role.admin_fire': 'Admin FIRE',
+  'role.gestor_pedidos': 'Gestor de Pedidos',
   'role.hakuna': 'Hakuna',
   'role.portaria': 'Portería',
   'role.fire': 'FIRE',

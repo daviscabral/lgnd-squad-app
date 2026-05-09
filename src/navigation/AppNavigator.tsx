@@ -11,6 +11,7 @@ import {
   canAccessPeopleArea,
   canAccessFire,
   canAccessHakuna,
+  canAccessLoja,
   isPortariaOnlyUser,
   hasRole,
 } from '@/store/auth.store';
@@ -24,6 +25,7 @@ import { HomeScreen }          from '@/screens/pessoas/HomeScreen';
 import { CheckinScreen }       from '@/screens/pessoas/CheckinScreen';
 import { MissoesScreen }       from '@/screens/pessoas/MissoesScreen';
 import { PerfilScreen }        from '@/screens/pessoas/PerfilScreen';
+import { LojaScreen } from '@/screens/loja/LojaScreen';
 
 // Portaria screens
 import { ScanScreen }   from '@/screens/portaria/ScanScreen';
@@ -44,6 +46,7 @@ export function AppNavigator() {
   const hasPeopleArea = canAccessPeopleArea(user);
   const hasFire = canAccessFire(user);
   const hasHakuna = canAccessHakuna(user);
+  const hasLoja = canAccessLoja(user);
   const isPortariaOnly = isPortariaOnlyUser(user);
   const isIos = Platform.OS === 'ios';
   const tabBarBottomPadding = Math.max(insets.bottom, isIos ? 10 : 8);
@@ -168,6 +171,18 @@ export function AppNavigator() {
             tabBarBadge: notifBadge,
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="flag-variant" color={color} size={size} />
+            ),
+          }}
+        />
+      )}
+      {hasLoja && (
+        <Tab.Screen
+          name="Loja"
+          component={LojaScreen}
+          options={{
+            tabBarLabel: 'Loja',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialCommunityIcons name="shopping" color={color} size={size} />
             ),
           }}
         />
