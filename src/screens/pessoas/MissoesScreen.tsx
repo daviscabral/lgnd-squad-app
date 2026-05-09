@@ -92,13 +92,6 @@ export function MissoesScreen() {
       queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
     },
   });
-  const markAllNotificationsRead = useMutation({
-    mutationFn: (eventId: number) => meService.marcarTodasNotificacoesLidas(eventId),
-    onSuccess: (_, eventId) => {
-      queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventId] });
-      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventId] });
-    },
-  });
   const toggleMissionStatus = useMutation({
     mutationFn: (missaoId: number) => meService.toggleMissao(missaoId),
     onSuccess: () => {
@@ -127,19 +120,6 @@ export function MissoesScreen() {
       Alert.alert('Erro', msg);
     },
   });
-
-  useEffect(() => {
-    if (!eventoAtivo?.id || markAllNotificationsRead.isPending) {
-      return;
-    }
-
-    const hasUnreadNotifications = missionNotifications.some((notification) => !notification.lido_em);
-    if (!hasUnreadNotifications) {
-      return;
-    }
-
-    markAllNotificationsRead.mutate(eventoAtivo.id);
-  }, [eventoAtivo?.id, markAllNotificationsRead, missionNotifications]);
 
   useEffect(() => {
     if (!eventoAtivo?.id || markMissionAssignmentsViewed.isPending) {
@@ -290,9 +270,14 @@ function MissionNotificationCard({
 
   return (
     <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
-      <Card style={isUnread ? [styles.notificationCard, styles.notificationCardUnread] as any : styles.notificationCard}>
+      <Card style={[
+        styles.notificationCard,
+        isUnread ? styles.notificationCardUnread : styles.notificationCardRead,
+      ] as any}>
         <View style={styles.notifTopRow}>
-          <Text style={styles.notifTitle}>{notification.titulo}</Text>
+          <Text style={[styles.notifTitle, !isUnread && styles.notifTitleRead]}>
+            {notification.titulo}
+          </Text>
           <View style={[
             styles.statusBadge,
             isUnread ? styles.notificationUnread : styles.notificationRead,
@@ -303,7 +288,9 @@ function MissionNotificationCard({
         {!!notification.equipe_nome && (
           <Text style={styles.notifMeta}>Equipe: {notification.equipe_nome}</Text>
         )}
-        <Text style={styles.notifBody}>{notification.mensagem}</Text>
+        <Text style={[styles.notifBody, !isUnread && styles.notifBodyRead]}>
+          {notification.mensagem}
+        </Text>
       </Card>
     </TouchableOpacity>
   );
@@ -323,6 +310,7 @@ function MissaoCard({
   disabled?: boolean;
 }) {
   const [membrosExpanded, setMembrosExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
 
   const isQualquer = missao.tipo_conclusao === 'QUALQUER';
   const missaoEncerrada = missao.status === 'CONCLUIDA';
@@ -332,12 +320,44 @@ function MissaoCard({
   const emAndamento = missao.status_usuario === 'EM_ANDAMENTO';
   const vencida = missao.vencida;
 
+  React.useEffect(() => {
+    if (concluida) setExpanded(false);
+  }, [concluida]);
+
+  const isCollapsed = concluida && !expanded;
+
   // For QUALQUER: can the current user toggle? Only if they are executor.
   // For TODOS: always toggleable unless mission is closed or overdue.
   const podeToggle = !missaoEncerrada && !vencida && (isQualquer ? euSouExecutor && (emAndamento || concluida) : true);
 
+  const handleToggle = () => {
+    if (!concluida) {
+      Alert.alert(
+        'Confirmar conclusão',
+        'Tem certeza que deseja marcar esta missão como concluída? Esta ação não poderá ser desfeita.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Concluir', style: 'destructive', onPress: onToggle },
+        ],
+      );
+    } else {
+      onToggle();
+    }
+  };
+
   // Show "Assumir" when QUALQUER + ATIVA + user hasn't assumed yet
   const podeAssumir = isQualquer && missao.status === 'ATIVA';
+
+  // Urgency background based on time remaining (only for active, assigned missions)
+  const urgency = React.useMemo(() => {
+    if (!missao.prazo_at || concluida || vencida) return null;
+    if (isQualquer && !euSouExecutor) return null;
+    const msLeft = new Date(missao.prazo_at).getTime() - Date.now();
+    if (msLeft <= 0) return null;
+    if (msLeft <= 30 * 60 * 1000) return 'critical';
+    if (msLeft <= 2 * 60 * 60 * 1000) return 'warning';
+    return null;
+  }, [missao.prazo_at, concluida, vencida, isQualquer, euSouExecutor]);
 
   // Accent color
   const accentStyle = vencida
@@ -360,7 +380,7 @@ function MissaoCard({
   let helperText = '';
   if (vencida && !concluida) {
     helperText = 'Prazo expirado. Conclua via administração se necessário.';
-  } else if (missaoEncerrada) {
+  } else if (missaoEncerrada && !concluida) {
     helperText = 'Missão encerrada pela coordenação.';
   } else if (isQualquer) {
     if (missao.status === 'ATIVA') {
@@ -371,10 +391,10 @@ function MissaoCard({
     } else if (euSouExecutor && emAndamento) {
       helperText = 'Toque para marcar como feita.';
     } else if (euSouExecutor && concluida) {
-      helperText = 'Toque para desfazer a conclusão.';
+      helperText = missaoEncerrada ? '' : 'Toque para desfazer a conclusão.';
     }
   } else {
-    helperText = `Toque para marcar como ${concluida ? 'pendente' : 'feita'}.`;
+    helperText = missaoEncerrada ? '' : `Toque para marcar como ${concluida ? 'pendente' : 'feita'}.`;
   }
 
   // Members for collapse
@@ -386,14 +406,26 @@ function MissaoCard({
     : `${membrosConcluidos.length}/${missao.membros.length} concluídos`;
 
   return (
-    <Card style={disabled ? [styles.missaoCard, styles.cardDisabled] as any : styles.missaoCard}>
+    <Card style={[
+      styles.missaoCard,
+      disabled && styles.cardDisabled,
+      concluida && styles.cardConcluida,
+      urgency === 'warning' && styles.cardUrgencyWarning,
+      urgency === 'critical' && styles.cardUrgencyCritical,
+    ].filter(Boolean) as any}>
       <View style={accentStyle} />
       <View style={styles.alocContent}>
-        {/* Title row */}
+        {/* Title row: expands when collapsed; collapses when expanded+concluida; toggles status otherwise */}
         <TouchableOpacity
-          activeOpacity={podeToggle ? 0.8 : 1}
-          onPress={podeToggle ? onToggle : undefined}
-          disabled={disabled || !podeToggle}
+          activeOpacity={isCollapsed || concluida ? 0.7 : (podeToggle ? 0.8 : 1)}
+          onPress={
+            isCollapsed
+              ? () => setExpanded(true)
+              : concluida
+                ? () => setExpanded(false)
+                : podeToggle ? handleToggle : undefined
+          }
+          disabled={!isCollapsed && !concluida && (disabled || !podeToggle)}
         >
           <View style={styles.missaoRow}>
             <MaterialCommunityIcons
@@ -407,87 +439,91 @@ function MissaoCard({
           </View>
         </TouchableOpacity>
 
-        {!!missao.descricao && (
-          <Text style={styles.missaoDesc}>{missao.descricao}</Text>
-        )}
-
-        {/* Meta row */}
-        <View style={styles.alocRow}>
-          <MaterialCommunityIcons name="account-group" size={14} color={colors.text.muted} />
-          <Text style={styles.missaoMeta}>{missao.equipe_nome}</Text>
-          <View style={[styles.statusBadge, badgeStyle]}>
-            <Text style={styles.statusText}>{badgeLabel}</Text>
-          </View>
-          {isQualquer && (
-            <View style={styles.tipoBadge}>
-              <Text style={styles.tipoText}>QUALQUER</Text>
-            </View>
-          )}
-        </View>
-
-        {!!missao.prazo_at && (
-          <View style={styles.prazoRow}>
-            <MaterialCommunityIcons
-              name="clock-alert-outline"
-              size={12}
-              color={vencida ? colors.status.critical : colors.text.muted}
-            />
-            <Text style={[styles.prazoText, vencida && styles.prazoTextVencida]}>
-              Prazo: {new Date(missao.prazo_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </Text>
-          </View>
-        )}
-
-        {!!helperText && <Text style={styles.missaoHelperText}>{helperText}</Text>}
-
-        {/* Assumir button (QUALQUER + ATIVA) */}
-        {podeAssumir && (
-          <TouchableOpacity
-            style={[styles.assumirBtn, disabled && styles.cardDisabled]}
-            activeOpacity={0.8}
-            disabled={disabled}
-            onPress={onAssumirTarefa}
-          >
-            <MaterialCommunityIcons name="hand-pointing-right" size={15} color="#fff" />
-            <Text style={styles.assumirBtnText}>ASSUMIR TAREFA</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Members collapse */}
-        {showMembros && (
+        {!isCollapsed && (
           <>
-            <TouchableOpacity
-              style={styles.collapseRow}
-              activeOpacity={0.7}
-              onPress={() => setMembrosExpanded((v) => !v)}
-            >
-              <MaterialCommunityIcons
-                name={membrosExpanded ? 'chevron-up' : 'chevron-down'}
-                size={15}
-                color={colors.text.muted}
-              />
-              <Text style={styles.collapseLabel}>{collapseLabel}</Text>
-            </TouchableOpacity>
+            {!!missao.descricao && (
+              <Text style={styles.missaoDesc}>{missao.descricao}</Text>
+            )}
 
-            {membrosExpanded && (
-              <View style={styles.membrosList}>
-                {membrosConcluidos.map((m) => (
-                  <View key={m.usuario_id} style={styles.membroRow}>
-                    <MaterialCommunityIcons name="check-circle" size={13} color={colors.status.active} />
-                    <Text style={styles.membroNome}>{m.nome}</Text>
-                  </View>
-                ))}
-                {!isQualquer && membrosPendentes.map((m) => (
-                  <View key={m.usuario_id} style={styles.membroRow}>
-                    <MaterialCommunityIcons
-                      name={m.status_membro === 'EM_ANDAMENTO' ? 'progress-check' : 'circle-outline'}
-                      size={13}
-                      color={m.status_membro === 'EM_ANDAMENTO' ? colors.brand.accent : colors.text.muted}
-                    />
-                    <Text style={[styles.membroNome, styles.membroNomePendente]}>{m.nome}</Text>
-                  </View>
-                ))}
+            {/* Meta row */}
+            <View style={styles.alocRow}>
+              <MaterialCommunityIcons name="account-group" size={14} color={colors.text.muted} />
+              <Text style={styles.missaoMeta}>{missao.equipe_nome}</Text>
+              <View style={[styles.statusBadge, badgeStyle]}>
+                <Text style={styles.statusText}>{badgeLabel}</Text>
               </View>
+              {isQualquer && (
+                <View style={styles.tipoBadge}>
+                  <Text style={styles.tipoText}>QUALQUER</Text>
+                </View>
+              )}
+            </View>
+
+            {!!missao.prazo_at && (
+              <View style={styles.prazoRow}>
+                <MaterialCommunityIcons
+                  name="clock-alert-outline"
+                  size={12}
+                  color={vencida ? colors.status.critical : colors.text.muted}
+                />
+                <Text style={[styles.prazoText, vencida && styles.prazoTextVencida]}>
+                  Prazo: {new Date(missao.prazo_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            )}
+
+            {!!helperText && <Text style={styles.missaoHelperText}>{helperText}</Text>}
+
+            {/* Assumir button (QUALQUER + ATIVA) */}
+            {podeAssumir && (
+              <TouchableOpacity
+                style={[styles.assumirBtn, disabled && styles.cardDisabled]}
+                activeOpacity={0.8}
+                disabled={disabled}
+                onPress={onAssumirTarefa}
+              >
+                <MaterialCommunityIcons name="hand-pointing-right" size={15} color="#fff" />
+                <Text style={styles.assumirBtnText}>ASSUMIR TAREFA</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Members collapse */}
+            {showMembros && (
+              <>
+                <TouchableOpacity
+                  style={styles.collapseRow}
+                  activeOpacity={0.7}
+                  onPress={() => setMembrosExpanded((v) => !v)}
+                >
+                  <MaterialCommunityIcons
+                    name={membrosExpanded ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color={colors.text.muted}
+                  />
+                  <Text style={styles.collapseLabel}>{collapseLabel}</Text>
+                </TouchableOpacity>
+
+                {membrosExpanded && (
+                  <View style={styles.membrosList}>
+                    {membrosConcluidos.map((m) => (
+                      <View key={m.usuario_id} style={styles.membroRow}>
+                        <MaterialCommunityIcons name="check-circle" size={13} color={colors.status.active} />
+                        <Text style={styles.membroNome}>{m.nome}</Text>
+                      </View>
+                    ))}
+                    {!isQualquer && membrosPendentes.map((m) => (
+                      <View key={m.usuario_id} style={styles.membroRow}>
+                        <MaterialCommunityIcons
+                          name={m.status_membro === 'EM_ANDAMENTO' ? 'progress-check' : 'circle-outline'}
+                          size={13}
+                          color={m.status_membro === 'EM_ANDAMENTO' ? colors.brand.accent : colors.text.muted}
+                        />
+                        <Text style={[styles.membroNome, styles.membroNomePendente]}>{m.nome}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </>
             )}
           </>
         )}
@@ -505,9 +541,6 @@ function AlocacaoCard({
 }) {
   return (
     <Card style={styles.alocCard}>
-      {/* Top accent bar */}
-      <View style={styles.alocAccent} />
-
       <View style={styles.alocContent}>
         {/* Event */}
         {eventoNome && (
@@ -738,6 +771,9 @@ const styles = StyleSheet.create({
 
   missaoCard: { padding: 0, overflow: 'hidden' },
   cardDisabled: { opacity: 0.7 },
+  cardConcluida: { backgroundColor: colors.background.primary, borderColor: 'rgba(45,55,72,0.4)' },
+  cardUrgencyWarning: { backgroundColor: 'rgba(245, 166, 35, 0.12)' },
+  cardUrgencyCritical: { backgroundColor: 'rgba(255, 68, 68, 0.12)' },
   missaoAccent: { height: 3, backgroundColor: colors.brand.primary },
   missaoAccentDone: { height: 3, backgroundColor: colors.status.active },
   missaoAccentExec: { height: 3, backgroundColor: colors.brand.accent },
@@ -796,6 +832,7 @@ const styles = StyleSheet.create({
   prazoTextVencida: { color: colors.status.critical, fontWeight: '600' },
   notificationCard: { gap: spacing.xs },
   notificationCardUnread: { borderColor: colors.brand.primary },
+  notificationCardRead: { backgroundColor: colors.background.primary, borderColor: 'rgba(45,55,72,0.4)' },
   notificationUnread: { backgroundColor: 'rgba(200,16,46,0.15)' },
   notificationRead: { backgroundColor: colors.background.surface },
   notifTopRow: {
@@ -810,6 +847,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text.primary,
   },
+  notifTitleRead: { color: colors.text.muted, fontWeight: '600' },
   notifMeta: {
     fontSize: 12,
     color: colors.text.muted,
@@ -819,12 +857,9 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     lineHeight: 20,
   },
+  notifBodyRead: { color: colors.text.muted },
 
   alocCard: { padding: 0, overflow: 'hidden' },
-  alocAccent: {
-    height: 3,
-    backgroundColor: colors.brand.primary,
-  },
   alocContent: { padding: spacing.md, gap: spacing.sm },
   alocRow: {
     flexDirection: 'row',
