@@ -2,12 +2,26 @@ import * as SQLite from 'expo-sqlite';
 
 const DB_NAME = 'hakuna.db';
 let _db: SQLite.SQLiteDatabase | null = null;
+let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (_db) return _db;
-  _db = await SQLite.openDatabaseAsync(DB_NAME);
-  await migrate(_db);
-  return _db;
+  if (_dbPromise) return _dbPromise;
+
+  _dbPromise = (async () => {
+    const db = await SQLite.openDatabaseAsync(DB_NAME);
+    await migrate(db);
+    _db = db;
+    return db;
+  })();
+
+  try {
+    return await _dbPromise;
+  } catch (error) {
+    _dbPromise = null;
+    _db = null;
+    throw error;
+  }
 }
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
