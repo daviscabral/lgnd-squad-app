@@ -47,6 +47,8 @@ export interface FireSquadMember {
 
 export interface FireExercicio {
   id: number;
+  evento_id?: number;
+  evento_nome?: string;
   nome: string;
   status: 'rascunho' | 'ativo' | 'encerrado';
   iniciado_at: string | null;
@@ -87,11 +89,29 @@ export interface FireNotificationsResponse {
   unread_count: number;
 }
 
+export interface FireLiveResponse {
+  exercicio: FireExercicio;
+  squads: FireSquad[];
+  passages: FirePassage[];
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export const fireService = {
-  async exercicio(): Promise<FireExercicioData> {
-    const { data } = await api.get<{ ok: boolean; data: FireExercicioData }>('/fire/exercicio');
+  async exercicio(exercicioId?: number): Promise<FireExercicioData> {
+    const params = exercicioId ? { exercicio_id: exercicioId } : {};
+    const { data } = await api.get<{ ok: boolean; data: FireExercicioData }>('/fire/exercicio', { params });
+    return data.data;
+  },
+
+  async exercicios(): Promise<{ exercicios: FireExercicio[] }> {
+    const { data } = await api.get<{ ok: boolean; data: { exercicios: FireExercicio[] } }>('/fire/exercicios');
+    return data.data;
+  },
+
+  async live(exercicioId?: number): Promise<FireLiveResponse> {
+    const params = exercicioId ? { exercicio_id: exercicioId } : {};
+    const { data } = await api.get<{ ok: boolean; data: FireLiveResponse }>('/fire/live', { params });
     return data.data;
   },
 

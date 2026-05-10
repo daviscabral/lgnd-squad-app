@@ -86,10 +86,24 @@ export function AppNavigator() {
   });
   const isFire = eventoAtivo?.tipo === 'fire';
   const isManager = hasRole(user, 'superadmin') || hasRole(user, 'admin');
+  const isFireManager = hasRole(user, 'superadmin') || hasRole(user, 'admin_fire');
   const isCheckedIn = checkinEstado === 'IN';
   const isFireParticipante = isFire && checkinFuncao === 'participante' && isCheckedIn;
   const showMissoes = isManager || (isCheckedIn && !isFireParticipante);
-  const showFire = isManager || hasRole(user, 'admin_fire') || (hasFire && isCheckedIn);
+  const fireParticipantAccessQuery = useQuery({
+    queryKey: ['fire', 'tab-access', eventoAtivo?.id],
+    queryFn: () => fireService.exercicio(),
+    enabled: !!user && !isFireManager && hasRole(user, 'fire') && isCheckedIn && isFire,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const showFire = isFireManager || (
+    hasRole(user, 'fire')
+    && isCheckedIn
+    && isFire
+    && !!fireParticipantAccessQuery.data?.squad
+    && fireParticipantAccessQuery.data?.exercicio?.status === 'ativo'
+  );
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -99,7 +113,7 @@ export function AppNavigator() {
   const fireNotificationsQuery = useQuery({
     queryKey: ['fire', 'notificacoes', 'badge'],
     queryFn: fireService.notificacoes,
-    enabled: hasFire,
+    enabled: hasFire && showFire,
     staleTime: 15_000,
     refetchInterval: 30_000,
   });

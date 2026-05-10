@@ -8,13 +8,13 @@ import {
   Alert,
   TouchableOpacity,
 } from 'react-native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useAuthStore } from '@/store/auth.store';
-import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification } from '@/services/me.service';
+import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification, MissionManagementState } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -30,6 +30,14 @@ export function MissoesScreen() {
   const [selectedEquipeId, setSelectedEquipeId] = useState<number | null>(null);
   const [selectedTurnoId, setSelectedTurnoId] = useState<number | null>(null);
   const [observacoes, setObservacoes] = useState('');
+  const [selectedManagerEquipeId, setSelectedManagerEquipeId] = useState<number | null>(null);
+  const [selectedParticipantId, setSelectedParticipantId] = useState<number | null>(null);
+  const [selectedManagerTurnoId, setSelectedManagerTurnoId] = useState<number | null>(null);
+  const [managerMissionTitle, setManagerMissionTitle] = useState('');
+  const [managerMissionDescription, setManagerMissionDescription] = useState('');
+  const [managerMissionType, setManagerMissionType] = useState<'TODOS' | 'QUALQUER'>('TODOS');
+  const [managerMessageTitle, setManagerMessageTitle] = useState('');
+  const [managerMessageBody, setManagerMessageBody] = useState('');
 
   const {
     eventoAtivo,
@@ -52,6 +60,13 @@ export function MissoesScreen() {
   const data = alocacoes;
   const missoesData = missoes;
   const request = missionJoin?.solicitacao ?? null;
+  const managementQuery = useQuery<MissionManagementState>({
+    queryKey: ['me', 'missoes', 'gestao', eventoAtivo?.id, selectedManagerEquipeId],
+    queryFn: () => meService.gestaoMissoes(eventoAtivo?.id, selectedManagerEquipeId ?? undefined),
+    enabled: !!eventoAtivo?.id,
+    staleTime: 15_000,
+  });
+  const managementData = managementQuery.data;
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -121,6 +136,20 @@ export function MissoesScreen() {
     },
   });
 
+  const managementAction = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => meService.acaoGestaoMissoes(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', 'gestao', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'alocacoes', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventoAtivo?.id] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível concluir a ação de coordenação.';
+      Alert.alert('Erro', msg);
+    },
+  });
+
   useEffect(() => {
     if (!eventoAtivo?.id || markMissionAssignmentsViewed.isPending) {
       return;
@@ -133,6 +162,14 @@ export function MissoesScreen() {
 
     markMissionAssignmentsViewed.mutate(eventoAtivo.id);
   }, [eventoAtivo?.id, markMissionAssignmentsViewed, missoesData]);
+
+  useEffect(() => {
+    if (!managementData?.selected_equipe_id) {
+      return;
+    }
+
+    setSelectedManagerEquipeId((current) => current ?? managementData.selected_equipe_id ?? null);
+  }, [managementData?.selected_equipe_id]);
 
   return (
     <View style={styles.flex}>
@@ -252,6 +289,247 @@ export function MissoesScreen() {
                 }}
               />
             ))}
+          </>
+        )}
+
+        {managementData?.can_manage && (
+          <>
+            <View style={styles.sectionHeader}>
+              <MaterialCommunityIcons name="shield-account-outline" size={16} color={colors.brand.primary} />
+              <Text style={styles.sectionTitle}>GESTÃO DA EQUIPE</Text>
+            </View>
+
+            {!!managementData.equipes.length && (
+              <Card style={styles.joinCard}>
+                <Text style={styles.joinLabel}>Equipe em gestão</Text>
+                <View style={styles.choiceList}>
+                  {managementData.equipes.map((equipe) => (
+                    <TouchableOpacity
+                      key={equipe.id}
+                      onPress={() => setSelectedManagerEquipeId(equipe.id)}
+                      style={[
+                        styles.choiceChip,
+                        selectedManagerEquipeId === equipe.id && styles.choiceChipActive,
+                      ]}
+                    >
+                      <Text style={[
+                        styles.choiceChipText,
+                        selectedManagerEquipeId === equipe.id && styles.choiceChipTextActive,
+                      ]}
+                      >
+                        {equipe.nome}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </Card>
+            )}
+
+            <Card style={styles.joinCard}>
+              <Text style={styles.joinLabel}>Atribuições</Text>
+              <View style={styles.choiceList}>
+                {managementData.participantes.map((participant) => (
+                  <TouchableOpacity
+                    key={participant.usuario_id}
+                    onPress={() => setSelectedParticipantId(participant.usuario_id)}
+                    style={[
+                      styles.choiceChip,
+                      selectedParticipantId === participant.usuario_id && styles.choiceChipActive,
+                    ]}
+                  >
+                    <Text style={[
+                      styles.choiceChipText,
+                      selectedParticipantId === participant.usuario_id && styles.choiceChipTextActive,
+                    ]}
+                    >
+                      {participant.nome}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {!!managementData.turnos.length && (
+                <>
+                  <Text style={styles.joinLabel}>Turno</Text>
+                  <View style={styles.choiceList}>
+                    {managementData.turnos.map((turno) => (
+                      <TouchableOpacity
+                        key={turno.id}
+                        onPress={() => setSelectedManagerTurnoId(selectedManagerTurnoId === turno.id ? null : turno.id)}
+                        style={[
+                          styles.choiceChip,
+                          selectedManagerTurnoId === turno.id && styles.choiceChipActive,
+                        ]}
+                      >
+                        <Text style={[
+                          styles.choiceChipText,
+                          selectedManagerTurnoId === turno.id && styles.choiceChipTextActive,
+                        ]}
+                        >
+                          {turno.nome}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
+              <Button
+                label="SALVAR ATRIBUIÇÃO"
+                variant="secondary"
+                onPress={() => {
+                  if (!eventoAtivo?.id || !selectedManagerEquipeId || !selectedParticipantId) return;
+                  managementAction.mutate({
+                    action: 'save_alocacao',
+                    evento_id: eventoAtivo.id,
+                    equipe_id: selectedManagerEquipeId,
+                    usuario_id: selectedParticipantId,
+                    turno_id: selectedManagerTurnoId ?? undefined,
+                  });
+                }}
+                disabled={!selectedManagerEquipeId || !selectedParticipantId || managementAction.isPending}
+              />
+              {!!managementData.alocacoes.length && managementData.alocacoes.map((allocation) => (
+                <View key={allocation.usuario_id} style={styles.managerRow}>
+                  <View style={styles.managerRowContent}>
+                    <Text style={styles.managerRowTitle}>{allocation.nome}</Text>
+                    <Text style={styles.managerRowMeta}>{allocation.turno || 'Sem turno'}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                      managementAction.mutate({
+                        action: 'remove_alocacao',
+                        evento_id: eventoAtivo.id,
+                        equipe_id: selectedManagerEquipeId,
+                        usuario_id: allocation.usuario_id,
+                      });
+                    }}
+                  >
+                    <MaterialCommunityIcons name="account-remove-outline" size={20} color={colors.status.critical} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </Card>
+
+            <Card style={styles.joinCard}>
+              <Text style={styles.joinLabel}>Nova missão</Text>
+              <Input label="Título" value={managerMissionTitle} onChangeText={setManagerMissionTitle} />
+              <Input label="Descrição" value={managerMissionDescription} onChangeText={setManagerMissionDescription} multiline numberOfLines={3} />
+              <View style={styles.choiceList}>
+                {(['TODOS', 'QUALQUER'] as const).map((type) => (
+                  <TouchableOpacity
+                    key={type}
+                    onPress={() => setManagerMissionType(type)}
+                    style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
+                  >
+                    <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
+                      {type}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Button
+                label="CRIAR MISSÃO"
+                onPress={() => {
+                  if (!eventoAtivo?.id || !selectedManagerEquipeId || !managerMissionTitle.trim()) return;
+                  managementAction.mutate({
+                    action: 'create_missao',
+                    evento_id: eventoAtivo.id,
+                    equipe_id: selectedManagerEquipeId,
+                    titulo: managerMissionTitle.trim(),
+                    descricao: managerMissionDescription.trim(),
+                    tipo_conclusao: managerMissionType,
+                  }, {
+                    onSuccess: () => {
+                      setManagerMissionTitle('');
+                      setManagerMissionDescription('');
+                    },
+                  });
+                }}
+                disabled={!selectedManagerEquipeId || !managerMissionTitle.trim() || managementAction.isPending}
+              />
+              {managementData.missoes.map((missao) => (
+                <View key={missao.id} style={styles.managerBlock}>
+                  <Text style={styles.managerRowTitle}>{missao.titulo}</Text>
+                  {!!missao.descricao && <Text style={styles.managerRowMeta}>{missao.descricao}</Text>}
+                  <View style={styles.choiceList}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                        managementAction.mutate({
+                          action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
+                          evento_id: eventoAtivo.id,
+                          equipe_id: selectedManagerEquipeId,
+                          missao_id: missao.id,
+                        });
+                      }}
+                      style={styles.miniAction}
+                    >
+                      <Text style={styles.miniActionText}>{missao.status === 'CONCLUIDA' ? 'Reativar' : 'Concluir'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                        managementAction.mutate({
+                          action: 'delete_missao',
+                          evento_id: eventoAtivo.id,
+                          equipe_id: selectedManagerEquipeId,
+                          missao_id: missao.id,
+                        });
+                      }}
+                      style={styles.miniAction}
+                    >
+                      <Text style={styles.miniActionText}>Remover</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </Card>
+
+            <Card style={styles.joinCard}>
+              <Text style={styles.joinLabel}>Mensagem da equipe</Text>
+              <Input label="Título" value={managerMessageTitle} onChangeText={setManagerMessageTitle} />
+              <Input label="Mensagem" value={managerMessageBody} onChangeText={setManagerMessageBody} multiline numberOfLines={4} />
+              <Button
+                label="ENVIAR MENSAGEM"
+                variant="secondary"
+                onPress={() => {
+                  if (!eventoAtivo?.id || !selectedManagerEquipeId || !managerMessageTitle.trim() || !managerMessageBody.trim()) return;
+                  managementAction.mutate({
+                    action: 'send_mensagem',
+                    evento_id: eventoAtivo.id,
+                    equipe_id: selectedManagerEquipeId,
+                    titulo: managerMessageTitle.trim(),
+                    mensagem: managerMessageBody.trim(),
+                  }, {
+                    onSuccess: () => {
+                      setManagerMessageTitle('');
+                      setManagerMessageBody('');
+                    },
+                  });
+                }}
+                disabled={!selectedManagerEquipeId || !managerMessageTitle.trim() || !managerMessageBody.trim() || managementAction.isPending}
+              />
+              {managementData.mensagens.map((mensagem) => (
+                <View key={mensagem.id} style={styles.managerBlock}>
+                  <Text style={styles.managerRowTitle}>{mensagem.titulo}</Text>
+                  <Text style={styles.managerRowMeta}>{mensagem.mensagem}</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                      managementAction.mutate({
+                        action: 'delete_mensagem',
+                        evento_id: eventoAtivo.id,
+                        equipe_id: selectedManagerEquipeId,
+                        mensagem_id: mensagem.id,
+                      });
+                    }}
+                    style={styles.miniAction}
+                  >
+                    <Text style={styles.miniActionText}>Excluir</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </Card>
           </>
         )}
       </ScrollView>
@@ -774,6 +1052,34 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     lineHeight: 18,
   },
+  managerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  managerRowContent: { flex: 1, gap: 2 },
+  managerRowTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
+  managerRowMeta: { fontSize: 12, color: colors.text.secondary, lineHeight: 17 },
+  managerBlock: {
+    gap: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  miniAction: {
+    alignSelf: 'flex-start',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    backgroundColor: colors.background.surface,
+  },
+  miniActionText: { fontSize: 12, fontWeight: '700', color: colors.text.secondary },
 
   missaoCard: { padding: 0, overflow: 'hidden' },
   cardDisabled: { opacity: 0.7 },

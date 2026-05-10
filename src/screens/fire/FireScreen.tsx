@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState,
+  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Modal, Pressable,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,15 +8,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { fireService, FireExercicioData, FireScanResult, FireSquadMember } from '@/services/fire.service';
+import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FirePassage, FireScanResult, FireSquadMember } from '@/services/fire.service';
 import { extractStationCode } from '@/features/fire/extractStationCode';
 import { getNextStation } from '@/features/fire/getNextStation';
 import { validateFireScan } from '@/features/fire/validateFireScan';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
+import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
-import { useAuthStore } from '@/store/auth.store';
+import { hasRole, useAuthStore } from '@/store/auth.store';
+import { Evento } from '@/store/evento.store';
 import { colors }       from '@/theme/colors';
 import { spacing }      from '@/theme/spacing';
 
@@ -63,9 +65,13 @@ export function FireScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
+  const isFireManager = hasRole(currentUser, 'superadmin') || hasRole(currentUser, 'admin_fire');
 
   const [screenMode, setScreenMode] = useState<ScreenMode>({ mode: 'overview' });
   const [scanPaused, setScanPaused]  = useState(false);
+  const [selectedEventoId, setSelectedEventoId] = useState<number | null>(null);
+  const [selectedExercicioId, setSelectedExercicioId] = useState<number | null>(null);
+  const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const appState = useRef(AppState.currentState);
 
@@ -79,6 +85,7 @@ export function FireScreen() {
     const sub = AppState.addEventListener('change', (next) => {
       if (appState.current.match(/inactive|background/) && next === 'active') {
         queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+        queryClient.invalidateQueries({ queryKey: ['fire', 'live'] });
       }
       appState.current = next;
     });
@@ -98,10 +105,77 @@ export function FireScreen() {
 
   // ── Data ─────────────────────────────────────────────────────────────────
 
+  const fireExercisesQuery = useQuery<{ exercicios: FireExercicio[] }>({
+    queryKey: ['fire', 'exercicios'],
+    queryFn: fireService.exercicios,
+    enabled: isFireManager,
+    staleTime: 30_000,
+  });
+
+  const fireEvents = (fireExercisesQuery.data?.exercicios ?? []).reduce<Evento[]>((acc, exercicio) => {
+    const eventoId = Number(exercicio.evento_id ?? 0);
+    const eventoNome = String(exercicio.evento_nome ?? '');
+    if (eventoId > 0 && eventoNome && !acc.some((item) => item.id === eventoId)) {
+      const hasActive = (fireExercisesQuery.data?.exercicios ?? []).some((item) => Number(item.evento_id ?? 0) === eventoId && item.status === 'ativo');
+      acc.push({
+        id: eventoId,
+        nome: eventoNome,
+        fase: hasActive ? 'em_andamento' : 'pre_evento',
+        tipo: 'fire',
+      });
+    }
+    return acc;
+  }, []);
+
+  const filteredExercises = (fireExercisesQuery.data?.exercicios ?? []).filter((exercicio) => (
+    selectedEventoId === null || Number(exercicio.evento_id ?? 0) === selectedEventoId
+  ));
+
+  useEffect(() => {
+    if (!isFireManager) {
+      return;
+    }
+
+    if (selectedEventoId === null && fireEvents.length > 0) {
+      setSelectedEventoId(fireEvents[0].id);
+      return;
+    }
+
+    if (selectedEventoId !== null && !fireEvents.some((evento) => evento.id === selectedEventoId)) {
+      setSelectedEventoId(fireEvents[0]?.id ?? null);
+    }
+  }, [fireEvents, isFireManager, selectedEventoId]);
+
+  useEffect(() => {
+    if (!isFireManager) {
+      return;
+    }
+
+    if (selectedExercicioId === null && filteredExercises.length > 0) {
+      const activeExercise = filteredExercises.find((item) => item.status === 'ativo') ?? filteredExercises[0];
+      setSelectedExercicioId(activeExercise?.id ?? null);
+      return;
+    }
+
+    if (selectedExercicioId !== null && !filteredExercises.some((item) => item.id === selectedExercicioId)) {
+      const activeExercise = filteredExercises.find((item) => item.status === 'ativo') ?? filteredExercises[0];
+      setSelectedExercicioId(activeExercise?.id ?? null);
+    }
+  }, [filteredExercises, isFireManager, selectedExercicioId]);
+
+  const fireLiveQuery = useQuery<FireLiveResponse>({
+    queryKey: ['fire', 'live', selectedExercicioId],
+    queryFn: () => fireService.live(selectedExercicioId ?? undefined),
+    enabled: isFireManager && selectedExercicioId !== null,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+
   const { data, isLoading, isError, refetch, isFetching } = useQuery<FireExercicioData>({
     queryKey: ['fire', 'exercicio'],
-    queryFn:  fireService.exercicio,
-    refetchInterval: screenMode.mode === 'overview' ? 30_000 : false,
+    queryFn:  () => fireService.exercicio(),
+    enabled: !isFireManager,
+    refetchInterval: !isFireManager && screenMode.mode === 'overview' ? 30_000 : false,
   });
 
   const fireNotificationsQuery = useQuery({
@@ -162,6 +236,187 @@ export function FireScreen() {
   const passages = data?.passages ?? [];
   const open_passage = data?.open_passage ?? null;
   const nextStation = getNextStation(stations, passages, open_passage);
+
+  if (isFireManager) {
+    const liveData = fireLiveQuery.data;
+    const selectedExercise = (fireExercisesQuery.data?.exercicios ?? []).find((item) => item.id === selectedExercicioId) ?? null;
+    const selectedFireEvent = fireEvents.find((evento) => evento.id === selectedEventoId) ?? null;
+
+    return (
+      <View style={styles.flex}>
+        <FloatingOperationalHeader
+          eventoAtivo={selectedFireEvent}
+          eventosDisponiveis={fireEvents}
+          onSelectEvento={(evento) => setSelectedEventoId(evento.id)}
+        />
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xl }]}>
+          <Card style={styles.managerCard}>
+            <View style={styles.managerTopRow}>
+              <View style={styles.managerTitleBlock}>
+                <Text style={styles.managerEyebrow}>Central FIRE</Text>
+                <Text style={styles.managerTitle}>
+                  {selectedFireEvent?.nome ?? 'Operação FIRE'}
+                </Text>
+                <Text style={styles.managerSubtitle}>
+                  Selecione o exercício para acompanhar squads, estações e status operacional.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  fireExercisesQuery.refetch();
+                  fireLiveQuery.refetch();
+                }}
+                disabled={fireExercisesQuery.isFetching || fireLiveQuery.isFetching}
+                style={styles.refreshBtn}
+              >
+                <MaterialCommunityIcons
+                  name="refresh"
+                  size={20}
+                  color={(fireExercisesQuery.isFetching || fireLiveQuery.isFetching) ? colors.text.muted : colors.text.secondary}
+                />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.managerExerciseHeader}>
+              <Text style={styles.progressLabel}>Exercício</Text>
+              {!!selectedExercise && (
+                <View style={[
+                  styles.managerStatusBadge,
+                  selectedExercise.status === 'ativo'
+                    ? styles.managerStatusBadgeActive
+                    : selectedExercise.status === 'encerrado'
+                      ? styles.managerStatusBadgeClosed
+                      : styles.managerStatusBadgeDraft,
+                ]}
+                >
+                  <Text style={styles.managerStatusBadgeText}>
+                    {selectedExercise.status === 'ativo' ? 'ATIVO' : selectedExercise.status === 'encerrado' ? 'ENCERRADO' : 'RASCUNHO'}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.exerciseDropdownTrigger}
+              activeOpacity={0.85}
+              onPress={() => setExerciseDropdownOpen(true)}
+              disabled={filteredExercises.length <= 1}
+            >
+              <View style={styles.exerciseDropdownTextBlock}>
+                <Text style={styles.exerciseDropdownValue}>
+                  {selectedExercise?.nome ?? 'Selecionar exercício'}
+                </Text>
+                <Text style={styles.exerciseDropdownMeta}>
+                  {filteredExercises.length > 0
+                    ? `${filteredExercises.length} exercício(s) neste evento`
+                    : 'Nenhum exercício disponível para este evento'}
+                </Text>
+              </View>
+              <View style={styles.exerciseDropdownRight}>
+                {selectedExercise?.status === 'ativo' && (
+                  <MaterialCommunityIcons name="lightning-bolt" size={16} color={colors.brand.primary} />
+                )}
+                {filteredExercises.length > 1 && (
+                  <MaterialCommunityIcons name="chevron-down" size={20} color={colors.text.secondary} />
+                )}
+              </View>
+            </TouchableOpacity>
+          </Card>
+
+          {!liveData?.exercicio && (
+            <Card>
+              <Text style={styles.emptyTitle}>Sem exercício selecionado</Text>
+              <Text style={styles.emptyText}>Escolha um evento e um exercício FIRE disponível.</Text>
+            </Card>
+          )}
+
+          {!!liveData?.exercicio && (
+            <>
+              <Card>
+                <View style={styles.progressHeader}>
+                  <Text style={styles.progressLabel}>STATUS</Text>
+                  <Text style={styles.progressCount}>{liveData.exercicio.status.toUpperCase()}</Text>
+                </View>
+                <Text style={styles.infoLabel}>Evento: {liveData.exercicio.evento_nome ?? 'FIRE'}</Text>
+              </Card>
+
+              {liveData.squads.map((item) => {
+                const statusColor = SQUAD_STATUS_COLOR[item.status] ?? colors.text.muted;
+                const latestPassage = liveData.passages.find((passage: FirePassage) => passage.squad_id === item.id && !passage.closed_at)
+                  ?? liveData.passages.find((passage: FirePassage) => passage.squad_id === item.id)
+                  ?? null;
+
+                return (
+                  <Card key={item.id} style={styles.squadCard}>
+                    <View style={styles.squadHeader}>
+                      {item.cor ? <View style={[styles.squadDot, { backgroundColor: item.cor }]} /> : null}
+                      <Text style={styles.squadName}>{item.nome}</Text>
+                    </View>
+                    <View style={[styles.statusPill, { borderColor: statusColor }]}>
+                      <Text style={[styles.statusPillText, { color: statusColor }]}>
+                        {SQUAD_STATUS_LABEL[item.status] ?? item.status}
+                      </Text>
+                    </View>
+                    {!!latestPassage?.station_nome && (
+                      <Text style={styles.infoLabel}>
+                        Última estação: {latestPassage.station_nome}
+                      </Text>
+                    )}
+                    {!!item.lider_nome && (
+                      <Text style={styles.infoLabel}>Líder: {item.lider_nome}</Text>
+                    )}
+                    {!!item.mensageiro_nome && (
+                      <Text style={styles.infoLabel}>Mensageiro: {item.mensageiro_nome}</Text>
+                    )}
+                  </Card>
+                );
+              })}
+            </>
+          )}
+        </ScrollView>
+
+        <Modal
+          visible={exerciseDropdownOpen && filteredExercises.length > 1}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setExerciseDropdownOpen(false)}
+        >
+          <Pressable style={styles.dropdownOverlay} onPress={() => setExerciseDropdownOpen(false)}>
+            <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
+              <View style={styles.dropdownHandle} />
+              <View style={styles.dropdownHeader}>
+                <Text style={styles.dropdownTitle}>Selecionar exercício</Text>
+                <TouchableOpacity onPress={() => setExerciseDropdownOpen(false)} style={styles.dropdownCloseBtn}>
+                  <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView contentContainerStyle={styles.dropdownList}>
+                {filteredExercises.map((item) => {
+                  const active = item.id === selectedExercicioId;
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[styles.dropdownOption, active && styles.dropdownOptionActive]}
+                      onPress={() => {
+                        setSelectedExercicioId(item.id);
+                        setExerciseDropdownOpen(false);
+                      }}
+                    >
+                      <View style={styles.dropdownOptionMain}>
+                        <Text style={styles.dropdownOptionName}>{item.nome}</Text>
+                        <Text style={styles.dropdownOptionMeta}>
+                          {item.status === 'ativo' ? 'Ativo' : item.status === 'encerrado' ? 'Encerrado' : 'Rascunho'}
+                        </Text>
+                      </View>
+                      {active && <MaterialCommunityIcons name="check-circle" size={20} color={colors.brand.primary} />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      </View>
+    );
+  }
 
   const startScan = () => {
     setScanPaused(false);
@@ -238,7 +493,7 @@ export function FireScreen() {
   const exercicioData = exercicio!;
   const squadData = squad!;
   const fireNotifications = fireNotificationsQuery.data?.notificacoes ?? [];
-  const visitedIds = new Set(passages.filter(p => p.closed_at !== null).map(p => p.station_id));
+  const visitedIds = new Set(passages.filter((p: FirePassage) => p.closed_at !== null).map((p: FirePassage) => p.station_id));
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
   const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
@@ -418,7 +673,7 @@ export function FireScreen() {
           <Card style={styles.messengerCard}>
             <Text style={styles.messengerTitle}>Mensageiro do dia</Text>
             <View style={styles.messengerOptions}>
-              {members.map((member) => {
+              {members.map((member: FireSquadMember) => {
                 const selected = Number(squadData.mensageiro_usuario_id ?? 0) === member.usuario_id;
                 return (
                   <TouchableOpacity
@@ -530,6 +785,156 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.text.primary, textAlign: 'center' },
   emptyText:  { fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20 },
+  managerCard: {
+    gap: spacing.md,
+    borderColor: 'rgba(200,16,46,0.18)',
+    backgroundColor: '#18233F',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  managerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  managerTitleBlock: { flex: 1, gap: 4 },
+  managerEyebrow: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.brand.primary,
+  },
+  managerTitle: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+    color: colors.text.primary,
+  },
+  managerSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text.secondary,
+    maxWidth: '92%',
+  },
+  managerExerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  managerStatusBadge: {
+    minHeight: 24,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  managerStatusBadgeActive: {
+    backgroundColor: 'rgba(200,16,46,0.16)',
+    borderColor: 'rgba(200,16,46,0.38)',
+  },
+  managerStatusBadgeClosed: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  managerStatusBadgeDraft: {
+    backgroundColor: 'rgba(245,166,35,0.14)',
+    borderColor: 'rgba(245,166,35,0.28)',
+  },
+  managerStatusBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+    color: colors.text.primary,
+  },
+  exerciseDropdownTrigger: {
+    minHeight: 72,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(12,18,34,0.32)',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  exerciseDropdownTextBlock: { flex: 1, gap: 4 },
+  exerciseDropdownValue: { color: colors.text.primary, fontSize: 18, fontWeight: '800', lineHeight: 22 },
+  exerciseDropdownMeta: { color: colors.text.secondary, fontSize: 12, lineHeight: 16 },
+  exerciseDropdownRight: {
+    minWidth: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  dropdownOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+  },
+  dropdownSheet: {
+    backgroundColor: colors.background.primary,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    minHeight: '36%',
+    maxHeight: '68%',
+  },
+  dropdownHandle: {
+    width: 48,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: colors.border,
+    alignSelf: 'center',
+    marginBottom: spacing.md,
+  },
+  dropdownHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  dropdownTitle: { color: colors.text.primary, fontSize: 20, fontWeight: '700' },
+  dropdownCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  dropdownList: { gap: spacing.sm, paddingBottom: spacing.lg },
+  dropdownOption: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  dropdownOptionActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.16)',
+  },
+  dropdownOptionMain: { flex: 1, gap: 4 },
+  dropdownOptionName: { color: colors.text.primary, fontSize: 15, fontWeight: '600' },
+  dropdownOptionMeta: { color: colors.text.secondary, fontSize: 12 },
 
   // Squad card
   squadCard:    { gap: spacing.sm },

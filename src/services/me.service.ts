@@ -138,6 +138,44 @@ export interface MissionNotificationsResponse {
   unread_count: number;
 }
 
+export interface MissionManagerAllocation {
+  usuario_id: number;
+  nome: string;
+  cpf: string;
+  turno_id: number | null;
+  turno: string;
+}
+
+export interface MissionManagerParticipant {
+  usuario_id: number;
+  nome: string;
+  funcao: string;
+  equipe_id: number | null;
+  equipe_nome: string;
+  turno_id: number | null;
+  turno_nome: string;
+}
+
+export interface MissionManagerMessage {
+  id: number;
+  titulo: string;
+  mensagem: string;
+  prioridade: 'normal' | 'importante' | 'urgente';
+  created_at: string;
+  equipe_nome: string;
+}
+
+export interface MissionManagementState {
+  can_manage: boolean;
+  equipes: TeamOption[];
+  turnos: ShiftOption[];
+  selected_equipe_id: number | null;
+  alocacoes: MissionManagerAllocation[];
+  participantes: MissionManagerParticipant[];
+  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'tipo_conclusao' | 'prazo_at' | 'concluded_at' | 'equipe_nome'> & { equipe_id: number }>;
+  mensagens: MissionManagerMessage[];
+}
+
 export const meService = {
   async me(): Promise<AuthUser> {
     const { data } = await api.get<{ ok: boolean; data: AuthUser }>('/me');
@@ -230,6 +268,19 @@ export const meService = {
   async notificacoes(eventoId?: number): Promise<MissionNotificationsResponse> {
     const params = eventoId ? { evento_id: eventoId } : {};
     const { data } = await api.get<{ ok: boolean; data: MissionNotificationsResponse }>('/me/notificacoes', { params });
+    return data.data;
+  },
+
+  async gestaoMissoes(eventoId?: number, equipeId?: number): Promise<MissionManagementState> {
+    const params: Record<string, number> = {};
+    if (eventoId) params.evento_id = eventoId;
+    if (equipeId) params.equipe_id = equipeId;
+    const { data } = await api.get<{ ok: boolean; data: MissionManagementState }>('/me/missoes/gestao', { params });
+    return data.data;
+  },
+
+  async acaoGestaoMissoes(payload: Record<string, unknown>): Promise<MissionManagementState> {
+    const { data } = await api.post<{ ok: boolean; data: MissionManagementState }>('/me/missoes/gestao', payload);
     return data.data;
   },
 
