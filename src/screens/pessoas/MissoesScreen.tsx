@@ -317,14 +317,15 @@ function MissaoCard({
   const emExecucao = missao.status === 'EM_EXECUCAO';
   const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
   const concluida = missao.status_usuario === 'CONCLUIDA';
+  const encerrada = missaoEncerrada && !concluida;
   const emAndamento = missao.status_usuario === 'EM_ANDAMENTO';
   const vencida = missao.vencida;
 
   React.useEffect(() => {
-    if (concluida) setExpanded(false);
-  }, [concluida]);
+    if (concluida || encerrada) setExpanded(false);
+  }, [concluida, encerrada]);
 
-  const isCollapsed = concluida && !expanded;
+  const isCollapsed = (concluida || encerrada) && !expanded;
 
   // For QUALQUER: can the current user toggle? Only if they are executor.
   // For TODOS: always toggleable unless mission is closed or overdue.
@@ -373,6 +374,7 @@ function MissaoCard({
   let badgeStyle = styles.statusAtiva;
   if (vencida && !concluida) { badgeLabel = 'VENCIDA'; badgeStyle = styles.statusVencida; }
   else if (concluida) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
+  else if (missaoEncerrada) { badgeLabel = 'ENCERRADA'; badgeStyle = styles.statusEncerrada; }
   else if (emAndamento) { badgeLabel = 'EM ANDAMENTO'; badgeStyle = styles.statusExec; }
   else if (emExecucao && !euSouExecutor) { badgeLabel = 'EM EXECUÇÃO'; badgeStyle = styles.statusExec; }
 
@@ -409,7 +411,7 @@ function MissaoCard({
     <Card style={[
       styles.missaoCard,
       disabled && styles.cardDisabled,
-      concluida && styles.cardConcluida,
+      (concluida || encerrada) && styles.cardConcluida,
       urgency === 'warning' && styles.cardUrgencyWarning,
       urgency === 'critical' && styles.cardUrgencyCritical,
     ].filter(Boolean) as any}>
@@ -417,23 +419,23 @@ function MissaoCard({
       <View style={styles.alocContent}>
         {/* Title row: expands when collapsed; collapses when expanded+concluida; toggles status otherwise */}
         <TouchableOpacity
-          activeOpacity={isCollapsed || concluida ? 0.7 : (podeToggle ? 0.8 : 1)}
+          activeOpacity={isCollapsed || concluida || encerrada ? 0.7 : (podeToggle ? 0.8 : 1)}
           onPress={
             isCollapsed
               ? () => setExpanded(true)
-              : concluida
+              : (concluida || encerrada)
                 ? () => setExpanded(false)
                 : podeToggle ? handleToggle : undefined
           }
-          disabled={!isCollapsed && !concluida && (disabled || !podeToggle)}
+          disabled={!isCollapsed && !concluida && !encerrada && (disabled || !podeToggle)}
         >
           <View style={styles.missaoRow}>
             <MaterialCommunityIcons
-              name={concluida ? 'check-circle' : emAndamento ? 'progress-check' : 'circle-outline'}
+              name={concluida || encerrada ? 'check-circle' : emAndamento ? 'progress-check' : 'circle-outline'}
               size={18}
-              color={concluida ? colors.status.active : emAndamento ? colors.brand.accent : colors.brand.primary}
+              color={concluida ? colors.status.active : encerrada ? colors.brand.primary : emAndamento ? colors.brand.accent : colors.brand.primary}
             />
-            <Text style={[styles.missaoTitulo, concluida && styles.missaoTituloDone]}>
+            <Text style={[styles.missaoTitulo, (concluida || encerrada) && styles.missaoTituloDone]}>
               {missao.titulo}
             </Text>
           </View>
@@ -442,13 +444,13 @@ function MissaoCard({
         {!isCollapsed && (
           <>
             {!!missao.descricao && (
-              <Text style={styles.missaoDesc}>{missao.descricao}</Text>
+              <Text style={[styles.missaoDesc, (concluida || encerrada) && styles.missaoDescDone]}>{missao.descricao}</Text>
             )}
 
             {/* Meta row */}
             <View style={styles.alocRow}>
               <MaterialCommunityIcons name="account-group" size={14} color={colors.text.muted} />
-              <Text style={styles.missaoMeta}>{missao.equipe_nome}</Text>
+              <Text style={[styles.missaoMeta, (concluida || encerrada) && styles.missaoMetaDone]}>{missao.equipe_nome}</Text>
               <View style={[styles.statusBadge, badgeStyle]}>
                 <Text style={styles.statusText}>{badgeLabel}</Text>
               </View>
@@ -472,7 +474,11 @@ function MissaoCard({
               </View>
             )}
 
-            {!!helperText && <Text style={styles.missaoHelperText}>{helperText}</Text>}
+            {!!helperText && (
+              <Text style={[styles.missaoHelperText, (concluida || encerrada) && styles.missaoHelperTextDone]}>
+                {helperText}
+              </Text>
+            )}
 
             {/* Assumir button (QUALQUER + ATIVA) */}
             {podeAssumir && (
@@ -508,7 +514,7 @@ function MissaoCard({
                     {membrosConcluidos.map((m) => (
                       <View key={m.usuario_id} style={styles.membroRow}>
                         <MaterialCommunityIcons name="check-circle" size={13} color={colors.status.active} />
-                        <Text style={styles.membroNome}>{m.nome}</Text>
+                        <Text style={[styles.membroNome, (concluida || encerrada) && styles.membroNomeDone]}>{m.nome}</Text>
                       </View>
                     ))}
                     {!isQualquer && membrosPendentes.map((m) => (
@@ -782,8 +788,11 @@ const styles = StyleSheet.create({
   missaoTitulo: { fontSize: 14, fontWeight: '600', color: colors.text.primary, flex: 1 },
   missaoTituloDone: { color: colors.text.muted, textDecorationLine: 'line-through' },
   missaoDesc: { fontSize: 13, color: colors.text.secondary, lineHeight: 18, marginLeft: 26 },
+  missaoDescDone: { color: colors.text.muted },
   missaoMeta: { fontSize: 12, color: colors.text.muted, flex: 1 },
+  missaoMetaDone: { opacity: 0.75 },
   missaoHelperText: { fontSize: 11, color: colors.text.muted, marginLeft: 26 },
+  missaoHelperTextDone: { opacity: 0.7 },
 
   tipoBadge: {
     backgroundColor: 'rgba(245,166,35,0.15)',
@@ -818,6 +827,7 @@ const styles = StyleSheet.create({
   membrosList: { marginLeft: 26, marginTop: spacing.xs, gap: spacing.xs },
   membroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   membroNome: { fontSize: 12, color: colors.text.secondary },
+  membroNomeDone: { color: colors.text.muted },
   membroNomePendente: { color: colors.text.muted },
   statusBadge: {
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
@@ -825,6 +835,7 @@ const styles = StyleSheet.create({
   statusAtiva:   { backgroundColor: 'rgba(200,16,46,0.15)' },
   statusDone:    { backgroundColor: 'rgba(0,200,81,0.12)' },
   statusExec:    { backgroundColor: 'rgba(245,166,35,0.18)' },
+  statusEncerrada: { backgroundColor: 'rgba(255,255,255,0.08)' },
   statusVencida: { backgroundColor: 'rgba(200,16,46,0.25)' },
   statusText:    { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.text.primary },
   prazoRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 26, marginTop: 2 },
