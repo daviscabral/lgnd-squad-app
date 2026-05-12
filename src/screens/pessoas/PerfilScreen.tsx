@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import * as Sentry from '@sentry/react-native';
 import {
   View,
   Text,
@@ -12,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/store/auth.store';
@@ -240,21 +242,55 @@ export function PerfilScreen() {
     return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
   })();
 
-  const handlePickFoto = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ['image/*'],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (result.canceled || !result.assets?.[0]) return;
-      const asset = result.assets[0];
-      setUploadingFoto(true);
-      const updated = await meService.uploadFoto(
-        asset.uri,
-        asset.name ?? 'foto.jpg',
-        asset.mimeType ?? 'image/jpeg',
+  const pickFromSource = (): Promise<'gallery' | 'files' | null> =>
+    new Promise((resolve) => {
+      Alert.alert(
+        t('profile.pick_source_title'),
+        undefined,
+        [
+          { text: t('profile.pick_source_gallery'), onPress: () => resolve('gallery') },
+          { text: t('profile.pick_source_files'), onPress: () => resolve('files') },
+          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
+        ],
       );
+    });
+
+  const handlePickFoto = async () => {
+    const source = await pickFromSource();
+    if (!source) return;
+
+    try {
+      let uri: string;
+      let name: string;
+      let mimeType: string;
+
+      if (source === 'gallery') {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+          allowsEditing: false,
+          copyToCacheDirectory: true,
+        });
+        if (result.canceled || !result.assets?.[0]) return;
+        const asset = result.assets[0];
+        uri = asset.uri;
+        name = asset.fileName ?? 'foto.jpg';
+        mimeType = asset.mimeType ?? 'image/jpeg';
+      } else {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: ['image/*'],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+        if (result.canceled || !result.assets?.[0]) return;
+        const asset = result.assets[0];
+        uri = asset.uri;
+        name = asset.name ?? 'foto.jpg';
+        mimeType = asset.mimeType ?? 'image/jpeg';
+      }
+
+      setUploadingFoto(true);
+      const updated = await meService.uploadFoto(uri, name, mimeType);
       await syncUser(updated);
     } catch (error: any) {
       Alert.alert(t('common.error'), error?.response?.data?.error?.message ?? t('profile.photo_error'));
@@ -297,29 +333,60 @@ export function PerfilScreen() {
   ) => {
     if (!participant) return;
 
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'image/*'],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
+    const source = await pickFromSource();
+    if (!source) return;
 
-      if (result.canceled || !result.assets?.[0]) {
-        return;
+    try {
+      let uri: string;
+      let name: string;
+      let mimeType: string | undefined;
+
+      if (source === 'gallery') {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.9,
+          allowsEditing: false,
+          copyToCacheDirectory: true,
+        });
+        if (result.canceled || !result.assets?.[0]) return;
+        const asset = result.assets[0];
+        uri = asset.uri;
+        name = asset.fileName ?? `${tipo}.jpg`;
+        mimeType = asset.mimeType ?? 'image/jpeg';
+      } else {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: ['application/pdf', 'image/*'],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+        if (result.canceled || !result.assets?.[0]) return;
+        const asset = result.assets[0];
+        uri = asset.uri;
+        name = asset.name ?? `${tipo}.pdf`;
+        mimeType = asset.mimeType ?? undefined;
       }
 
-      const asset = result.assets[0];
       setUploadingType(tipo);
       const updated = await meService.uploadDocumento({
         tipo,
         evento_id: eventoId ?? undefined,
-        uri: asset.uri,
-        name: asset.name ?? `${tipo}.pdf`,
-        mimeType: asset.mimeType ?? undefined,
+        uri,
+        name,
+        mimeType,
       });
       await syncUser(updated);
       Alert.alert(t('profile.upload_success_title'), t('profile.upload_success_message'));
     } catch (error: any) {
+      Sentry.withScope((scope) => {
+        scope.setTag('feature', 'document_upload');
+        scope.setContext('upload', {
+          tipo,
+          evento_id: eventoId ?? null,
+          http_status: error?.response?.status ?? null,
+          server_code: error?.response?.data?.error?.code ?? null,
+        });
+        Sentry.captureException(error);
+      });
       Alert.alert(t('profile.upload_error_title'), error?.response?.data?.error?.message ?? t('profile.upload_error_generic'));
     } finally {
       setUploadingType(null);

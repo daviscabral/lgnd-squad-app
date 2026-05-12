@@ -164,6 +164,9 @@ const en_US = {
   'profile.upload_error_title': 'Upload error',
   'profile.upload_error_generic': 'Could not upload the file.',
   'profile.photo_error': 'Could not upload the photo.',
+  'profile.pick_source_title': 'Where do you want to pick from?',
+  'profile.pick_source_gallery': 'Photo gallery',
+  'profile.pick_source_files': 'Files',
   'profile.field_language': 'Language',
 
   // ── Check-in ─────────────────────────────────────────────────────────────

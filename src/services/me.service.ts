@@ -210,7 +210,15 @@ export const meService = {
       type: payload.mimeType ?? 'application/octet-stream',
     } as any);
 
-    const { data } = await api.post<{ ok: boolean; data: { user: AuthUser } }>('/me/documentos/upload', formData);
+    const { data } = await api.post<{ ok: boolean; data: { user: AuthUser } }>(
+      '/me/documentos/upload',
+      formData,
+      {
+        timeout: 60_000,
+        // Prevent Axios from serializing FormData as JSON on React Native Android
+        transformRequest: [(d) => d],
+      },
+    );
     return data.data.user;
   },
 

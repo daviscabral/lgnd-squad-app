@@ -164,6 +164,9 @@ const es_ES = {
   'profile.upload_error_title': 'Error al subir',
   'profile.upload_error_generic': 'No se pudo subir el archivo.',
   'profile.photo_error': 'No se pudo subir la foto.',
+  'profile.pick_source_title': '¿De dónde deseas obtener?',
+  'profile.pick_source_gallery': 'Galería de fotos',
+  'profile.pick_source_files': 'Archivos',
   'profile.field_language': 'Idioma',
 
   // ── Check-in ─────────────────────────────────────────────────────────────

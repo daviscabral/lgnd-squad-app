@@ -18,9 +18,10 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  // For FormData, remove Content-Type so the native runtime sets it with the correct boundary
+  // For FormData, remove Content-Type so the native runtime sets it with the correct boundary.
+  // Use AxiosHeaders.delete() — the delete operator does not work on AxiosHeaders in Axios 1.x.
   if (config.data instanceof FormData) {
-    delete config.headers['Content-Type'];
+    config.headers.delete('Content-Type');
   }
   return config;
 });

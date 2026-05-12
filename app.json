@@ -3,8 +3,8 @@
     "name": "LGND Squad",
     "owner": "lgnd-squad",
     "slug": "lgnd-squad-app",
-    "version": "1.0.13",
-    "orientation": "portrait",
+    "version": "1.0.15",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -13,7 +13,7 @@
       "backgroundColor": "#0D0D1A"
     },
     "ios": {
-      "buildNumber": "13",
+      "buildNumber": "14",
       "supportsTablet": false,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "versionCode": 13,
+      "versionCode": 15,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0D1A"

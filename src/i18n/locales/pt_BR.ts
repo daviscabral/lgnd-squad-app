@@ -164,6 +164,9 @@ const pt_BR = {
   'profile.upload_error_title': 'Erro no upload',
   'profile.upload_error_generic': 'Não foi possível enviar o arquivo.',
   'profile.photo_error': 'Não foi possível enviar a foto.',
+  'profile.pick_source_title': 'De onde deseja buscar?',
+  'profile.pick_source_gallery': 'Galeria de fotos',
+  'profile.pick_source_files': 'Arquivos',
   'profile.field_language': 'Idioma',
 
   // ── Check-in ─────────────────────────────────────────────────────────────
