@@ -32,7 +32,9 @@ export function MissoesScreen() {
   const [observacoes, setObservacoes] = useState('');
   const [selectedManagerEquipeId, setSelectedManagerEquipeId] = useState<number | null>(null);
   const [selectedParticipantId, setSelectedParticipantId] = useState<number | null>(null);
+  const [participantSearch, setParticipantSearch] = useState('');
   const [selectedManagerTurnoId, setSelectedManagerTurnoId] = useState<number | null>(null);
+  const [managerTurnoDropdownOpen, setManagerTurnoDropdownOpen] = useState(false);
   const [managerMissionTitle, setManagerMissionTitle] = useState('');
   const [managerMissionDescription, setManagerMissionDescription] = useState('');
   const [managerMissionType, setManagerMissionType] = useState<'TODOS' | 'QUALQUER'>('TODOS');
@@ -170,6 +172,50 @@ export function MissoesScreen() {
 
     setSelectedManagerEquipeId((current) => current ?? managementData.selected_equipe_id ?? null);
   }, [managementData?.selected_equipe_id]);
+
+  useEffect(() => {
+    if (!managementData || !selectedParticipantId) {
+      return;
+    }
+
+    const selectedParticipant = managementData.participantes.find(
+      (participant) => participant.usuario_id === selectedParticipantId,
+    );
+
+    if (!selectedParticipant) {
+      setSelectedParticipantId(null);
+      setParticipantSearch('');
+    }
+  }, [managementData, selectedParticipantId]);
+
+  const deferredParticipantSearch = React.useDeferredValue(participantSearch.trim().toLowerCase());
+  const selectedParticipant = managementData?.participantes.find(
+    (participant) => participant.usuario_id === selectedParticipantId,
+  ) ?? null;
+  const selectedManagerTurno = managementData?.turnos.find(
+    (turno) => turno.id === selectedManagerTurnoId,
+  ) ?? null;
+  const filteredParticipants = deferredParticipantSearch.length === 0
+    ? []
+    : managementData?.participantes
+      .filter((participant) => {
+        if (participant.usuario_id === selectedParticipantId) {
+          return false;
+        }
+
+        const haystack = [
+          participant.nome,
+          participant.funcao,
+          participant.equipe_nome,
+          participant.turno_nome,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        return haystack.includes(deferredParticipantSearch);
+      })
+      .slice(0, 8) ?? [];
 
   return (
     <View style={styles.flex}>
@@ -327,49 +373,112 @@ export function MissoesScreen() {
 
             <Card style={styles.joinCard}>
               <Text style={styles.joinLabel}>Atribuições</Text>
-              <View style={styles.choiceList}>
-                {managementData.participantes.map((participant) => (
-                  <TouchableOpacity
-                    key={participant.usuario_id}
-                    onPress={() => setSelectedParticipantId(participant.usuario_id)}
-                    style={[
-                      styles.choiceChip,
-                      selectedParticipantId === participant.usuario_id && styles.choiceChipActive,
-                    ]}
-                  >
-                    <Text style={[
-                      styles.choiceChipText,
-                      selectedParticipantId === participant.usuario_id && styles.choiceChipTextActive,
-                    ]}
-                    >
-                      {participant.nome}
+              <Input
+                label="Servidor"
+                value={participantSearch}
+                onChangeText={(value) => {
+                  setParticipantSearch(value);
+                  if (selectedParticipantId) {
+                    setSelectedParticipantId(null);
+                  }
+                }}
+                placeholder="Busque por nome, função, equipe ou turno"
+                autoCapitalize="words"
+                autoCorrect={false}
+              />
+              {!!selectedParticipant && (
+                <View style={styles.selectedParticipantCard}>
+                  <View style={styles.selectedParticipantContent}>
+                    <Text style={styles.managerRowTitle}>{selectedParticipant.nome}</Text>
+                    <Text style={styles.managerRowMeta}>
+                      {selectedParticipant.funcao || 'Sem função'}
+                      {selectedParticipant.equipe_nome ? ` • ${selectedParticipant.equipe_nome}` : ''}
+                      {selectedParticipant.turno_nome ? ` • ${selectedParticipant.turno_nome}` : ''}
                     </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSelectedParticipantId(null);
+                      setParticipantSearch('');
+                    }}
+                    style={styles.selectedParticipantClear}
+                  >
+                    <MaterialCommunityIcons name="close-circle-outline" size={20} color={colors.text.muted} />
                   </TouchableOpacity>
-                ))}
-              </View>
+                </View>
+              )}
+              {!!filteredParticipants.length && (
+                <View style={styles.autocompleteList}>
+                  {filteredParticipants.map((participant, index) => (
+                    <TouchableOpacity
+                      key={participant.usuario_id}
+                      onPress={() => {
+                        setSelectedParticipantId(participant.usuario_id);
+                        setParticipantSearch('');
+                      }}
+                      style={[
+                        styles.autocompleteOption,
+                        index === 0 && styles.autocompleteOptionFirst,
+                      ]}
+                    >
+                      <Text style={styles.autocompleteOptionTitle}>{participant.nome}</Text>
+                      <Text style={styles.autocompleteOptionMeta}>
+                        {participant.funcao || 'Sem função'}
+                        {participant.equipe_nome ? ` • ${participant.equipe_nome}` : ''}
+                        {participant.turno_nome ? ` • ${participant.turno_nome}` : ''}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+              {participantSearch.trim().length > 0 && !filteredParticipants.length && !selectedParticipant && (
+                <Text style={styles.autocompleteEmpty}>Nenhum servidor encontrado.</Text>
+              )}
               {!!managementData.turnos.length && (
                 <>
                   <Text style={styles.joinLabel}>Turno</Text>
-                  <View style={styles.choiceList}>
-                    {managementData.turnos.map((turno) => (
+                  <TouchableOpacity
+                    style={styles.dropdownTrigger}
+                    activeOpacity={0.8}
+                    onPress={() => setManagerTurnoDropdownOpen((open) => !open)}
+                  >
+                    <Text style={[
+                      styles.dropdownTriggerText,
+                      !selectedManagerTurno && styles.dropdownTriggerPlaceholder,
+                    ]}>
+                      {selectedManagerTurno?.nome ?? 'Sem turno'}
+                    </Text>
+                    <MaterialCommunityIcons
+                      name={managerTurnoDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={colors.text.muted}
+                    />
+                  </TouchableOpacity>
+                  {managerTurnoDropdownOpen && (
+                    <View style={styles.autocompleteList}>
                       <TouchableOpacity
-                        key={turno.id}
-                        onPress={() => setSelectedManagerTurnoId(selectedManagerTurnoId === turno.id ? null : turno.id)}
-                        style={[
-                          styles.choiceChip,
-                          selectedManagerTurnoId === turno.id && styles.choiceChipActive,
-                        ]}
+                        onPress={() => {
+                          setSelectedManagerTurnoId(null);
+                          setManagerTurnoDropdownOpen(false);
+                        }}
+                        style={[styles.autocompleteOption, styles.autocompleteOptionFirst]}
                       >
-                        <Text style={[
-                          styles.choiceChipText,
-                          selectedManagerTurnoId === turno.id && styles.choiceChipTextActive,
-                        ]}
-                        >
-                          {turno.nome}
-                        </Text>
+                        <Text style={styles.autocompleteOptionTitle}>Sem turno</Text>
                       </TouchableOpacity>
-                    ))}
-                  </View>
+                      {managementData.turnos.map((turno) => (
+                        <TouchableOpacity
+                          key={turno.id}
+                          onPress={() => {
+                            setSelectedManagerTurnoId(turno.id);
+                            setManagerTurnoDropdownOpen(false);
+                          }}
+                          style={styles.autocompleteOption}
+                        >
+                          <Text style={styles.autocompleteOptionTitle}>{turno.nome}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
                 </>
               )}
               <Button
@@ -387,6 +496,10 @@ export function MissoesScreen() {
                 }}
                 disabled={!selectedManagerEquipeId || !selectedParticipantId || managementAction.isPending}
               />
+              <Text style={styles.joinLabel}>Membros da equipe</Text>
+              {!managementData.alocacoes.length && (
+                <Text style={styles.autocompleteEmpty}>Nenhum membro alocado nesta equipe.</Text>
+              )}
               {!!managementData.alocacoes.length && managementData.alocacoes.map((allocation) => (
                 <View key={allocation.usuario_id} style={styles.managerRow}>
                   <View style={styles.managerRowContent}>
@@ -396,12 +509,25 @@ export function MissoesScreen() {
                   <TouchableOpacity
                     onPress={() => {
                       if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
-                      managementAction.mutate({
-                        action: 'remove_alocacao',
-                        evento_id: eventoAtivo.id,
-                        equipe_id: selectedManagerEquipeId,
-                        usuario_id: allocation.usuario_id,
-                      });
+                      Alert.alert(
+                        'Remover membro',
+                        `Deseja remover ${allocation.nome} desta equipe?`,
+                        [
+                          { text: 'Cancelar', style: 'cancel' },
+                          {
+                            text: 'Remover',
+                            style: 'destructive',
+                            onPress: () => {
+                              managementAction.mutate({
+                                action: 'remove_alocacao',
+                                evento_id: eventoAtivo.id,
+                                equipe_id: selectedManagerEquipeId,
+                                usuario_id: allocation.usuario_id,
+                              });
+                            },
+                          },
+                        ],
+                      );
                     }}
                   >
                     <MaterialCommunityIcons name="account-remove-outline" size={20} color={colors.status.critical} />
@@ -1064,6 +1190,76 @@ const styles = StyleSheet.create({
   managerRowContent: { flex: 1, gap: 2 },
   managerRowTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
   managerRowMeta: { fontSize: 12, color: colors.text.secondary, lineHeight: 17 },
+  selectedParticipantCard: {
+    marginTop: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.background.surface,
+  },
+  selectedParticipantContent: { flex: 1, gap: 2 },
+  selectedParticipantClear: { padding: spacing.xs },
+  dropdownTrigger: {
+    marginTop: spacing.xs,
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.background.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  dropdownTriggerText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  dropdownTriggerPlaceholder: {
+    color: colors.text.muted,
+  },
+  autocompleteList: {
+    marginTop: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.background.surface,
+  },
+  autocompleteOption: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  autocompleteOptionFirst: {
+    borderTopWidth: 0,
+  },
+  autocompleteOptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  autocompleteOptionMeta: {
+    marginTop: 2,
+    fontSize: 12,
+    color: colors.text.muted,
+  },
+  autocompleteEmpty: {
+    marginTop: spacing.xs,
+    fontSize: 12,
+    color: colors.text.muted,
+  },
   managerBlock: {
     gap: spacing.xs,
     borderTopWidth: 1,

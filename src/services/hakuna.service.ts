@@ -22,6 +22,16 @@ export type ApiProntuario = {
   atendimentos?: ApiAtendimento[];
 };
 
+export type ApiHakunaUser = {
+  usuario_id: number;
+  nome: string;
+  cpf: string | null;
+  email: string | null;
+  telefone: string | null;
+  nascimento: string | null;
+  prontuario_id: number | null;
+};
+
 export type ApiAtendimento = {
   id: number;
   prontuario_id: number;
@@ -57,6 +67,7 @@ export type ApiEvento = {
 
 export type SyncPack = {
   people: ApiProntuario[];
+  users: ApiHakunaUser[];
   exercicios: ApiExercicio[];
   eventos: ApiEvento[];
   synced_at: number;
@@ -78,10 +89,43 @@ export type SyncVisit = {
   created_at: string;
 };
 
+export type SyncProntuario = {
+  local_id: string;
+  local_prontuario_id: number;
+  remote_id: number | null;
+  usuario_id: number;
+  fields: {
+    tipo_sanguineo?: string;
+    emerg_nome?: string;
+    emerg_tel?: string;
+    esposa_nome?: string;
+    esposa_tel?: string;
+    plano_nome?: string;
+    plano_numero?: string;
+    sus_numero?: string;
+  };
+  medical: Record<string, unknown> | null;
+  updated_at: string;
+};
+
 export type SyncResult = {
-  saved: number;
-  skipped: number;
-  errors: string[];
+  prontuarios?: {
+    saved: number;
+    skipped: number;
+    errors: string[];
+    mappings: Array<{
+      local_id: string;
+      local_prontuario_id: number;
+      server_id: number;
+      usuario_id: number;
+      prontuario: ApiProntuario;
+    }>;
+  };
+  visits?: {
+    saved: number;
+    skipped: number;
+    errors: string[];
+  };
 };
 
 export type FireDocumentReviewStatus = 'todos' | 'pendente' | 'valido' | 'invalido';
@@ -94,7 +138,7 @@ export type FireDocumentReviewRow = {
   evento_id: number | null;
   tipo: FireDocumentReviewType;
   status: Exclude<FireDocumentReviewStatus, 'todos'>;
-  arquivo_path: string;
+  arquivo_path: string | null;
   validade_ate: string | null;
   observacoes: string | null;
   validado_em: string | null;
@@ -148,10 +192,10 @@ export async function searchProntuarios(q: string): Promise<ApiProntuario[]> {
   return data.data.results;
 }
 
-export async function pushSync(visits: SyncVisit[]): Promise<SyncResult> {
+export async function pushSync(payload: { visits?: SyncVisit[]; prontuarios?: SyncProntuario[] }): Promise<SyncResult> {
   const { data } = await api.post<{ ok: boolean; data: SyncResult }>(
     '/hakuna/sync',
-    { visits },
+    payload,
   );
   return data.data;
 }
@@ -175,6 +219,36 @@ export async function fetchFireDocument(id: number): Promise<FireDocumentReviewR
     { params: { id } },
   );
   return data.data.documento;
+}
+
+export type ApiUserSearchResult = ApiHakunaUser;
+
+export type CreateProntuarioPayload = {
+  usuario_id: number;
+  tipo_sanguineo?: string;
+  emerg_nome?: string;
+  emerg_tel?: string;
+  esposa_nome?: string;
+  esposa_tel?: string;
+  plano_nome?: string;
+  plano_numero?: string;
+  sus_numero?: string;
+};
+
+export async function searchUsers(q: string): Promise<ApiUserSearchResult[]> {
+  const { data } = await api.get<{ ok: boolean; data: { results: ApiUserSearchResult[] } }>(
+    '/hakuna/users/search',
+    { params: { q } },
+  );
+  return data.data.results;
+}
+
+export async function createProntuario(payload: CreateProntuarioPayload): Promise<ApiProntuario> {
+  const { data } = await api.post<{ ok: boolean; data: { prontuario: ApiProntuario } }>(
+    '/hakuna/prontuario',
+    payload,
+  );
+  return data.data.prontuario;
 }
 
 export async function reviewFireDocument(payload: {

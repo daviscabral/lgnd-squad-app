@@ -117,8 +117,17 @@ export function HakunaListScreen({ navigation }: Props) {
             </Text>
           </View>
         }
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
       />
+
+      <TouchableOpacity
+        style={[styles.fab, { bottom: insets.bottom + spacing.md }]}
+        onPress={() => navigation.navigate('HakunaCreateProntuario')}
+        activeOpacity={0.85}
+      >
+        <MaterialCommunityIcons name="plus" size={22} color={colors.text.primary} />
+        <Text style={styles.fabText}>Criar prontuário</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -160,4 +169,22 @@ const styles = StyleSheet.create({
 
   empty: { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.md },
   emptyText: { fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20 },
+
+  fab: {
+    position: 'absolute',
+    right: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.brand.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  fabText: { fontSize: 14, fontWeight: '600', color: colors.text.primary },
 });

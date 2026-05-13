@@ -91,7 +91,7 @@ export function canAccessFire(user: AuthUser | null): boolean {
 
 export function canAccessHakuna(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
-  return roles.some((role) => ['superadmin', 'admin', 'admin_fire', 'hakuna'].includes(role));
+  return roles.some((role) => ['superadmin', 'hakuna'].includes(role));
 }
 
 export function canAccessLoja(user: AuthUser | null): boolean {

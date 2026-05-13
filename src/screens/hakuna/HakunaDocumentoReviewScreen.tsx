@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { API_URL } from '@/config/api';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { Card } from '@/components/ui/Card';
@@ -49,14 +50,44 @@ function fileUrl(path: string): string | null {
   const raw = path.trim();
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw)) return raw;
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const apiUrl = API_URL;
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
 }
 
 function isImageFile(path?: string | null): boolean {
   const raw = (path ?? '').toLowerCase();
-  return raw.endsWith('.jpg') || raw.endsWith('.jpeg') || raw.endsWith('.png') || raw.endsWith('.webp');
+  return raw.endsWith('.jpg')
+    || raw.endsWith('.jpeg')
+    || raw.endsWith('.png')
+    || raw.endsWith('.webp')
+    || raw.endsWith('.heic')
+    || raw.endsWith('.heif');
+}
+
+function extractErrorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const maybeError = error as {
+      response?: {
+        data?: {
+          error?: {
+            message?: string;
+          };
+        };
+      };
+      message?: string;
+    };
+    const apiMessage = maybeError.response?.data?.error?.message?.trim();
+    if (apiMessage) return apiMessage;
+    const message = maybeError.message?.trim();
+    if (message) return message;
+  }
+
+  if (typeof error === 'string' && error.trim()) {
+    return error.trim();
+  }
+
+  return 'Não foi possível salvar a validação.';
 }
 
 function sameDay(a: Date, b: Date): boolean {
@@ -127,8 +158,8 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
       Alert.alert('Validação salva', 'O documento foi atualizado com sucesso.');
       navigation.setOptions({ title: updated.nome?.trim() || 'Revisar documento' });
     },
-    onError: () => {
-      Alert.alert('Erro', 'Não foi possível salvar a validação.');
+    onError: (error) => {
+      Alert.alert('Erro', extractErrorMessage(error));
     },
   });
 
@@ -221,17 +252,15 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
                   <Image source={{ uri: arquivoUrl }} style={styles.previewImage} resizeMode="contain" />
                 </View>
               ) : null}
+              {!arquivoUrl ? (
+                <Text style={styles.fileUnavailable}>Arquivo não enviado ou indisponível para este documento.</Text>
+              ) : null}
               {!!arquivoUrl && (
                 <Button
                   label={arquivoIsImage ? 'Abrir imagem' : 'Abrir arquivo'}
                   variant="secondary"
                   onPress={async () => {
                     try {
-                      const supported = await Linking.canOpenURL(arquivoUrl);
-                      if (!supported) {
-                        Alert.alert('Arquivo indisponível', 'Não foi possível abrir o arquivo enviado.');
-                        return;
-                      }
                       await Linking.openURL(arquivoUrl);
                     } catch {
                       Alert.alert('Erro', 'Não foi possível abrir o arquivo enviado.');
@@ -404,6 +433,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   metaReview: { color: colors.text.secondary, fontSize: 13 },
+  fileUnavailable: { color: colors.text.secondary, fontSize: 13, marginTop: spacing.md },
   fileButton: { marginTop: spacing.md },
   previewWrap: {
     marginTop: spacing.md,

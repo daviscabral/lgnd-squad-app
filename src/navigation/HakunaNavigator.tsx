@@ -10,6 +10,7 @@ import { HakunaProntuarioScreen } from '@/screens/hakuna/HakunaProntuarioScreen'
 import { HakunaAtendimentoScreen } from '@/screens/hakuna/HakunaAtendimentoScreen';
 import { HakunaDocumentosScreen } from '@/screens/hakuna/HakunaDocumentosScreen';
 import { HakunaDocumentoReviewScreen } from '@/screens/hakuna/HakunaDocumentoReviewScreen';
+import { HakunaCreateProntuarioScreen } from '@/screens/hakuna/HakunaCreateProntuarioScreen';
 
 export type HakunaStackParamList = {
   HakunaSync: undefined;
@@ -19,6 +20,7 @@ export type HakunaStackParamList = {
   HakunaDocumentoReview: { documentId: number };
   HakunaProntuario: { prontuarioId: number };
   HakunaAtendimento: { prontuarioId: number };
+  HakunaCreateProntuario: { prontuarioId?: number } | undefined;
 };
 
 const Stack = createNativeStackNavigator<HakunaStackParamList>();
@@ -71,6 +73,11 @@ export function HakunaNavigator() {
         name="HakunaAtendimento"
         component={HakunaAtendimentoScreen}
         options={{ title: 'Registrar Atendimento' }}
+      />
+      <Stack.Screen
+        name="HakunaCreateProntuario"
+        component={HakunaCreateProntuarioScreen}
+        options={{ title: 'Criar Prontuário' }}
       />
     </Stack.Navigator>
   );

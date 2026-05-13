@@ -5,8 +5,8 @@
   "scripts": {
     "start": "expo start",
     "start:tunnel": "expo start --tunnel",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "EXPO_PUBLIC_API_URL_ANDROID=http://10.0.2.2:8080/api/v1 expo run:android",
+    "ios": "EXPO_PUBLIC_API_URL_IOS=http://localhost:8080/api/v1 expo run:ios",
     "lint": "eslint src --ext .ts,.tsx",
     "test": "node --import tsx --test"
   },

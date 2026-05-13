@@ -1,16 +1,110 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
+import { API_URL } from '@/config/api';
 import { useAuthStore } from '@/store/auth.store';
 import { useEventoStore } from '@/store/evento.store';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://borri.com.br/lgnd-squad/api/v1';
 
 export const api = axios.create({
   baseURL: API_URL,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
 });
+
+export class ApiRequestError extends Error {
+  response?: {
+    status: number;
+    data: any;
+  };
+
+  constructor(message: string, response?: { status: number; data: any }) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.response = response;
+  }
+}
+
+async function doFetchMultipart(
+  path: string,
+  formData: FormData,
+  token: string | null,
+  signal: AbortSignal,
+): Promise<{ ok: boolean; status: number; parsed: unknown }> {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: formData,
+    signal,
+  });
+
+  const text = await response.text();
+  let parsed: unknown = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    if (!response.ok) {
+      throw new ApiRequestError(
+        `Request failed with status ${response.status}`,
+        { status: response.status, data: text },
+      );
+    }
+  }
+
+  return { ok: response.ok, status: response.status, parsed };
+}
+
+export async function postMultipart<T>(
+  path: string,
+  formData: FormData,
+  options?: { timeoutMs?: number },
+): Promise<T> {
+  const timeoutMs = options?.timeoutMs ?? 60_000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    let token = await SecureStore.getItemAsync('access_token');
+    let { ok, status, parsed } = await doFetchMultipart(path, formData, token, controller.signal);
+
+    // Transparent JWT refresh — mirrors what the axios response interceptor does
+    if (status === 401) {
+      const refreshToken = await SecureStore.getItemAsync('refresh_token');
+      if (refreshToken) {
+        try {
+          const { data } = await axios.post(`${API_URL}/auth/refresh`, { refresh_token: refreshToken });
+          const newToken: string = data.data.access_token;
+          await SecureStore.setItemAsync('access_token', newToken);
+          token = newToken;
+          ({ ok, status, parsed } = await doFetchMultipart(path, formData, token, controller.signal));
+        } catch {
+          await SecureStore.deleteItemAsync('access_token');
+          await SecureStore.deleteItemAsync('refresh_token');
+          await SecureStore.deleteItemAsync('auth_user');
+          useAuthStore.setState({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false });
+          useEventoStore.setState({ eventoAtivo: null });
+        }
+      }
+    }
+
+    if (!ok) {
+      const p = parsed as any;
+      throw new ApiRequestError(
+        p?.error?.message ?? `Request failed with status ${status}`,
+        { status, data: parsed },
+      );
+    }
+
+    return parsed as T;
+  } catch (error) {
+    if (error instanceof ApiRequestError) throw error;
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new ApiRequestError('Request timed out');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 // ── Request interceptor: attach access token ──────────────────────
 api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {

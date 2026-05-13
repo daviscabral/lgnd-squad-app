@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, postMultipart } from './api';
 import { AuthUser } from '@/store/auth.store';
 
 export interface Alocacao {
@@ -194,7 +194,11 @@ export const meService = {
       name,
       type: mimeType ?? 'image/jpeg',
     } as any);
-    const { data } = await api.post<{ ok: boolean; data: AuthUser }>('/me/foto', formData);
+
+    const data = await postMultipart<{ ok: boolean; data: AuthUser }>(
+      '/me/foto',
+      formData,
+    );
     return data.data;
   },
 
@@ -204,20 +208,18 @@ export const meService = {
     if (payload.evento_id) {
       formData.append('evento_id', String(payload.evento_id));
     }
+    const ext = payload.name.split('.').pop()?.toLowerCase();
+    const fallbackMime = ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
     formData.append('arquivo', {
       uri: payload.uri,
       name: payload.name,
-      type: payload.mimeType ?? 'application/octet-stream',
+      type: payload.mimeType ?? fallbackMime,
     } as any);
 
-    const { data } = await api.post<{ ok: boolean; data: { user: AuthUser } }>(
+    const data = await postMultipart<{ ok: boolean; data: { user: AuthUser } }>(
       '/me/documentos/upload',
       formData,
-      {
-        timeout: 60_000,
-        // Prevent Axios from serializing FormData as JSON on React Native Android
-        transformRequest: [(d) => d],
-      },
+      { timeoutMs: 60_000 },
     );
     return data.data.user;
   },

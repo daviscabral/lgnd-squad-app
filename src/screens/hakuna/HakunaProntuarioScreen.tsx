@@ -178,6 +178,15 @@ export function HakunaProntuarioScreen({ navigation, route }: Props) {
         <RiskBanner risco={prontuario.risco} riscoLabel={prontuario.risco_label} imc={prontuario.imc} />
 
         <View style={styles.body}>
+          <TouchableOpacity
+            style={styles.editButton}
+            onPress={() => navigation.navigate('HakunaCreateProntuario', { prontuarioId })}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons name="file-document-edit-outline" size={18} color={colors.text.primary} />
+            <Text style={styles.editButtonText}>Editar prontuário</Text>
+          </TouchableOpacity>
+
           <Section title="Contatos de emergência">
             <InfoRow label="Contato" value={prontuario.emerg_nome} />
             <InfoRow label="Tel." value={prontuario.emerg_tel} />
@@ -271,6 +280,20 @@ const styles = StyleSheet.create({
   riskSub: { fontSize: 12, color: colors.text.secondary, marginTop: 2 },
 
   body: { padding: spacing.md },
+  editButton: {
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  editButtonText: { color: colors.text.primary, fontSize: 14, fontWeight: '700' },
   section: { marginBottom: spacing.lg },
   sectionTitle: {
     fontSize: 11,

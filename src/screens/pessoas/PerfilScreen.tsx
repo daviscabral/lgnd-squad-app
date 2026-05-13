@@ -16,6 +16,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { API_URL } from '@/config/api';
 import { useAuthStore } from '@/store/auth.store';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { api } from '@/services/api';
@@ -237,7 +238,7 @@ export function PerfilScreen() {
     const raw = (participant?.foto ?? '').trim();
     if (!raw) return null;
     if (/^https?:\/\//i.test(raw)) return raw;
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+    const apiUrl = API_URL;
     const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
     return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
   })();

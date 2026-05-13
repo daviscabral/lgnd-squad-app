@@ -14,6 +14,7 @@ import QRCode from 'react-native-qrcode-svg';
 
 import { useTranslation } from 'react-i18next';
 
+import { API_URL } from '@/config/api';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -76,7 +77,7 @@ function resolvePhotoUrl(path: string | undefined): string | null {
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw)) return raw;
 
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const apiUrl = API_URL;
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
 }

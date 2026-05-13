@@ -30,6 +30,8 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
 
     CREATE TABLE IF NOT EXISTS prontuarios (
       id           INTEGER PRIMARY KEY NOT NULL,
+      local_uuid   TEXT,
+      remote_id    INTEGER,
       usuario_id   INTEGER,
       nome         TEXT,
       cpf          TEXT,
@@ -47,7 +49,21 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       risco        TEXT,
       risco_label  TEXT,
       imc          REAL,
-      synced_at    INTEGER
+      synced_at    INTEGER,
+      sync_status  TEXT,
+      sync_error   TEXT,
+      updated_at_local TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS hakuna_users (
+      usuario_id    INTEGER PRIMARY KEY NOT NULL,
+      nome          TEXT,
+      cpf           TEXT,
+      email         TEXT,
+      telefone      TEXT,
+      nascimento    TEXT,
+      prontuario_id INTEGER,
+      synced_at     INTEGER
     );
 
     CREATE TABLE IF NOT EXISTS exercicios (
@@ -97,10 +113,26 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       hakuna_nome   TEXT,
       created_at    TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS prontuarios_queue (
+      local_id             TEXT PRIMARY KEY NOT NULL,
+      prontuario_local_id  INTEGER NOT NULL UNIQUE,
+      remote_id            INTEGER,
+      usuario_id           INTEGER NOT NULL,
+      payload_json         TEXT NOT NULL,
+      created_at           TEXT NOT NULL,
+      updated_at           TEXT NOT NULL,
+      synced               INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   // Migration for existing installs — silently ignored if columns already exist
   const migrations = [
+    'ALTER TABLE prontuarios ADD COLUMN local_uuid TEXT',
+    'ALTER TABLE prontuarios ADD COLUMN remote_id INTEGER',
+    'ALTER TABLE prontuarios ADD COLUMN sync_status TEXT',
+    'ALTER TABLE prontuarios ADD COLUMN sync_error TEXT',
+    'ALTER TABLE prontuarios ADD COLUMN updated_at_local TEXT',
     'ALTER TABLE atendimentos_queue ADD COLUMN evento_id INTEGER',
     'ALTER TABLE atendimentos_history ADD COLUMN evento_id INTEGER',
     'ALTER TABLE atendimentos_history ADD COLUMN evento_nome TEXT',
@@ -110,12 +142,22 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   for (const sql of migrations) {
     try { await db.execAsync(sql); } catch {}
   }
+
+  await db.execAsync(`
+    UPDATE prontuarios
+       SET remote_id = COALESCE(remote_id, id),
+           local_uuid = COALESCE(local_uuid, 'remote-' || id),
+           sync_status = COALESCE(sync_status, 'synced')
+     WHERE remote_id IS NULL OR local_uuid IS NULL OR sync_status IS NULL;
+  `);
 }
 
 // ── Prontuários ───────────────────────────────────────────────────
 
 export type LocalProntuario = {
   id: number;
+  local_uuid: string;
+  remote_id: number | null;
   usuario_id: number;
   nome: string;
   cpf: string;
@@ -134,34 +176,80 @@ export type LocalProntuario = {
   risco_label: string | null;
   imc: number | null;
   synced_at: number | null;
+  sync_status: string | null;
+  sync_error: string | null;
+  updated_at_local: string | null;
+};
+
+export type LocalHakunaUser = {
+  usuario_id: number;
+  nome: string;
+  cpf: string | null;
+  email: string | null;
+  telefone: string | null;
+  nascimento: string | null;
+  prontuario_id: number | null;
+  synced_at: number | null;
 };
 
 export type MedicalData = {
-  peso?: string;
-  altura?: string;
-  observacoes?: string;
-  hipertensao?: boolean; hipertensao_detalhe?: string;
-  diabetes?: boolean; diabetes_detalhe?: string;
-  cardiopatia?: boolean; cardiopatia_detalhe?: string;
-  asma?: boolean; asma_detalhe?: string;
-  epilepsia?: boolean; epilepsia_detalhe?: string;
-  alergias?: boolean; alergias_detalhe?: string;
-  cirurgias?: boolean; cirurgias_detalhe?: string;
-  medicamentos?: boolean; medicamentos_detalhe?: string;
-  outras?: boolean; outras_detalhe?: string;
+  peso?: string | null;
+  altura?: string | null;
+  observacoes?: string | null;
+  hipertensao?: boolean; hipertensao_detalhe?: string | null;
+  diabetes?: boolean; diabetes_detalhe?: string | null;
+  cardiopatia?: boolean; cardiopatia_detalhe?: string | null;
+  asma?: boolean; asma_detalhe?: string | null;
+  epilepsia?: boolean; epilepsia_detalhe?: string | null;
+  alergias?: boolean; alergias_detalhe?: string | null;
+  cirurgias?: boolean; cirurgias_detalhe?: string | null;
+  medicamentos?: boolean; medicamentos_detalhe?: string | null;
+  outras?: boolean; outras_detalhe?: string | null;
 };
 
 export async function upsertProntuario(db: SQLite.SQLiteDatabase, p: LocalProntuario): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO prontuarios
-      (id, usuario_id, nome, cpf, nascimento, telefone, tipo_sanguineo,
+      (id, local_uuid, remote_id, usuario_id, nome, cpf, nascimento, telefone, tipo_sanguineo,
        emerg_nome, emerg_tel, esposa_nome, esposa_tel, plano_nome, plano_numero,
-       sus_numero, medical_json, risco, risco_label, imc, synced_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       sus_numero, medical_json, risco, risco_label, imc, synced_at, sync_status, sync_error, updated_at_local)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
-      p.id, p.usuario_id, p.nome, p.cpf, p.nascimento, p.telefone, p.tipo_sanguineo,
+      p.id, p.local_uuid, p.remote_id, p.usuario_id, p.nome, p.cpf, p.nascimento, p.telefone, p.tipo_sanguineo,
       p.emerg_nome, p.emerg_tel, p.esposa_nome, p.esposa_tel, p.plano_nome, p.plano_numero,
-      p.sus_numero, p.medical_json, p.risco, p.risco_label, p.imc, p.synced_at,
+      p.sus_numero, p.medical_json, p.risco, p.risco_label, p.imc, p.synced_at, p.sync_status, p.sync_error, p.updated_at_local,
+    ],
+  );
+}
+
+export async function upsertRemoteProntuario(db: SQLite.SQLiteDatabase, p: LocalProntuario): Promise<void> {
+  const existing = await db.getFirstAsync<{ id: number; sync_status: string | null }>(
+    'SELECT id, sync_status FROM prontuarios WHERE remote_id = ? OR id = ? LIMIT 1',
+    [p.remote_id ?? p.id, p.id],
+  );
+
+  if (!existing) {
+    await upsertProntuario(db, p);
+    return;
+  }
+
+  if ((existing.sync_status ?? '').startsWith('pending')) {
+    await db.runAsync('UPDATE prontuarios SET synced_at = ? WHERE id = ?', [p.synced_at, existing.id]);
+    return;
+  }
+
+  await db.runAsync(
+    `UPDATE prontuarios
+        SET local_uuid = ?, remote_id = ?, usuario_id = ?, nome = ?, cpf = ?, nascimento = ?, telefone = ?,
+            tipo_sanguineo = ?, emerg_nome = ?, emerg_tel = ?, esposa_nome = ?, esposa_tel = ?, plano_nome = ?,
+            plano_numero = ?, sus_numero = ?, medical_json = ?, risco = ?, risco_label = ?, imc = ?, synced_at = ?,
+            sync_status = 'synced', sync_error = NULL
+      WHERE id = ?`,
+    [
+      p.local_uuid, p.remote_id, p.usuario_id, p.nome, p.cpf, p.nascimento, p.telefone,
+      p.tipo_sanguineo, p.emerg_nome, p.emerg_tel, p.esposa_nome, p.esposa_tel, p.plano_nome,
+      p.plano_numero, p.sus_numero, p.medical_json, p.risco, p.risco_label, p.imc, p.synced_at,
+      existing.id,
     ],
   );
 }
@@ -185,7 +273,44 @@ export async function getProntuarioById(db: SQLite.SQLiteDatabase, id: number): 
 }
 
 export async function clearProntuarios(db: SQLite.SQLiteDatabase): Promise<void> {
-  await db.runAsync('DELETE FROM prontuarios');
+  await db.runAsync(
+    `DELETE FROM prontuarios
+      WHERE (sync_status IS NULL OR sync_status = 'synced')
+        AND (remote_id IS NULL OR id = remote_id)`,
+  );
+}
+
+export async function upsertHakunaUser(db: SQLite.SQLiteDatabase, user: LocalHakunaUser): Promise<void> {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO hakuna_users
+      (usuario_id, nome, cpf, email, telefone, nascimento, prontuario_id, synced_at)
+     VALUES (?,?,?,?,?,?,?,?)`,
+    [
+      user.usuario_id, user.nome, user.cpf, user.email, user.telefone, user.nascimento, user.prontuario_id, user.synced_at,
+    ],
+  );
+}
+
+export async function clearHakunaUsers(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.runAsync('DELETE FROM hakuna_users');
+}
+
+export async function searchHakunaUsers(db: SQLite.SQLiteDatabase, q: string): Promise<LocalHakunaUser[]> {
+  const like = `%${q}%`;
+  return db.getAllAsync<LocalHakunaUser>(
+    `SELECT * FROM hakuna_users
+      WHERE nome LIKE ? OR cpf LIKE ? OR email LIKE ?
+      ORDER BY nome ASC`,
+    [like, like, like],
+  );
+}
+
+export async function getHakunaUserById(db: SQLite.SQLiteDatabase, usuarioId: number): Promise<LocalHakunaUser | null> {
+  return db.getFirstAsync<LocalHakunaUser>('SELECT * FROM hakuna_users WHERE usuario_id = ?', [usuarioId]);
+}
+
+export async function markHakunaUserHasProntuario(db: SQLite.SQLiteDatabase, usuarioId: number, prontuarioId: number | null): Promise<void> {
+  await db.runAsync('UPDATE hakuna_users SET prontuario_id = ? WHERE usuario_id = ?', [prontuarioId, usuarioId]);
 }
 
 // ── Exercícios ────────────────────────────────────────────────────
@@ -279,6 +404,17 @@ export type QueuedAtendimento = {
   synced: number;
 };
 
+export type QueuedProntuario = {
+  local_id: string;
+  prontuario_local_id: number;
+  remote_id: number | null;
+  usuario_id: number;
+  payload_json: string;
+  created_at: string;
+  updated_at: string;
+  synced: number;
+};
+
 export async function enqueueAtendimento(db: SQLite.SQLiteDatabase, a: QueuedAtendimento): Promise<void> {
   await db.runAsync(
     `INSERT INTO atendimentos_queue
@@ -292,6 +428,56 @@ export async function getPendingAtendimentos(db: SQLite.SQLiteDatabase): Promise
   return db.getAllAsync<QueuedAtendimento>(
     'SELECT * FROM atendimentos_queue WHERE synced = 0 ORDER BY created_at ASC',
   );
+}
+
+export async function enqueueProntuarioSync(db: SQLite.SQLiteDatabase, item: QueuedProntuario): Promise<void> {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO prontuarios_queue
+      (local_id, prontuario_local_id, remote_id, usuario_id, payload_json, created_at, updated_at, synced)
+     VALUES (?,?,?,?,?,?,?,0)`,
+    [
+      item.local_id,
+      item.prontuario_local_id,
+      item.remote_id,
+      item.usuario_id,
+      item.payload_json,
+      item.created_at,
+      item.updated_at,
+    ],
+  );
+}
+
+export async function getPendingProntuarios(db: SQLite.SQLiteDatabase): Promise<QueuedProntuario[]> {
+  return db.getAllAsync<QueuedProntuario>(
+    'SELECT * FROM prontuarios_queue WHERE synced = 0 ORDER BY updated_at ASC',
+  );
+}
+
+export async function markProntuarioSynced(
+  db: SQLite.SQLiteDatabase,
+  params: { localId: string; remoteId: number; syncedAt: number; prontuarioLocalId: number; updatedAtLocal?: string | null },
+): Promise<void> {
+  await db.runAsync('UPDATE prontuarios_queue SET synced = 1, remote_id = ? WHERE local_id = ?', [params.remoteId, params.localId]);
+  await db.runAsync(
+    `UPDATE prontuarios
+        SET remote_id = ?, synced_at = ?, sync_status = 'synced', sync_error = NULL, updated_at_local = ?
+      WHERE id = ?`,
+    [params.remoteId, params.syncedAt, params.updatedAtLocal ?? null, params.prontuarioLocalId],
+  );
+}
+
+export async function updateProntuarioSyncError(db: SQLite.SQLiteDatabase, prontuarioLocalId: number, message: string): Promise<void> {
+  await db.runAsync(
+    "UPDATE prontuarios SET sync_status = 'pending_error', sync_error = ? WHERE id = ?",
+    [message, prontuarioLocalId],
+  );
+}
+
+export async function getPendingProntuariosCount(db: SQLite.SQLiteDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) as count FROM prontuarios_queue WHERE synced = 0',
+  );
+  return row?.count ?? 0;
 }
 
 export async function markAtendimentoSynced(db: SQLite.SQLiteDatabase, localId: string): Promise<void> {

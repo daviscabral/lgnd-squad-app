@@ -93,7 +93,7 @@ export const lojaService = {
       type: params.comprovanteMimeType,
     } as any);
 
-    const { data } = await api.post('/loja/pedidos', form);
+    const { data } = await api.post('/loja/pedidos', form, { timeout: 60_000 });
     return data.data.pedido;
   },
 

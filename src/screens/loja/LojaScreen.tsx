@@ -17,6 +17,7 @@ import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 
+import { API_URL } from '@/config/api';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
@@ -67,7 +68,7 @@ function resolveAssetUrl(path: string | undefined): string | null {
   const raw = (path ?? '').trim();
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw)) return raw;
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
+  const apiUrl = API_URL;
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
 }
@@ -300,10 +301,12 @@ export function LojaScreen() {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
+    const mime = asset.mimeType ?? 'application/octet-stream';
+    const ext  = mime === 'application/pdf' ? '.pdf' : '.jpg';
     setComprovante({
       uri: asset.uri,
-      name: asset.name ?? 'comprovante',
-      mimeType: asset.mimeType ?? 'application/octet-stream',
+      name: asset.name ?? `comprovante${ext}`,
+      mimeType: mime,
     });
   }
 
@@ -348,8 +351,9 @@ export function LojaScreen() {
   }
 
   function updateQuantidade(produtoId: number, diff: number) {
+    const maxStock = produtos.find((p) => p.id === produtoId)?.quantidade ?? 999;
     setQuantidades((current) => {
-      const next = Math.max(0, (current[produtoId] ?? 0) + diff);
+      const next = Math.max(0, Math.min(maxStock, (current[produtoId] ?? 0) + diff));
       return { ...current, [produtoId]: next };
     });
   }
@@ -407,19 +411,28 @@ export function LojaScreen() {
                     <View style={styles.variantList}>
                       {grupo.variants.map((produto) => {
                         const qtd = quantidades[produto.id] ?? 0;
+                        const esgotado = produto.quantidade === 0;
+                        const atMax = qtd >= produto.quantidade;
                         return (
                           <View key={produto.id} style={styles.variantRow}>
                             <View style={styles.variantMeta}>
-                              <Text style={styles.variantSize}>
+                              <Text style={[styles.variantSize, esgotado && styles.textDisabled]}>
                                 {produto.tamanho === 'Tamanho unico' ? 'Único' : produto.tamanho}
                               </Text>
                               <Text style={styles.variantPrice}>{formatMoney(produto.preco)}</Text>
+                              {!esgotado && produto.quantidade <= 5 ? (
+                                <Text style={styles.stockWarning}>Apenas {produto.quantidade} disponível</Text>
+                              ) : null}
                             </View>
-                            <View style={styles.quantityRow}>
-                              <Button label="−" size="sm" variant="secondary" onPress={() => updateQuantidade(produto.id, -1)} />
-                              <Text style={styles.quantityValue}>{qtd}</Text>
-                              <Button label="+" size="sm" onPress={() => updateQuantidade(produto.id, 1)} />
-                            </View>
+                            {esgotado ? (
+                              <Text style={styles.stockEsgotado}>Esgotado</Text>
+                            ) : (
+                              <View style={styles.quantityRow}>
+                                <Button label="−" size="sm" variant="secondary" onPress={() => updateQuantidade(produto.id, -1)} />
+                                <Text style={styles.quantityValue}>{qtd}</Text>
+                                <Button label="+" size="sm" onPress={() => updateQuantidade(produto.id, 1)} disabled={atMax} />
+                              </View>
+                            )}
                           </View>
                         );
                       })}
@@ -816,6 +829,19 @@ const styles = StyleSheet.create({
   variantPrice: {
     color: colors.text.secondary,
     fontSize: 13,
+  },
+  stockWarning: {
+    color: '#f59e0b',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  stockEsgotado: {
+    color: colors.text.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  textDisabled: {
+    color: colors.text.muted,
   },
   productImage: {
     width: 72,
