@@ -27,7 +27,10 @@ export interface Missao {
   status_usuario: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
   equipe_nome: string;
   concluded_at: string | null;
+  inicio_at: string | null;
   prazo_at: string | null;
+  recorrente_id?: number | null;
+  competencia_data?: string | null;
   vencida: boolean;
   concluido_em_usuario: string | null;
   visualizada: boolean;
@@ -165,6 +168,20 @@ export interface MissionManagerMessage {
   equipe_nome: string;
 }
 
+export interface MissionRecurringTemplate {
+  id: number;
+  titulo: string;
+  descricao: string;
+  tipo_conclusao: 'TODOS' | 'QUALQUER';
+  inicio_hora: string;
+  prazo_hora: string | null;
+  data_inicio: string;
+  data_fim: string | null;
+  ativo: boolean;
+  equipe_id: number;
+  equipe_nome: string;
+}
+
 export interface MissionManagementState {
   can_manage: boolean;
   equipes: TeamOption[];
@@ -172,7 +189,8 @@ export interface MissionManagementState {
   selected_equipe_id: number | null;
   alocacoes: MissionManagerAllocation[];
   participantes: MissionManagerParticipant[];
-  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'tipo_conclusao' | 'prazo_at' | 'concluded_at' | 'equipe_nome'> & { equipe_id: number }>;
+  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data'> & { equipe_id: number }>;
+  recorrencias: MissionRecurringTemplate[];
   mensagens: MissionManagerMessage[];
 }
 

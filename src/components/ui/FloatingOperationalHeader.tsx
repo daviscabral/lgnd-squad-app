@@ -6,6 +6,7 @@ import { EventSelector } from '@/components/ui/EventSelector';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/auth.store';
 import { Evento } from '@/store/evento.store';
+import { useNetworkStore } from '@/store/network.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
@@ -30,6 +31,7 @@ export function FloatingOperationalHeader({
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const nomeCurto = user?.nome?.split(' ')[0] ?? 'Pessoa';
 
   const handleLogout = () => {
@@ -88,12 +90,18 @@ export function FloatingOperationalHeader({
             </View>
           )}
         </View>
+
+        {isOffline && (
+          <View style={styles.offlineBanner}>
+            <Text style={styles.offlineBannerText}>Sem internet. Exibindo dados em cache.</Text>
+          </View>
+        )}
       </View>
     </View>
   );
 }
 
-export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 92;
+export const FLOATING_OPERATIONAL_HEADER_HEIGHT = 118;
 
 const styles = StyleSheet.create({
   wrap: {
@@ -151,5 +159,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text.secondary,
     paddingLeft: 5,
+  },
+  offlineBanner: {
+    marginTop: 2,
+    marginLeft: 5,
+    alignSelf: 'flex-start',
+    backgroundColor: '#B3261E',
+    borderRadius: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+  },
+  offlineBannerText: {
+    color: '#FFF5F5',
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

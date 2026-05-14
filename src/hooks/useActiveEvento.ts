@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-import { useEventoStore } from '@/store/evento.store';
+import { readOperationalCache, writeOperationalCache } from '@/db/operationalCacheDb';
+import { Evento, useEventoStore } from '@/store/evento.store';
 import { eventoService } from '@/services/evento.service';
 
 export function useActiveEvento() {
@@ -14,6 +15,9 @@ export function useActiveEvento() {
     setEventosDisponiveis,
     restorePreferredEvento,
   } = useEventoStore();
+  const [cachedEventoAtivo, setCachedEventoAtivo] = useState<Evento | null>(null);
+  const [cachedEventosDisponiveis, setCachedEventosDisponiveis] = useState<Evento[]>([]);
+  const [cacheHydrated, setCacheHydrated] = useState(false);
 
   const eventoQuery = useQuery({
     queryKey: ['evento', 'ativo'],
@@ -28,26 +32,72 @@ export function useActiveEvento() {
   });
 
   useEffect(() => {
+    let mounted = true;
+
+    const hydrateCache = async () => {
+      const [activeCache, listCache] = await Promise.all([
+        readOperationalCache<Evento | null>('evento:ativo'),
+        readOperationalCache<Evento[]>('eventos:ativos'),
+      ]);
+
+      if (!mounted) {
+        return;
+      }
+
+      setCachedEventoAtivo(activeCache ?? null);
+      setCachedEventosDisponiveis(listCache ?? []);
+      setCacheHydrated(true);
+    };
+
+    void hydrateCache();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!preferredEventoLoaded) {
       void restorePreferredEvento();
     }
   }, [preferredEventoLoaded, restorePreferredEvento]);
 
   useEffect(() => {
-    if (eventosQuery.data !== undefined) {
-      setEventosDisponiveis(eventosQuery.data);
+    const liveEventos = eventosQuery.data;
+    if (liveEventos === undefined) {
+      return;
     }
+
+    setEventosDisponiveis(liveEventos);
+    setCachedEventosDisponiveis(liveEventos);
+    void writeOperationalCache('eventos:ativos', liveEventos);
   }, [eventosQuery.data, setEventosDisponiveis]);
 
   useEffect(() => {
-    const activeList = eventosQuery.data ?? [];
-    const resolvedActive = eventoQuery.data ?? null;
+    if (eventoQuery.data === undefined) {
+      return;
+    }
+
+    setCachedEventoAtivo(eventoQuery.data);
+    void writeOperationalCache('evento:ativo', eventoQuery.data);
+  }, [eventoQuery.data]);
+
+  useEffect(() => {
+    const activeList = eventosQuery.data ?? cachedEventosDisponiveis;
+    const resolvedActive = eventoQuery.data ?? cachedEventoAtivo ?? null;
     const currentSelectionStillAvailable = eventoAtivo && activeList.some((evento) => evento.id === eventoAtivo.id);
     const preferredEvent = preferredEventoId
       ? activeList.find((evento) => evento.id === preferredEventoId) ?? null
       : null;
 
     if (!activeList.length) {
+      if (resolvedActive) {
+        if (eventoAtivo?.id !== resolvedActive.id) {
+          void setEventoAtivo(resolvedActive);
+        }
+        return;
+      }
+
       if (eventoAtivo !== null) {
         void setEventoAtivo(null);
       }
@@ -73,12 +123,17 @@ export function useActiveEvento() {
     }
 
     void setEventoAtivo(activeList[0] ?? null);
-  }, [eventoAtivo, eventoQuery.data, eventosQuery.data, preferredEventoId, setEventoAtivo]);
+  }, [cachedEventoAtivo, cachedEventosDisponiveis, eventoAtivo, eventoQuery.data, eventosQuery.data, preferredEventoId, setEventoAtivo]);
+
+  const resolvedEventoAtivo = eventoAtivo ?? eventoQuery.data ?? cachedEventoAtivo ?? cachedEventosDisponiveis[0] ?? null;
+  const resolvedEventosDisponiveis = eventosDisponiveis.length
+    ? eventosDisponiveis
+    : (eventosQuery.data ?? cachedEventosDisponiveis);
 
   return {
-    eventoAtivo: eventoAtivo ?? eventoQuery.data ?? eventosQuery.data?.[0] ?? null,
-    eventosDisponiveis: eventosDisponiveis.length ? eventosDisponiveis : (eventosQuery.data ?? []),
-    isLoadingEvento: eventoQuery.isLoading || eventosQuery.isLoading,
+    eventoAtivo: resolvedEventoAtivo,
+    eventosDisponiveis: resolvedEventosDisponiveis,
+    isLoadingEvento: !cacheHydrated || ((eventoQuery.isLoading || eventosQuery.isLoading) && !resolvedEventoAtivo && resolvedEventosDisponiveis.length === 0),
     refetchEvento: async () => {
       await Promise.all([eventoQuery.refetch(), eventosQuery.refetch()]);
     },

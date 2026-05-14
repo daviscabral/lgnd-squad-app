@@ -19,7 +19,7 @@ export function NotificacoesScreen() {
   const insets = useSafeAreaInsets();
   const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
   const notifs = alerts;
-  const isLoading = missoesQuery.isLoading;
+  const isLoading = missoesQuery.isLoading && notifs.length === 0;
 
   return (
     <View style={styles.flex}>

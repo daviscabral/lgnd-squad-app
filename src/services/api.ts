@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '@/config/api';
 import { useAuthStore } from '@/store/auth.store';
 import { useEventoStore } from '@/store/evento.store';
+import { useNetworkStore } from '@/store/network.store';
 
 export const api = axios.create({
   baseURL: API_URL,
@@ -24,6 +25,34 @@ export class ApiRequestError extends Error {
   }
 }
 
+function markOnline() {
+  useNetworkStore.getState().markOnline();
+}
+
+function markOffline() {
+  useNetworkStore.getState().markOffline();
+}
+
+function isConnectivityFailure(error: unknown): boolean {
+  if (error instanceof ApiRequestError) {
+    return !error.response;
+  }
+
+  if (axios.isAxiosError(error)) {
+    return !error.response;
+  }
+
+  if (error instanceof TypeError) {
+    return true;
+  }
+
+  if (error instanceof Error) {
+    return error.name === 'AbortError';
+  }
+
+  return false;
+}
+
 async function doFetchMultipart(
   path: string,
   formData: FormData,
@@ -36,6 +65,7 @@ async function doFetchMultipart(
     body: formData,
     signal,
   });
+  markOnline();
 
   const text = await response.text();
   let parsed: unknown = null;
@@ -96,6 +126,9 @@ export async function postMultipart<T>(
 
     return parsed as T;
   } catch (error) {
+    if (isConnectivityFailure(error)) {
+      markOffline();
+    }
     if (error instanceof ApiRequestError) throw error;
     if (error instanceof Error && error.name === 'AbortError') {
       throw new ApiRequestError('Request timed out');
@@ -136,8 +169,17 @@ function processQueue(error: unknown, token: string | null) {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    markOnline();
+    return response;
+  },
   async (error: AxiosError) => {
+    if (error.response) {
+      markOnline();
+    } else {
+      markOffline();
+    }
+
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
     const isAuthEndpoint = originalRequest.url?.includes('/auth/');

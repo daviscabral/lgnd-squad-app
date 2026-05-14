@@ -1,10 +1,12 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
+import { readOperationalCache, writeOperationalCache } from '@/db/operationalCacheDb';
 import { useActiveEvento } from '@/hooks/useActiveEvento';
 import { meService, Missao, AlocacoesResponse, MissionJoinState, MissionNotification } from '@/services/me.service';
 import { checkinService } from '@/services/checkin.service';
 import { useEventoStore } from '@/store/evento.store';
+import { useNetworkStore } from '@/store/network.store';
 
 export interface OperationalAlert {
   id: string;
@@ -148,6 +150,11 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     withNotifications = false,
   } = options;
   const { eventoAtivo, eventosDisponiveis, isLoadingEvento, refetchEvento, selectEventoAtivo } = useActiveEvento();
+  const isOffline = useNetworkStore((state) => state.isOffline);
+  const [cachedMissoes, setCachedMissoes] = useState<{ missoes: Missao[]; unread_count: number } | null>(null);
+  const [cachedAlocacoes, setCachedAlocacoes] = useState<AlocacoesResponse | null>(null);
+  const [cachedMissionJoin, setCachedMissionJoin] = useState<MissionJoinState | null>(null);
+  const [cachedNotifications, setCachedNotifications] = useState<{ notificacoes: MissionNotification[]; unread_count: number } | null>(null);
 
   const estadoQuery = useQuery({
     queryKey: ['checkin', 'estado', eventoAtivo?.id],
@@ -186,12 +193,90 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     refetchInterval: 30_000,
   });
 
-  const missoes = missoesQuery.data?.missoes ?? [];
-  const unreadMissionAssignmentsCount = missoesQuery.data?.unread_count ?? 0;
-  const alocacoes = alocacoesQuery.data ?? null;
-  const missionJoin = missionJoinQuery.data ?? null;
-  const missionNotifications = notificationsQuery.data?.notificacoes ?? [];
-  const unreadMissionNotificationCount = notificationsQuery.data?.unread_count ?? 0;
+  useEffect(() => {
+    if (!eventoAtivo?.id) {
+      setCachedMissoes(null);
+      setCachedAlocacoes(null);
+      setCachedMissionJoin(null);
+      setCachedNotifications(null);
+      return;
+    }
+
+    let mounted = true;
+
+    const hydrateCache = async () => {
+      const cacheReads: Array<Promise<unknown>> = [
+        withMissions ? readOperationalCache<{ missoes: Missao[]; unread_count: number }>(`missoes:${eventoAtivo.id}`) : Promise.resolve(null),
+        withAllocations ? readOperationalCache<AlocacoesResponse>(`alocacoes:${eventoAtivo.id}`) : Promise.resolve(null),
+        withMissionJoin ? readOperationalCache<MissionJoinState>(`ingresso-missao:${eventoAtivo.id}`) : Promise.resolve(null),
+        withNotifications ? readOperationalCache<{ notificacoes: MissionNotification[]; unread_count: number }>(`notificacoes:${eventoAtivo.id}`) : Promise.resolve(null),
+      ];
+
+      const [missoesCache, alocacoesCache, missionJoinCache, notificationsCache] = await Promise.all(cacheReads);
+
+      if (!mounted) {
+        return;
+      }
+
+      setCachedMissoes((missoesCache as { missoes: Missao[]; unread_count: number } | null) ?? null);
+      setCachedAlocacoes((alocacoesCache as AlocacoesResponse | null) ?? null);
+      setCachedMissionJoin((missionJoinCache as MissionJoinState | null) ?? null);
+      setCachedNotifications((notificationsCache as { notificacoes: MissionNotification[]; unread_count: number } | null) ?? null);
+    };
+
+    void hydrateCache();
+
+    return () => {
+      mounted = false;
+    };
+  }, [eventoAtivo?.id, withAllocations, withMissionJoin, withMissions, withNotifications]);
+
+  useEffect(() => {
+    if (!eventoAtivo?.id || !missoesQuery.data) {
+      return;
+    }
+
+    setCachedMissoes(missoesQuery.data);
+    void writeOperationalCache(`missoes:${eventoAtivo.id}`, missoesQuery.data);
+  }, [eventoAtivo?.id, missoesQuery.data]);
+
+  useEffect(() => {
+    if (!eventoAtivo?.id || !alocacoesQuery.data) {
+      return;
+    }
+
+    setCachedAlocacoes(alocacoesQuery.data);
+    void writeOperationalCache(`alocacoes:${eventoAtivo.id}`, alocacoesQuery.data);
+  }, [alocacoesQuery.data, eventoAtivo?.id]);
+
+  useEffect(() => {
+    if (!eventoAtivo?.id || !missionJoinQuery.data) {
+      return;
+    }
+
+    setCachedMissionJoin(missionJoinQuery.data);
+    void writeOperationalCache(`ingresso-missao:${eventoAtivo.id}`, missionJoinQuery.data);
+  }, [eventoAtivo?.id, missionJoinQuery.data]);
+
+  useEffect(() => {
+    if (!eventoAtivo?.id || !notificationsQuery.data) {
+      return;
+    }
+
+    setCachedNotifications(notificationsQuery.data);
+    void writeOperationalCache(`notificacoes:${eventoAtivo.id}`, notificationsQuery.data);
+  }, [eventoAtivo?.id, notificationsQuery.data]);
+
+  const resolvedMissoesData = missoesQuery.data ?? cachedMissoes;
+  const resolvedAlocacoesData = alocacoesQuery.data ?? cachedAlocacoes;
+  const resolvedMissionJoinData = missionJoinQuery.data ?? cachedMissionJoin;
+  const resolvedNotificationsData = notificationsQuery.data ?? cachedNotifications;
+  const missoes = resolvedMissoesData?.missoes ?? [];
+  const unreadMissionAssignmentsCount = resolvedMissoesData?.unread_count ?? 0;
+  const alocacoes = resolvedAlocacoesData ?? null;
+  const missionJoin = resolvedMissionJoinData ?? null;
+  const missionNotifications = resolvedNotificationsData?.notificacoes ?? [];
+  const unreadMissionNotificationCount = resolvedNotificationsData?.unread_count ?? 0;
   const { setCheckinCache, checkinEstadoCache, checkinFuncaoCache } = useEventoStore();
 
   const checkinEstadoLive = estadoQuery.data?.estado ?? null;
@@ -250,5 +335,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     pendingMissionCount: missoes.filter((missao) => missao.status === 'ATIVA' && missao.status_usuario !== 'CONCLUIDA').length,
     unreadMissionAssignmentsCount,
     unreadMissionNotificationCount,
+    isOffline,
+    hasCachedOperationalData: !!(resolvedMissoesData || resolvedAlocacoesData || resolvedMissionJoinData || resolvedNotificationsData),
   };
 }

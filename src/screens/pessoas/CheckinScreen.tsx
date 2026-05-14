@@ -22,6 +22,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAuthStore, hasRole } from '@/store/auth.store';
+import { useNetworkStore } from '@/store/network.store';
 
 type CheckinErrorPresentation = {
   title: string;
@@ -95,6 +96,7 @@ export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const isAdmin = hasRole(user, 'admin');
   const {
     eventoAtivo,
@@ -185,6 +187,11 @@ export function CheckinScreen() {
   });
 
   const handleCheckin = (tipo: CheckinTipo) => {
+    if (isOffline) {
+      Alert.alert('Sem internet', 'O app está offline. O check-in fica disponível apenas para leitura até a conexão voltar.');
+      return;
+    }
+
     Alert.alert(
       tipo === 'IN' ? t('checkin.register_in') : t('checkin.register_out'),
       eventoAtivo?.nome,
@@ -261,6 +268,7 @@ export function CheckinScreen() {
                 variant={funcao === 'participante' ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setFuncao('participante')}
+                disabled={isOffline}
                 style={styles.toggleBtn}
               />
               <Button
@@ -268,6 +276,7 @@ export function CheckinScreen() {
                 variant={funcao === 'servidor' ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setFuncao('servidor')}
+                disabled={isOffline}
                 style={styles.toggleBtn}
               />
             </View>
@@ -287,6 +296,7 @@ export function CheckinScreen() {
                 variant={comVeiculo ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setComVeiculo(true)}
+                disabled={isOffline}
                 style={styles.toggleBtn}
               />
               <Button
@@ -294,6 +304,7 @@ export function CheckinScreen() {
                 variant={!comVeiculo ? 'primary' : 'secondary'}
                 size="sm"
                 onPress={() => setComVeiculo(false)}
+                disabled={isOffline}
                 style={styles.toggleBtn}
               />
             </View>
@@ -308,7 +319,7 @@ export function CheckinScreen() {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={!checkinAvailability.canRegisterIn}
+            disabled={!checkinAvailability.canRegisterIn || isOffline}
             loading={mutation.isPending && mutation.variables === 'IN'}
             onPress={() => handleCheckin('IN')}
           />
@@ -320,7 +331,7 @@ export function CheckinScreen() {
               variant="danger"
               size="lg"
               fullWidth
-              disabled={!checkinAvailability.canRegisterOut}
+              disabled={!checkinAvailability.canRegisterOut || isOffline}
               loading={mutation.isPending && mutation.variables === 'OUT'}
               onPress={() => handleCheckin('OUT')}
             />

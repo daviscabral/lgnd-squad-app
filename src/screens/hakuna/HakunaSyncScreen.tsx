@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useHakunaStore } from '@/store/hakuna.store';
+import { useNetworkStore } from '@/store/network.store';
 import { type Evento } from '@/store/evento.store';
 import { EventSelector } from '@/components/ui/EventSelector';
 import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
@@ -39,6 +40,7 @@ function toSelectorEvento(ev: LocalEvento): Evento {
 
 export function HakunaSyncScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const {
     syncState,
     syncError,
@@ -70,11 +72,25 @@ export function HakunaSyncScreen({ navigation }: Props) {
   );
 
   async function handleDownload() {
+    if (isOffline) {
+      Alert.alert(
+        'Sem internet',
+        'O módulo Hakuna continua funcionando offline para consulta e registro local. A baixa da base depende de conexão.',
+      );
+      return;
+    }
     await download(0, selectedEventoId);
     await loadEventos();
   }
 
   async function handleUpload() {
+    if (isOffline) {
+      Alert.alert(
+        'Sem internet',
+        'Os atendimentos continuam sendo salvos localmente. Envie as pendências quando a conexão voltar.',
+      );
+      return;
+    }
     const result = await uploadPending();
     if (syncState !== 'error') {
       Alert.alert(
@@ -103,6 +119,15 @@ export function HakunaSyncScreen({ navigation }: Props) {
         ]}
         keyboardShouldPersistTaps="handled"
       >
+
+      {isOffline && (
+        <View style={styles.offlineInfoBox}>
+          <MaterialCommunityIcons name="database-arrow-down-outline" size={18} color={colors.brand.accent} />
+          <Text style={styles.offlineInfoText}>
+            Modo offline ativo. Prontuários e atendimentos locais continuam disponíveis; apenas baixar a base e enviar pendências dependem de internet.
+          </Text>
+        </View>
+      )}
 
       {/* Status cards */}
       <View style={styles.statsRow}>
@@ -267,6 +292,24 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   errorText: { flex: 1, fontSize: 13, color: colors.status.critical },
+
+  offlineInfoBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.background.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  offlineInfoText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text.secondary,
+  },
 
   section: { marginBottom: spacing.lg },
   sectionTitle: {

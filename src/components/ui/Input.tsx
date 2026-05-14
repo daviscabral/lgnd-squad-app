@@ -29,12 +29,19 @@ export function Input({
   ...props
 }: InputProps) {
   const [hidden, setHidden] = useState(secure);
+  const isMultiline = !!props.multiline;
 
   return (
     <View style={[styles.container, containerStyle]}>
       {label && <Text style={styles.label}>{label}</Text>}
 
-      <View style={[styles.inputRow, error ? styles.inputError : styles.inputNormal]}>
+      <View
+        style={[
+          styles.inputRow,
+          isMultiline && styles.inputRowMultiline,
+          error ? styles.inputError : styles.inputNormal,
+        ]}
+      >
         {icon && (
           <MaterialCommunityIcons
             name={icon}
@@ -48,7 +55,8 @@ export function Input({
           {...props}
           secureTextEntry={hidden}
           placeholderTextColor={colors.text.muted}
-          style={[styles.input, props.style]}
+          textAlignVertical={isMultiline ? 'top' : 'center'}
+          style={[styles.input, isMultiline && styles.inputMultiline, props.style]}
         />
 
         {secure && (
@@ -85,6 +93,12 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: spacing.md,
   },
+  inputRowMultiline: {
+    alignItems: 'flex-start',
+    minHeight: 110,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
   inputNormal: { borderColor: colors.border },
   inputError:  { borderColor: colors.status.critical },
   iconLeft:  { marginRight: spacing.sm },
@@ -94,6 +108,9 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     fontSize: 15,
     paddingVertical: spacing.sm,
+  },
+  inputMultiline: {
+    minHeight: 84,
   },
   error: {
     fontSize: 12,
