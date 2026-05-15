@@ -25,7 +25,7 @@ import { changeLocale } from '@/i18n';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
@@ -137,6 +137,7 @@ function documentStatus(
 export function PerfilScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
   const setUser = useAuthStore((state) => state.setUser);
@@ -417,7 +418,13 @@ export function PerfilScreen() {
     );
   };
 
-  if (!participant || !form) return null;
+  if (!participant || !form) {
+    return (
+      <View style={styles.loadingScreen}>
+        <ActivityIndicator size="large" color={colors.brand.primary} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -426,7 +433,7 @@ export function PerfilScreen() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xl },
+          { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl },
         ]}
       >
 
@@ -504,7 +511,7 @@ export function PerfilScreen() {
           label={t('profile.field_new_password')}
           value={senha}
           onChangeText={setSenha}
-          secureTextEntry
+          secure
           autoCapitalize="none"
           placeholder={t('profile.new_password_placeholder')}
         />
@@ -513,7 +520,7 @@ export function PerfilScreen() {
             label={t('profile.field_confirm_password')}
             value={senhaConfirmacao}
             onChangeText={setSenhaConfirmacao}
-            secureTextEntry
+            secure
             autoCapitalize="none"
           />
         )}
@@ -612,6 +619,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  loadingScreen: { flex: 1, backgroundColor: colors.background.primary, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.background.primary },
   scroll: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, gap: spacing.lg },

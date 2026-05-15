@@ -90,20 +90,7 @@ export function AppNavigator() {
   const isCheckedIn = checkinEstado === 'IN';
   const isFireParticipante = isFire && checkinFuncao === 'participante' && isCheckedIn;
   const showMissoes = isManager || (isCheckedIn && !isFireParticipante);
-  const fireParticipantAccessQuery = useQuery({
-    queryKey: ['fire', 'tab-access', eventoAtivo?.id],
-    queryFn: () => fireService.exercicio(),
-    enabled: !!user && !isFireManager && hasRole(user, 'fire') && isCheckedIn && isFire,
-    staleTime: 30_000,
-    retry: false,
-  });
-  const showFire = isFireManager || (
-    hasRole(user, 'fire')
-    && isCheckedIn
-    && isFire
-    && !!fireParticipantAccessQuery.data?.squad
-    && fireParticipantAccessQuery.data?.exercicio?.status === 'ativo'
-  );
+  const showFire = isFireManager || (hasRole(user, 'fire') && isCheckedIn && isFire);
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -205,10 +192,7 @@ export function AppNavigator() {
         name="Cadastro"
         component={PerfilScreen}
         options={{
-          tabBarLabel: t('nav.profile'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-details" color={color} size={size} />
-          ),
+          tabBarButton: () => null,
         }}
       />
       {showFire && (

@@ -22,7 +22,7 @@ import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotificati
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { useNetworkStore } from '@/store/network.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function MissoesScreen() {
   const insets = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuthStore();
   const isSuperadmin = currentUser?.roles?.includes('superadmin') ?? false;
@@ -56,8 +57,10 @@ export function MissoesScreen() {
   const [managerMissionRecurringStartTime, setManagerMissionRecurringStartTime] = useState('08:00');
   const [managerMissionRecurringDeadlineTime, setManagerMissionRecurringDeadlineTime] = useState('');
   const [managerMissionType, setManagerMissionType] = useState<'TODOS' | 'QUALQUER'>('TODOS');
+  const [managerMissionTargetUsuarioId, setManagerMissionTargetUsuarioId] = useState<number | null>(null);
   const [managerMessageTitle, setManagerMessageTitle] = useState('');
   const [managerMessageBody, setManagerMessageBody] = useState('');
+  const [managerMessageTargetUsuarioId, setManagerMessageTargetUsuarioId] = useState<number | null>(null);
 
   const {
     eventoAtivo,
@@ -87,7 +90,13 @@ export function MissoesScreen() {
     enabled: !!eventoAtivo?.id,
     staleTime: 15_000,
   });
-  const managementData = managementQuery.data;
+  const [cachedManagementData, setCachedManagementData] = useState<MissionManagementState | undefined>(undefined);
+  useEffect(() => {
+    if (managementQuery.data) {
+      setCachedManagementData(managementQuery.data);
+    }
+  }, [managementQuery.data]);
+  const managementData = managementQuery.data ?? cachedManagementData;
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -193,6 +202,11 @@ export function MissoesScreen() {
   }, [managementData?.selected_equipe_id]);
 
   useEffect(() => {
+    setManagerMissionTargetUsuarioId(null);
+    setManagerMessageTargetUsuarioId(null);
+  }, [selectedManagerEquipeId]);
+
+  useEffect(() => {
     if (!managementData || !selectedParticipantId) {
       return;
     }
@@ -218,9 +232,8 @@ export function MissoesScreen() {
     ? []
     : managementData?.participantes
       .filter((participant) => {
-        if (participant.usuario_id === selectedParticipantId) {
-          return false;
-        }
+        if (participant.usuario_id === selectedParticipantId) return false;
+        if (participant.equipe_id !== null) return false;
 
         const haystack = [
           participant.nome,
@@ -302,7 +315,7 @@ export function MissoesScreen() {
         missionAlertLabelByEventId={missionAlertLabelByEventId}
       />
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg }]}>
         {missionEventAlerts.hasOtherEventAlert && (
           <Card style={styles.switchAlertCard}>
             <View style={styles.switchAlertHeader}>
@@ -322,9 +335,10 @@ export function MissoesScreen() {
         )}
 
         {error && (
-          <View style={styles.center}>
+          <Card style={styles.errorCard}>
+            <MaterialCommunityIcons name="alert-circle-outline" size={20} color={colors.status.critical} />
             <Text style={styles.errorText}>Não foi possível carregar as missões.</Text>
-          </View>
+          </Card>
         )}
 
         {!isLoading && !error && !eventoAtivo && (
@@ -757,19 +771,46 @@ export function MissoesScreen() {
                   />
                 </>
               )}
+              <Text style={styles.fieldLabel}>PARA</Text>
               <View style={styles.choiceList}>
-                {(['TODOS', 'QUALQUER'] as const).map((type) => (
+                <TouchableOpacity
+                  onPress={() => setManagerMissionTargetUsuarioId(null)}
+                  style={[styles.choiceChip, managerMissionTargetUsuarioId === null && styles.choiceChipActive]}
+                >
+                  <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === null && styles.choiceChipTextActive]}>
+                    Equipe toda
+                  </Text>
+                </TouchableOpacity>
+                {(managementData?.alocacoes ?? []).map((a) => (
                   <TouchableOpacity
-                    key={type}
-                    onPress={() => setManagerMissionType(type)}
-                    style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
+                    key={a.usuario_id}
+                    onPress={() => setManagerMissionTargetUsuarioId(a.usuario_id)}
+                    style={[styles.choiceChip, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipActive]}
                   >
-                    <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
-                      {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
+                    <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipTextActive]} numberOfLines={1}>
+                      {a.nome.split(' ')[0]}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
+              {managerMissionTargetUsuarioId === null && (
+                <>
+                  <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CONCLUSÃO</Text>
+                  <View style={styles.choiceList}>
+                    {(['TODOS', 'QUALQUER'] as const).map((type) => (
+                      <TouchableOpacity
+                        key={type}
+                        onPress={() => setManagerMissionType(type)}
+                        style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
+                      >
+                        <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
+                          {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
               <Button
                 label="CRIAR MISSÃO"
                 onPress={() => {
@@ -784,7 +825,8 @@ export function MissoesScreen() {
                     equipe_id: selectedManagerEquipeId,
                     titulo: managerMissionTitle.trim(),
                     descricao: managerMissionDescription.trim(),
-                    tipo_conclusao: managerMissionType,
+                    usuario_id: managerMissionTargetUsuarioId ?? undefined,
+                    tipo_conclusao: managerMissionTargetUsuarioId ? 'QUALQUER' : managerMissionType,
                     inicio_at: managerMissionMode === 'AVULSA'
                       ? managerMissionStartAt.trim() || undefined
                       : undefined,
@@ -815,15 +857,21 @@ export function MissoesScreen() {
                       setManagerMissionRecurringStartTime('08:00');
                       setManagerMissionRecurringDeadlineTime('');
                       setManagerMissionMode('AVULSA');
+                      setManagerMissionTargetUsuarioId(null);
                     },
                   });
                 }}
                 disabled={isOffline || selectedManagerEquipeId === null || !managerMissionTitle.trim() || managementAction.isPending}
               />
-              {managementData.missoes.map((missao) => (
+              {managementData.missoes.filter(m => !m.recorrente_id).map((missao) => (
                 <View key={missao.id} style={styles.managerBlock}>
                   <Text style={styles.managerRowTitle}>{missao.titulo}</Text>
                   {!!missao.descricao && <Text style={styles.managerRowMeta}>{missao.descricao}</Text>}
+                  {!!missao.usuario_id && (
+                    <Text style={styles.managerRowMeta}>
+                      Para: {managementData.alocacoes.find(a => a.usuario_id === missao.usuario_id)?.nome ?? `#${missao.usuario_id}`}
+                    </Text>
+                  )}
                   {!!missao.recorrente_id && (
                     <Text style={styles.managerRowMeta}>
                       Recorrente diária
@@ -836,6 +884,26 @@ export function MissoesScreen() {
                     </Text>
                   )}
                   <View style={styles.choiceList}>
+                    {(missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA') && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                          if (isOffline) {
+                            showOfflineReadOnlyAlert();
+                            return;
+                          }
+                          managementAction.mutate({
+                            action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
+                            evento_id: eventoAtivo.id,
+                            equipe_id: selectedManagerEquipeId,
+                            missao_id: missao.id,
+                          });
+                        }}
+                        style={styles.miniAction}
+                      >
+                        <Text style={styles.miniActionText}>{missao.status === 'CONCLUIDA' ? 'Reativar' : 'Concluir'}</Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       onPress={() => {
                         if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
@@ -843,30 +911,25 @@ export function MissoesScreen() {
                           showOfflineReadOnlyAlert();
                           return;
                         }
-                        managementAction.mutate({
-                          action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
-                          evento_id: eventoAtivo.id,
-                          equipe_id: selectedManagerEquipeId,
-                          missao_id: missao.id,
-                        });
-                      }}
-                      style={styles.miniAction}
-                    >
-                      <Text style={styles.miniActionText}>{missao.status === 'CONCLUIDA' ? 'Reativar' : 'Concluir'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => {
-                        if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
-                        if (isOffline) {
-                          showOfflineReadOnlyAlert();
-                          return;
-                        }
-                        managementAction.mutate({
-                          action: 'delete_missao',
-                          evento_id: eventoAtivo.id,
-                          equipe_id: selectedManagerEquipeId,
-                          missao_id: missao.id,
-                        });
+                        Alert.alert(
+                          'Remover missão',
+                          `Deseja remover a missão "${missao.titulo}"? Esta ação não pode ser desfeita.`,
+                          [
+                            { text: 'Cancelar', style: 'cancel' },
+                            {
+                              text: 'Remover',
+                              style: 'destructive',
+                              onPress: () => {
+                                managementAction.mutate({
+                                  action: 'delete_missao',
+                                  evento_id: eventoAtivo.id,
+                                  equipe_id: selectedManagerEquipeId,
+                                  missao_id: missao.id,
+                                });
+                              },
+                            },
+                          ],
+                        );
                       }}
                       style={styles.miniAction}
                     >
@@ -896,12 +959,25 @@ export function MissoesScreen() {
                             showOfflineReadOnlyAlert();
                             return;
                           }
-                          managementAction.mutate({
-                            action: 'delete_recorrencia',
-                            evento_id: eventoAtivo.id,
-                            equipe_id: selectedManagerEquipeId,
-                            recorrencia_id: recorrencia.id,
-                          });
+                          Alert.alert(
+                            'Remover recorrência',
+                            `Deseja remover a recorrência "${recorrencia.titulo}"? Todas as missões diárias geradas por ela serão excluídas.`,
+                            [
+                              { text: 'Cancelar', style: 'cancel' },
+                              {
+                                text: 'Remover',
+                                style: 'destructive',
+                                onPress: () => {
+                                  managementAction.mutate({
+                                    action: 'delete_recorrencia',
+                                    evento_id: eventoAtivo.id,
+                                    equipe_id: selectedManagerEquipeId,
+                                    recorrencia_id: recorrencia.id,
+                                  });
+                                },
+                              },
+                            ],
+                          );
                         }}
                         style={styles.miniAction}
                       >
@@ -917,6 +993,28 @@ export function MissoesScreen() {
               <Text style={styles.joinLabel}>Mensagem da equipe</Text>
               <Input label="Título" value={managerMessageTitle} onChangeText={setManagerMessageTitle} />
               <Input label="Mensagem" value={managerMessageBody} onChangeText={setManagerMessageBody} multiline numberOfLines={4} />
+              <Text style={styles.fieldLabel}>PARA</Text>
+              <View style={styles.choiceList}>
+                <TouchableOpacity
+                  onPress={() => setManagerMessageTargetUsuarioId(null)}
+                  style={[styles.choiceChip, managerMessageTargetUsuarioId === null && styles.choiceChipActive]}
+                >
+                  <Text style={[styles.choiceChipText, managerMessageTargetUsuarioId === null && styles.choiceChipTextActive]}>
+                    Equipe toda
+                  </Text>
+                </TouchableOpacity>
+                {(managementData?.alocacoes ?? []).map((a) => (
+                  <TouchableOpacity
+                    key={a.usuario_id}
+                    onPress={() => setManagerMessageTargetUsuarioId(a.usuario_id)}
+                    style={[styles.choiceChip, managerMessageTargetUsuarioId === a.usuario_id && styles.choiceChipActive]}
+                  >
+                    <Text style={[styles.choiceChipText, managerMessageTargetUsuarioId === a.usuario_id && styles.choiceChipTextActive]} numberOfLines={1}>
+                      {a.nome.split(' ')[0]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               <Button
                 label="ENVIAR MENSAGEM"
                 variant="secondary"
@@ -932,10 +1030,12 @@ export function MissoesScreen() {
                     equipe_id: selectedManagerEquipeId,
                     titulo: managerMessageTitle.trim(),
                     mensagem: managerMessageBody.trim(),
+                    usuario_id: managerMessageTargetUsuarioId ?? undefined,
                   }, {
                     onSuccess: () => {
                       setManagerMessageTitle('');
                       setManagerMessageBody('');
+                      setManagerMessageTargetUsuarioId(null);
                     },
                   });
                 }}
@@ -945,6 +1045,9 @@ export function MissoesScreen() {
                 <View key={mensagem.id} style={styles.managerBlock}>
                   <Text style={styles.managerRowTitle}>{mensagem.titulo}</Text>
                   <Text style={styles.managerRowMeta}>{mensagem.mensagem}</Text>
+                  <Text style={styles.managerRowMeta}>
+                    Para: {mensagem.usuario_nome ?? mensagem.equipe_nome}
+                  </Text>
                   <TouchableOpacity
                     onPress={() => {
                       if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
@@ -1050,8 +1153,12 @@ function MissionNotificationCard({
             <Text style={styles.statusText}>{isUnread ? 'NOVA' : 'LIDA'}</Text>
           </View>
         </View>
-        {!!notification.equipe_nome && (
-          <Text style={styles.notifMeta}>Equipe: {notification.equipe_nome}</Text>
+        {(!!notification.usuario_nome || !!notification.equipe_nome) && (
+          <Text style={styles.notifMeta}>
+            {notification.usuario_nome
+              ? `Para: ${notification.usuario_nome}`
+              : `Equipe: ${notification.equipe_nome}`}
+          </Text>
         )}
         <Text style={[styles.notifBody, !isUnread && styles.notifBodyRead]}>
           {notification.mensagem}
@@ -1095,20 +1202,27 @@ function MissaoCard({
   // For QUALQUER: can the current user toggle? Only if they are executor.
   // For TODOS: always toggleable unless mission is closed or overdue.
   const podeToggle = !missaoEncerrada && !vencida && (isQualquer ? euSouExecutor && (emAndamento || concluida) : true);
+  const hasOtherPendingMembers = !isQualquer && missao.membros.some(
+    (m) => m.usuario_id !== currentUserId && m.status_membro !== 'CONCLUIDA',
+  );
+  const markingWillCloseMission = !concluida && (isQualquer || !hasOtherPendingMembers);
 
   const handleToggle = () => {
-    if (!concluida) {
+    if (markingWillCloseMission) {
       Alert.alert(
         'Confirmar conclusão',
-        'Tem certeza que deseja marcar esta missão como concluída? Esta ação não poderá ser desfeita.',
+        isQualquer
+          ? 'Tem certeza que deseja marcar esta missão como concluída? Esta ação não poderá ser desfeita.'
+          : 'Ao marcar sua parte como feita, a missão será concluída para toda a equipe. Esta ação não poderá ser desfeita.',
         [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Concluir', style: 'destructive', onPress: onToggle },
         ],
       );
-    } else {
-      onToggle();
+      return;
     }
+
+    onToggle();
   };
 
   // Show "Assumir" when QUALQUER + ATIVA + user hasn't assumed yet
@@ -1137,8 +1251,11 @@ function MissaoCard({
   // Badge label
   let badgeLabel = 'PENDENTE';
   let badgeStyle = styles.statusAtiva;
+  // For TODOS: personal completion ≠ mission done — badge tracks mission status, not user status.
+  // For QUALQUER: user completing = mission done, so personal status drives the badge.
+  const showFeita = isQualquer ? concluida : missaoEncerrada;
   if (vencida && !concluida) { badgeLabel = 'VENCIDA'; badgeStyle = styles.statusVencida; }
-  else if (concluida) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
+  else if (showFeita) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
   else if (missaoEncerrada) { badgeLabel = 'ENCERRADA'; badgeStyle = styles.statusEncerrada; }
   else if (emAndamento) { badgeLabel = 'EM ANDAMENTO'; badgeStyle = styles.statusExec; }
   else if (emExecucao && !euSouExecutor) { badgeLabel = 'EM EXECUÇÃO'; badgeStyle = styles.statusExec; }
@@ -1161,7 +1278,13 @@ function MissaoCard({
       helperText = missaoEncerrada ? '' : 'Toque para desfazer a conclusão.';
     }
   } else {
-    helperText = missaoEncerrada ? '' : `Toque para marcar como ${concluida ? 'pendente' : 'feita'}.`;
+    helperText = missaoEncerrada
+      ? ''
+      : concluida
+        ? 'Toque para marcar como pendente.'
+        : hasOtherPendingMembers
+          ? 'Toque para marcar sua parte como feita.'
+          : 'Toque para concluir a missão para toda a equipe.';
   }
 
   // Members for collapse
@@ -1188,9 +1311,11 @@ function MissaoCard({
           onPress={
             isCollapsed
               ? () => setExpanded(true)
-              : (concluida || encerrada)
-                ? () => setExpanded(false)
-                : podeToggle ? handleToggle : undefined
+              : (concluida && !isQualquer && !missaoEncerrada && podeToggle)
+                ? handleToggle
+                : (concluida || encerrada)
+                  ? () => setExpanded(false)
+                  : podeToggle ? handleToggle : undefined
           }
           disabled={!isCollapsed && !concluida && !encerrada && (disabled || !podeToggle)}
         >
@@ -1511,7 +1636,8 @@ const styles = StyleSheet.create({
   choiceChipText: { color: colors.text.secondary, fontSize: 13, fontWeight: '600' },
   choiceChipTextActive: { color: colors.text.primary },
   noteInput: { marginTop: spacing.xs },
-  errorText: { fontSize: 14, color: colors.status.critical },
+  errorCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderColor: colors.status.critical },
+  errorText: { fontSize: 14, color: colors.status.critical, flex: 1 },
 
   sectionHeader: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,

@@ -18,7 +18,7 @@ import { useHakunaStore } from '@/store/hakuna.store';
 import { useNetworkStore } from '@/store/network.store';
 import { type Evento } from '@/store/evento.store';
 import { EventSelector } from '@/components/ui/EventSelector';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { getDb, getAllEventos, type LocalEvento } from '@/db/hakunaDb';
 import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
 
@@ -40,6 +40,7 @@ function toSelectorEvento(ev: LocalEvento): Evento {
 
 export function HakunaSyncScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const isOffline = useNetworkStore((state) => state.isOffline);
   const {
     syncState,
@@ -113,7 +114,7 @@ export function HakunaSyncScreen({ navigation }: Props) {
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md,
+            paddingTop: headerOffset,
             paddingBottom: insets.bottom + spacing.xl,
           },
         ]}

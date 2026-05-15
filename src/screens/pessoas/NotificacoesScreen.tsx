@@ -11,12 +11,13 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext, OperationalAlert } from '@/hooks/useOperationalContext';
 import { Card } from '@/components/ui/Card';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
 export function NotificacoesScreen() {
   const insets = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
   const notifs = alerts;
   const isLoading = missoesQuery.isLoading && notifs.length === 0;
@@ -28,7 +29,7 @@ export function NotificacoesScreen() {
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
       />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg }]}>
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />

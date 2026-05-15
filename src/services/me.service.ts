@@ -132,6 +132,8 @@ export interface MissionNotification {
   mensagem: string;
   prioridade: 'normal' | 'importante' | 'urgente';
   equipe_nome: string;
+  usuario_id: number | null;
+  usuario_nome: string | null;
   created_at: string;
   lido_em: string | null;
 }
@@ -166,6 +168,8 @@ export interface MissionManagerMessage {
   prioridade: 'normal' | 'importante' | 'urgente';
   created_at: string;
   equipe_nome: string;
+  usuario_id: number | null;
+  usuario_nome: string | null;
 }
 
 export interface MissionRecurringTemplate {

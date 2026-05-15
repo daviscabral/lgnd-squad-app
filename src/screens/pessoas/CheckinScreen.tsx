@@ -17,7 +17,7 @@ import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { checkinService, CheckinTipo, CheckinFuncao } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -68,7 +68,9 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     const localMsg = t(msgKey);
     return {
       title: t(titleKey),
-      message: backendMessage !== localMsg ? `${localMsg}\n\n${t('common.detail')}: ${backendMessage}` : localMsg,
+      message: (backendMessage && backendMessage !== localMsg && !localMsg.includes(backendMessage))
+        ? `${localMsg}\n\n${t('common.detail')}: ${backendMessage}`
+        : localMsg,
     };
   }
 
@@ -94,6 +96,7 @@ function faseTextStyle(fase: string) {
 export function CheckinScreen() {
   const { t } = useTranslation();
   const insets      = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const isOffline = useNetworkStore((state) => state.isOffline);
@@ -222,7 +225,7 @@ export function CheckinScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg },
+          { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },
         ]}
       >
         {/* Phase banner */}

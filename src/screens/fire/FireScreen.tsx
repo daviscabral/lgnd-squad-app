@@ -15,8 +15,7 @@ import { validateFireScan } from '@/features/fire/validateFireScan';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { hasRole, useAuthStore } from '@/store/auth.store';
 import { Evento } from '@/store/evento.store';
 import { colors }       from '@/theme/colors';
@@ -63,12 +62,14 @@ function formatElapsed(sec: number | null): string {
 
 export function FireScreen() {
   const insets      = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
   const isFireManager = hasRole(currentUser, 'superadmin') || hasRole(currentUser, 'admin_fire');
 
   const [screenMode, setScreenMode] = useState<ScreenMode>({ mode: 'overview' });
   const [scanPaused, setScanPaused]  = useState(false);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [selectedEventoId, setSelectedEventoId] = useState<number | null>(null);
   const [selectedExercicioId, setSelectedExercicioId] = useState<number | null>(null);
   const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false);
@@ -92,16 +93,19 @@ export function FireScreen() {
     return () => sub.remove();
   }, []);
 
-  // Auto-dismiss result after 3 seconds
+  const dismissResult = useCallback(() => {
+    setScreenMode({ mode: 'overview' });
+    setScanPaused(false);
+  }, []);
+
+  // Auto-dismiss result after 8 seconds; invalidate immediately so data refreshes in background
   useEffect(() => {
     if (screenMode.mode === 'result') {
-      const t = setTimeout(() => {
-        setScreenMode({ mode: 'overview' });
-        queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
-      }, 3000);
+      queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+      const t = setTimeout(dismissResult, 8000);
       return () => clearTimeout(t);
     }
-  }, [screenMode.mode]);
+  }, [screenMode.mode, dismissResult, queryClient]);
 
   // ── Data ─────────────────────────────────────────────────────────────────
 
@@ -198,6 +202,7 @@ export function FireScreen() {
         accuracy: Location.Accuracy.High,
       });
 
+      setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
       return fireService.scan(stationCode, loc.coords.latitude, loc.coords.longitude);
     },
     onSuccess: (result) => {
@@ -249,7 +254,7 @@ export function FireScreen() {
           eventosDisponiveis={fireEvents}
           onSelectEvento={(evento) => setSelectedEventoId(evento.id)}
         />
-        <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.xl }]}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}>
           <Card style={styles.managerCard}>
             <View style={styles.managerTopRow}>
               <View style={styles.managerTitleBlock}>
@@ -424,6 +429,23 @@ export function FireScreen() {
     setScreenMode({ mode: 'scanning' });
   };
 
+  const renderFireTabState = (
+    iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'],
+    title: string,
+    message: string,
+    action?: React.ReactNode,
+  ) => (
+    <View style={styles.flex}>
+      <FloatingOperationalHeader title="FIRE" />
+      <View style={[styles.center, styles.fireTabState, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}>
+        <MaterialCommunityIcons name={iconName} size={48} color={colors.text.muted} />
+        <Text style={styles.emptyTitle}>{title}</Text>
+        <Text style={styles.emptyText}>{message}</Text>
+        {action}
+      </View>
+    </View>
+  );
+
   const handleBarCode = useCallback(({ data: qrData }: { data: string }) => {
     if (scanPaused) return;
     setScanPaused(true);
@@ -453,40 +475,28 @@ export function FireScreen() {
   // ── No exercise ───────────────────────────────────────────────────────────
 
   if (isLoading) {
-    return (
-      <View style={styles.center}>
-        <MaterialCommunityIcons name="fire" size={40} color={colors.brand.primary} />
-        <Text style={styles.emptyText}>Carregando exercício...</Text>
-      </View>
-    );
+    return renderFireTabState('fire', 'FIRE', 'Carregando exercício...');
   }
 
   if (isError || !data?.exercicio) {
-    return (
-      <View style={styles.center}>
-        <MaterialCommunityIcons name="fire-off" size={48} color={colors.text.muted} />
-        <Text style={styles.emptyTitle}>Sem exercício ativo</Text>
-        <Text style={styles.emptyText}>Nenhum exercício FIRE está em andamento no momento.</Text>
-        <Button
-          label="Tentar novamente"
-          variant="secondary"
-          onPress={() => queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] })}
-          style={{ marginTop: spacing.md }}
-        />
-      </View>
+    return renderFireTabState(
+      'fire-off',
+      'Sem exercício ativo',
+      'Nenhum exercício FIRE está em andamento no momento.',
+      <Button
+        label="Tentar novamente"
+        variant="secondary"
+        onPress={() => queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] })}
+        style={{ marginTop: spacing.md }}
+      />,
     );
   }
 
   if (!data.squad) {
-    return (
-      <View style={styles.center}>
-        <MaterialCommunityIcons name="account-group-outline" size={48} color={colors.text.muted} />
-        <Text style={styles.emptyTitle}>Sem equipe</Text>
-        <Text style={styles.emptyText}>
-          Você não está associado a nenhuma equipe no exercício "{data.exercicio.nome}".
-          Fale com o coordenador.
-        </Text>
-      </View>
+    return renderFireTabState(
+      'account-group-outline',
+      'Sem equipe',
+      `Você não está associado a nenhuma equipe no exercício "${data.exercicio.nome}". Fale com o coordenador.`,
     );
   }
 
@@ -578,8 +588,16 @@ export function FireScreen() {
       result.event === 'checkout'    ? 'SAÍDA REGISTRADA'      :
       'TRANSFERIDO';
 
+    // After checkout/troca, show next station so the squad knows where to go
+    const showNextStation = !isFinished &&
+      (result.event === 'checkout' || result.event === 'troca_estacao') &&
+      nextStation !== null;
+
     return (
-      <View style={styles.resultBox}>
+      <ScrollView
+        contentContainerStyle={[styles.resultBox, showNextStation && styles.resultBoxScrollable]}
+        keyboardShouldPersistTaps="handled"
+      >
         <MaterialCommunityIcons name={iconName as any} size={72} color={iconColor} />
         <Text style={[styles.resultLabel, { color: iconColor }]}>{eventLabel}</Text>
         <Text style={styles.resultStation}>{result.station_nome}</Text>
@@ -592,8 +610,22 @@ export function FireScreen() {
         {!isFinished && (
           <Text style={styles.resultSquadStatus}>{SQUAD_STATUS_LABEL[result.squad_status]}</Text>
         )}
-        <Text style={styles.resultDismiss}>Voltando em instantes...</Text>
-      </View>
+
+        {showNextStation && (
+          <View style={styles.resultNextStation}>
+            <NextStationMapCard
+              station={nextStation!}
+              userLat={userLocation?.lat}
+              userLng={userLocation?.lng}
+            />
+          </View>
+        )}
+
+        <TouchableOpacity style={styles.resultContinueBtn} onPress={dismissResult} activeOpacity={0.8}>
+          <Text style={styles.resultContinueBtnText}>CONTINUAR</Text>
+        </TouchableOpacity>
+        <Text style={styles.resultDismiss}>Voltando automaticamente...</Text>
+      </ScrollView>
     );
   }
 
@@ -604,22 +636,26 @@ export function FireScreen() {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader
-        title="FIRE"
-        subtitle={exercicioData.nome}
-        right={
-          <TouchableOpacity onPress={() => refetch()} disabled={isFetching} style={styles.refreshBtn}>
-            <MaterialCommunityIcons
-              name="refresh"
-              size={20}
-              color={isFetching ? colors.text.muted : colors.text.secondary}
-            />
-          </TouchableOpacity>
-        }
-      />
+      <FloatingOperationalHeader title="FIRE" />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+        contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}
       >
+        <Card style={styles.fireOverviewHeaderCard}>
+          <View style={styles.managerTopRow}>
+            <View style={styles.managerTitleBlock}>
+              <Text style={styles.managerEyebrow}>FIRE</Text>
+              <Text style={styles.managerTitle}>{exercicioData.nome}</Text>
+            </View>
+            <TouchableOpacity onPress={() => refetch()} disabled={isFetching} style={styles.refreshBtn}>
+              <MaterialCommunityIcons
+                name="refresh"
+                size={20}
+                color={isFetching ? colors.text.muted : colors.text.secondary}
+              />
+            </TouchableOpacity>
+          </View>
+        </Card>
+
         {/* Squad card */}
         <Card style={styles.squadCard}>
           <View style={styles.squadHeader}>
@@ -740,7 +776,13 @@ export function FireScreen() {
           </Card>
         )}
 
-        {nextStation && <NextStationMapCard station={nextStation} />}
+        {nextStation && (
+          <NextStationMapCard
+            station={nextStation}
+            userLat={userLocation?.lat}
+            userLng={userLocation?.lng}
+          />
+        )}
 
         {/* Scan button */}
         {canScan && (
@@ -783,8 +825,14 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     padding: spacing.xl, gap: spacing.md,
   },
+  fireTabState: {
+    justifyContent: 'center',
+  },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.text.primary, textAlign: 'center' },
   emptyText:  { fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20 },
+  fireOverviewHeaderCard: {
+    gap: spacing.sm,
+  },
   managerCard: {
     gap: spacing.md,
     borderColor: 'rgba(200,16,46,0.18)',
@@ -1041,10 +1089,21 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     padding: spacing.xl, gap: spacing.md,
   },
+  resultBoxScrollable: { justifyContent: 'flex-start', paddingTop: spacing.xl * 2 },
   resultLabel:      { fontSize: 22, fontWeight: '800', letterSpacing: 1, textAlign: 'center' },
   resultStation:    { fontSize: 18, fontWeight: '700', color: colors.text.primary, textAlign: 'center' },
   resultElapsed:    { fontSize: 15, color: colors.text.secondary },
   resultGps:        { fontSize: 13, color: colors.text.muted },
   resultSquadStatus:{ fontSize: 14, color: colors.text.secondary, fontStyle: 'italic' },
-  resultDismiss:    { fontSize: 12, color: colors.text.muted, marginTop: spacing.md },
+  resultNextStation: { width: '100%', marginTop: spacing.lg },
+  resultContinueBtn: {
+    marginTop: spacing.lg,
+    width: '100%',
+    backgroundColor: colors.brand.primary,
+    borderRadius: 14,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+  },
+  resultContinueBtnText: { fontSize: 15, fontWeight: '800', color: '#fff', letterSpacing: 1 },
+  resultDismiss:    { fontSize: 12, color: colors.text.muted, marginTop: spacing.sm },
 });

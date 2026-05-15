@@ -20,7 +20,7 @@ import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
@@ -178,6 +178,7 @@ export function HomeScreen() {
   const completion = buildCompletionCards(participant ?? null);
   const completedCount = completion.filter((item) => item.tone === 'complete').length;
   const completionPercent = completion.length > 0 ? Math.round((completedCount / completion.length) * 100) : 0;
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
 
   const visualItemSize = Math.floor((screenWidth - spacing.lg * 2 - spacing.md * 2 - spacing.md) / 2);
 
@@ -192,7 +193,7 @@ export function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md, paddingBottom: insets.bottom + spacing.lg },
+          { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },
         ]}
       >
         {eventoAtivo && (

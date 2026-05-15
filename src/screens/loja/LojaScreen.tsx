@@ -20,7 +20,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { API_URL } from '@/config/api';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { FloatingOperationalHeader, FLOATING_OPERATIONAL_HEADER_HEIGHT } from '@/components/ui/FloatingOperationalHeader';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { Input } from '@/components/ui/Input';
 import { lojaService, LojaPedido, LojaProduto } from '@/services/loja.service';
 import { useAuthStore, canManageLojaEstoque, canManageLojaPedidos } from '@/store/auth.store';
@@ -117,6 +117,7 @@ function groupProdutos(produtos: LojaProduto[]): ProdutoGroup[] {
 
 export function LojaScreen() {
   const insets = useSafeAreaInsets();
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const canOrdersAdmin = canManageLojaPedidos(user);
@@ -370,7 +371,7 @@ export function LojaScreen() {
       <FloatingOperationalHeader title="Loja FIRE" />
       <ScrollView
         contentContainerStyle={{
-          paddingTop: insets.top + FLOATING_OPERATIONAL_HEADER_HEIGHT + spacing.md,
+          paddingTop: headerOffset,
           paddingBottom: insets.bottom + spacing.xl,
           paddingHorizontal: spacing.md,
           gap: spacing.md,
