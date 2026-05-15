@@ -16,8 +16,11 @@ import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { hasRole, useAuthStore } from '@/store/auth.store';
 import { Evento } from '@/store/evento.store';
+import { useNetworkStore } from '@/store/network.store';
 import { colors }       from '@/theme/colors';
 import { spacing }      from '@/theme/spacing';
 
@@ -65,6 +68,7 @@ export function FireScreen() {
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const isFireManager = hasRole(currentUser, 'superadmin') || hasRole(currentUser, 'admin_fire');
 
   const [screenMode, setScreenMode] = useState<ScreenMode>({ mode: 'overview' });
@@ -188,6 +192,21 @@ export function FireScreen() {
     staleTime: 15_000,
     refetchInterval: 30_000,
   });
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: async () => {
+      const tasks: Array<Promise<unknown>> = [fireNotificationsQuery.refetch()];
+      if (isFireManager) {
+        tasks.push(fireExercisesQuery.refetch());
+        if (selectedExercicioId !== null) {
+          tasks.push(fireLiveQuery.refetch());
+        }
+      } else {
+        tasks.push(refetch());
+      }
+      await Promise.all(tasks);
+    },
+  });
 
   // ── Scan mutation ─────────────────────────────────────────────────────────
 
@@ -254,7 +273,12 @@ export function FireScreen() {
           eventosDisponiveis={fireEvents}
           onSelectEvento={(evento) => setSelectedEventoId(evento.id)}
         />
-        <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}>
+        <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
+        <ScrollView
+          onScroll={scrollRefresh.onScroll}
+          scrollEventThrottle={scrollRefresh.scrollEventThrottle}
+          contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}
+        >
           <Card style={styles.managerCard}>
             <View style={styles.managerTopRow}>
               <View style={styles.managerTitleBlock}>
@@ -637,7 +661,10 @@ export function FireScreen() {
   return (
     <View style={styles.flex}>
       <FloatingOperationalHeader title="FIRE" />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
       <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}
       >
         <Card style={styles.fireOverviewHeaderCard}>

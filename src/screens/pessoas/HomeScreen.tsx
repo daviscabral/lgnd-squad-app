@@ -17,14 +17,17 @@ import { useTranslation } from 'react-i18next';
 import { API_URL } from '@/config/api';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
 import { AuthUser } from '@/store/auth.store';
+import { useNetworkStore } from '@/store/network.store';
 
 const ROLE_KEYS: Record<string, string> = {
   admin: 'role.admin',
@@ -109,7 +112,7 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
   const accountOk = filled(participant.nome)
     && filled(participant.email)
     && filled(participant.telefone)
-    && (!isLegendario || (filled(participant.cpf) && filled(participant.numero_legendario) && filled(participant.numero_squad)));
+    && (!isLegendario || (filled(participant.cpf) && filled(participant.numero_legendario)));
   const addressOk = [
     participant.end_cep,
     participant.end_rua,
@@ -168,8 +171,16 @@ export function HomeScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
-  const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, checkinEstado, checkinEstadoQuery } = useOperationalContext({ withCheckinState: true });
-  const { participant, qrCode, qrCodeQuery } = useParticipantProfile({ withQrCode: true });
+  const isOffline = useNetworkStore((state) => state.isOffline);
+  const {
+    eventoAtivo,
+    eventosDisponiveis,
+    selectEventoAtivo,
+    checkinEstado,
+    checkinEstadoQuery,
+    refreshContext,
+  } = useOperationalContext({ withCheckinState: true });
+  const { participant, qrCode, qrCodeQuery, refreshProfile } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
   const isFire = eventoAtivo?.tipo === 'fire';
@@ -179,6 +190,12 @@ export function HomeScreen() {
   const completedCount = completion.filter((item) => item.tone === 'complete').length;
   const completionPercent = completion.length > 0 ? Math.round((completedCount / completion.length) * 100) : 0;
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: async () => {
+      await Promise.all([refreshContext(), refreshProfile()]);
+    },
+  });
 
   const visualItemSize = Math.floor((screenWidth - spacing.lg * 2 - spacing.md * 2 - spacing.md) / 2);
 
@@ -189,8 +206,11 @@ export function HomeScreen() {
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
       />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
       <ScrollView
         style={styles.scroll}
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[
           styles.content,
           { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },

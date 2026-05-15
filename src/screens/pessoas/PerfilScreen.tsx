@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { API_URL } from '@/config/api';
 import { useAuthStore } from '@/store/auth.store';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { api } from '@/services/api';
 import { meService } from '@/services/me.service';
 import { changeLocale } from '@/i18n';
@@ -26,9 +27,11 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
+import { useNetworkStore } from '@/store/network.store';
 
 const ROLE_KEYS: Record<string, string> = {
   admin: 'role.admin',
@@ -141,7 +144,8 @@ export function PerfilScreen() {
   const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
   const setUser = useAuthStore((state) => state.setUser);
-  const { participant } = useParticipantProfile();
+  const isOffline = useNetworkStore((state) => state.isOffline);
+  const { participant, refreshProfile } = useParticipantProfile();
   const [loggingOut, setLoggingOut] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingType, setUploadingType] = useState<string | null>(null);
@@ -150,6 +154,10 @@ export function PerfilScreen() {
   const [senhaConfirmacao, setSenhaConfirmacao] = useState('');
   const [cepLoading, setCepLoading] = useState(false);
   const [uploadingFoto, setUploadingFoto] = useState(false);
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: refreshProfile,
+  });
 
   useEffect(() => {
     if (!participant) return;
@@ -429,8 +437,11 @@ export function PerfilScreen() {
   return (
     <View style={styles.screen}>
       <FloatingOperationalHeader title={t('profile.title')} />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
       <ScrollView
         style={styles.scroll}
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[
           styles.content,
           { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl },

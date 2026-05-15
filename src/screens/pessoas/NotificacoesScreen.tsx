@@ -10,17 +10,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOperationalContext, OperationalAlert } from '@/hooks/useOperationalContext';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
+import { useNetworkStore } from '@/store/network.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
 export function NotificacoesScreen() {
   const insets = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
-  const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, alerts, missoesQuery } = useOperationalContext({ withMissions: true });
+  const isOffline = useNetworkStore((state) => state.isOffline);
+  const { eventoAtivo, eventosDisponiveis, selectEventoAtivo, alerts, missoesQuery, refreshContext } = useOperationalContext({ withMissions: true });
   const notifs = alerts;
   const isLoading = missoesQuery.isLoading && notifs.length === 0;
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: refreshContext,
+  });
 
   return (
     <View style={styles.flex}>
@@ -29,7 +37,12 @@ export function NotificacoesScreen() {
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
       />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg }]}>
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
+      <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
+        contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg }]}
+      >
         {isLoading && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.brand.primary} size="large" />

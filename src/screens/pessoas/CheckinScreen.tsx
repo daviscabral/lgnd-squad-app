@@ -14,10 +14,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { checkinService, CheckinTipo, CheckinFuncao } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -108,7 +110,12 @@ export function CheckinScreen() {
     checkinEstado,
     checkinAvailability,
     checkinEstadoQuery,
+    refreshContext,
   } = useOperationalContext({ withCheckinState: true });
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: refreshContext,
+  });
 
   const isFire = eventoAtivo?.tipo === 'fire';
 
@@ -222,7 +229,10 @@ export function CheckinScreen() {
         eventosDisponiveis={eventosDisponiveis}
         onSelectEvento={selectEventoAtivo}
       />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
       <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[
           styles.content,
           { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },

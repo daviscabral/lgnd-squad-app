@@ -337,5 +337,14 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
     unreadMissionNotificationCount,
     isOffline,
     hasCachedOperationalData: !!(resolvedMissoesData || resolvedAlocacoesData || resolvedMissionJoinData || resolvedNotificationsData),
+    refreshContext: async () => {
+      const tasks: Array<Promise<unknown>> = [refetchEvento()];
+      if (withCheckinState && eventoAtivo) tasks.push(estadoQuery.refetch());
+      if (withMissions && eventoAtivo) tasks.push(missoesQuery.refetch());
+      if (withAllocations && eventoAtivo) tasks.push(alocacoesQuery.refetch());
+      if (withMissionJoin && eventoAtivo) tasks.push(missionJoinQuery.refetch());
+      if (withNotifications && eventoAtivo) tasks.push(notificationsQuery.refetch());
+      await Promise.all(tasks);
+    },
   };
 }

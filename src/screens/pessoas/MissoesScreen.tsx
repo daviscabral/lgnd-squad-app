@@ -17,12 +17,14 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { useAuthStore } from '@/store/auth.store';
 import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification, MissionManagementState } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { useNetworkStore } from '@/store/network.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -58,6 +60,7 @@ export function MissoesScreen() {
   const [managerMissionRecurringDeadlineTime, setManagerMissionRecurringDeadlineTime] = useState('');
   const [managerMissionType, setManagerMissionType] = useState<'TODOS' | 'QUALQUER'>('TODOS');
   const [managerMissionTargetUsuarioId, setManagerMissionTargetUsuarioId] = useState<number | null>(null);
+  const [editingMissionId, setEditingMissionId] = useState<number | null>(null);
   const [managerMessageTitle, setManagerMessageTitle] = useState('');
   const [managerMessageBody, setManagerMessageBody] = useState('');
   const [managerMessageTargetUsuarioId, setManagerMessageTargetUsuarioId] = useState<number | null>(null);
@@ -73,11 +76,16 @@ export function MissoesScreen() {
     missionJoinQuery,
     missionNotifications,
     hasCachedOperationalData,
+    refreshContext,
   } = useOperationalContext({
     withAllocations: true,
     withMissions: true,
     withMissionJoin: true,
     withNotifications: true,
+  });
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: refreshContext,
   });
   const isLoading = alocacoesQuery.isLoading && !alocacoes;
   const error = alocacoesQuery.error && !alocacoes && !hasCachedOperationalData ? alocacoesQuery.error : null;
@@ -202,6 +210,17 @@ export function MissoesScreen() {
   }, [managementData?.selected_equipe_id]);
 
   useEffect(() => {
+    setEditingMissionId(null);
+    setManagerMissionTitle('');
+    setManagerMissionDescription('');
+    setManagerMissionStartAt('');
+    setManagerMissionDeadlineAt('');
+    setManagerMissionRecurringStartDate('');
+    setManagerMissionRecurringEndDate('');
+    setManagerMissionRecurringStartTime('08:00');
+    setManagerMissionRecurringDeadlineTime('');
+    setManagerMissionMode('AVULSA');
+    setManagerMissionType('TODOS');
     setManagerMissionTargetUsuarioId(null);
     setManagerMessageTargetUsuarioId(null);
   }, [selectedManagerEquipeId]);
@@ -304,6 +323,34 @@ export function MissoesScreen() {
     if (!selectedValue) return;
     setMissionDatePickerValue(selectedValue);
   };
+  const resetManagerMissionForm = React.useCallback(() => {
+    setEditingMissionId(null);
+    setManagerMissionTitle('');
+    setManagerMissionDescription('');
+    setManagerMissionStartAt('');
+    setManagerMissionDeadlineAt('');
+    setManagerMissionRecurringStartDate('');
+    setManagerMissionRecurringEndDate('');
+    setManagerMissionRecurringStartTime('08:00');
+    setManagerMissionRecurringDeadlineTime('');
+    setManagerMissionMode('AVULSA');
+    setManagerMissionType('TODOS');
+    setManagerMissionTargetUsuarioId(null);
+  }, []);
+  const startEditingMission = React.useCallback((missao: MissionManagementState['missoes'][number]) => {
+    setEditingMissionId(missao.id);
+    setManagerMissionTitle(missao.titulo ?? '');
+    setManagerMissionDescription(missao.descricao ?? '');
+    setManagerMissionStartAt(missao.inicio_at ?? '');
+    setManagerMissionDeadlineAt(missao.prazo_at ?? '');
+    setManagerMissionMode('AVULSA');
+    setManagerMissionRecurringStartDate('');
+    setManagerMissionRecurringEndDate('');
+    setManagerMissionRecurringStartTime('08:00');
+    setManagerMissionRecurringDeadlineTime('');
+    setManagerMissionTargetUsuarioId(missao.usuario_id ?? null);
+    setManagerMissionType((missao.tipo_conclusao ?? 'TODOS') === 'QUALQUER' ? 'QUALQUER' : 'TODOS');
+  }, []);
 
   return (
     <View style={styles.flex}>
@@ -314,8 +361,13 @@ export function MissoesScreen() {
         missionAlertBadge={missionEventAlerts.badge}
         missionAlertLabelByEventId={missionAlertLabelByEventId}
       />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg }]}>
+      <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
+        contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg }]}
+      >
         {missionEventAlerts.hasOtherEventAlert && (
           <Card style={styles.switchAlertCard}>
             <View style={styles.switchAlertHeader}>
@@ -684,14 +736,22 @@ export function MissoesScreen() {
             </Card>}
 
             <Card style={styles.joinCard}>
-              <Text style={styles.joinLabel}>Nova missão</Text>
+              <Text style={styles.joinLabel}>{editingMissionId ? 'Editar missão' : 'Nova missão'}</Text>
               <Input label="Título da missão" value={managerMissionTitle} onChangeText={setManagerMissionTitle} />
               <Input label="Descrição" value={managerMissionDescription} onChangeText={setManagerMissionDescription} multiline numberOfLines={3} />
+              {editingMissionId !== null && (
+                <Text style={styles.requestStatusText}>
+                  No app, a edição altera título, descrição, início e prazo. Para mudar equipe, destinatário ou tipo de conclusão, use a web.
+                </Text>
+              )}
               <View style={styles.choiceList}>
                 {(['AVULSA', 'DIARIA'] as const).map((mode) => (
                   <TouchableOpacity
                     key={mode}
-                    onPress={() => setManagerMissionMode(mode)}
+                    onPress={() => {
+                      if (editingMissionId !== null) return;
+                      setManagerMissionMode(mode);
+                    }}
                     style={[styles.choiceChip, managerMissionMode === mode && styles.choiceChipActive]}
                   >
                     <Text style={[styles.choiceChipText, managerMissionMode === mode && styles.choiceChipTextActive]}>
@@ -771,48 +831,51 @@ export function MissoesScreen() {
                   />
                 </>
               )}
-              <Text style={styles.fieldLabel}>PARA</Text>
-              <View style={styles.choiceList}>
-                <TouchableOpacity
-                  onPress={() => setManagerMissionTargetUsuarioId(null)}
-                  style={[styles.choiceChip, managerMissionTargetUsuarioId === null && styles.choiceChipActive]}
-                >
-                  <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === null && styles.choiceChipTextActive]}>
-                    Equipe toda
-                  </Text>
-                </TouchableOpacity>
-                {(managementData?.alocacoes ?? []).map((a) => (
-                  <TouchableOpacity
-                    key={a.usuario_id}
-                    onPress={() => setManagerMissionTargetUsuarioId(a.usuario_id)}
-                    style={[styles.choiceChip, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipActive]}
-                  >
-                    <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipTextActive]} numberOfLines={1}>
-                      {a.nome.split(' ')[0]}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              {managerMissionTargetUsuarioId === null && (
+              {editingMissionId === null && (
                 <>
-                  <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CONCLUSÃO</Text>
                   <View style={styles.choiceList}>
-                    {(['TODOS', 'QUALQUER'] as const).map((type) => (
+                    <TouchableOpacity
+                      onPress={() => setManagerMissionTargetUsuarioId(null)}
+                      style={[styles.choiceChip, managerMissionTargetUsuarioId === null && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === null && styles.choiceChipTextActive]}>
+                        Equipe toda
+                      </Text>
+                    </TouchableOpacity>
+                    {(managementData?.alocacoes ?? []).map((a) => (
                       <TouchableOpacity
-                        key={type}
-                        onPress={() => setManagerMissionType(type)}
-                        style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
+                        key={a.usuario_id}
+                        onPress={() => setManagerMissionTargetUsuarioId(a.usuario_id)}
+                        style={[styles.choiceChip, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipActive]}
                       >
-                        <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
-                          {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
+                        <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipTextActive]} numberOfLines={1}>
+                          {a.nome.split(' ')[0]}
                         </Text>
                       </TouchableOpacity>
                     ))}
                   </View>
+                  {managerMissionTargetUsuarioId === null && (
+                    <>
+                      <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CONCLUSÃO</Text>
+                      <View style={styles.choiceList}>
+                        {(['TODOS', 'QUALQUER'] as const).map((type) => (
+                          <TouchableOpacity
+                            key={type}
+                            onPress={() => setManagerMissionType(type)}
+                            style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
+                          >
+                            <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
+                              {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </>
+                  )}
                 </>
               )}
               <Button
-                label="CRIAR MISSÃO"
+                label={editingMissionId !== null ? 'SALVAR EDIÇÃO' : 'CRIAR MISSÃO'}
                 onPress={() => {
                   if (!eventoAtivo?.id || selectedManagerEquipeId === null || !managerMissionTitle.trim()) return;
                   if (isOffline) {
@@ -820,13 +883,14 @@ export function MissoesScreen() {
                     return;
                   }
                   managementAction.mutate({
-                    action: 'create_missao',
+                    action: editingMissionId !== null ? 'update_missao' : 'create_missao',
                     evento_id: eventoAtivo.id,
                     equipe_id: selectedManagerEquipeId,
+                    missao_id: editingMissionId ?? undefined,
                     titulo: managerMissionTitle.trim(),
                     descricao: managerMissionDescription.trim(),
-                    usuario_id: managerMissionTargetUsuarioId ?? undefined,
-                    tipo_conclusao: managerMissionTargetUsuarioId ? 'QUALQUER' : managerMissionType,
+                    usuario_id: editingMissionId === null ? (managerMissionTargetUsuarioId ?? undefined) : undefined,
+                    tipo_conclusao: editingMissionId === null ? (managerMissionTargetUsuarioId ? 'QUALQUER' : managerMissionType) : undefined,
                     inicio_at: managerMissionMode === 'AVULSA'
                       ? managerMissionStartAt.trim() || undefined
                       : undefined,
@@ -848,21 +912,17 @@ export function MissoesScreen() {
                       : undefined,
                   }, {
                     onSuccess: () => {
-                      setManagerMissionTitle('');
-                      setManagerMissionDescription('');
-                      setManagerMissionStartAt('');
-                      setManagerMissionDeadlineAt('');
-                      setManagerMissionRecurringStartDate('');
-                      setManagerMissionRecurringEndDate('');
-                      setManagerMissionRecurringStartTime('08:00');
-                      setManagerMissionRecurringDeadlineTime('');
-                      setManagerMissionMode('AVULSA');
-                      setManagerMissionTargetUsuarioId(null);
+                      resetManagerMissionForm();
                     },
                   });
                 }}
                 disabled={isOffline || selectedManagerEquipeId === null || !managerMissionTitle.trim() || managementAction.isPending}
               />
+              {editingMissionId !== null && (
+                <TouchableOpacity onPress={resetManagerMissionForm} style={styles.miniAction}>
+                  <Text style={styles.miniActionText}>Cancelar edição</Text>
+                </TouchableOpacity>
+              )}
               {managementData.missoes.filter(m => !m.recorrente_id).map((missao) => (
                 <View key={missao.id} style={styles.managerBlock}>
                   <Text style={styles.managerRowTitle}>{missao.titulo}</Text>
@@ -884,6 +944,12 @@ export function MissoesScreen() {
                     </Text>
                   )}
                   <View style={styles.choiceList}>
+                    <TouchableOpacity
+                      onPress={() => startEditingMission(missao)}
+                      style={styles.miniAction}
+                    >
+                      <Text style={styles.miniActionText}>Editar</Text>
+                    </TouchableOpacity>
                     {(missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA') && (
                       <TouchableOpacity
                         onPress={() => {
@@ -925,6 +991,12 @@ export function MissoesScreen() {
                                   evento_id: eventoAtivo.id,
                                   equipe_id: selectedManagerEquipeId,
                                   missao_id: missao.id,
+                                }, {
+                                  onSuccess: () => {
+                                    if (editingMissionId === missao.id) {
+                                      resetManagerMissionForm();
+                                    }
+                                  },
                                 });
                               },
                             },
@@ -1184,6 +1256,7 @@ function MissaoCard({
   const [membrosExpanded, setMembrosExpanded] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
 
+  const isIndividual = !!missao.usuario_id;
   const isQualquer = missao.tipo_conclusao === 'QUALQUER';
   const missaoEncerrada = missao.status === 'CONCLUIDA';
   const emExecucao = missao.status === 'EM_EXECUCAO';
@@ -1198,20 +1271,32 @@ function MissaoCard({
   }, [concluida, encerrada]);
 
   const isCollapsed = (concluida || encerrada) && !expanded;
+  const canUndoAfterDeadline = !(vencida && concluida);
 
   // For QUALQUER: can the current user toggle? Only if they are executor.
-  // For TODOS: always toggleable unless mission is closed or overdue.
-  const podeToggle = !missaoEncerrada && !vencida && (isQualquer ? euSouExecutor && (emExecucao || emAndamento || concluida) : true);
-  const hasOtherPendingMembers = !isQualquer && missao.membros.some(
+  // For TODOS: always toggleable unless mission is closed.
+  const podeToggle = !missaoEncerrada && (
+    isQualquer
+      ? euSouExecutor && (emExecucao || emAndamento || (concluida && canUndoAfterDeadline))
+      : (!concluida || canUndoAfterDeadline)
+  );
+  const visibleMembros = isIndividual
+    ? missao.membros.filter((m) => m.usuario_id === missao.usuario_id)
+    : missao.membros;
+  const hasOtherPendingMembers = !isQualquer && visibleMembros.some(
     (m) => m.usuario_id !== currentUserId && m.status_membro !== 'CONCLUIDA',
   );
   const markingWillCloseMission = !concluida && (isQualquer || !hasOtherPendingMembers);
+  const metaIcon = isIndividual ? 'account' : 'account-group';
+  const metaLabel = isIndividual ? 'Para você' : missao.equipe_nome;
 
   const handleToggle = () => {
     if (markingWillCloseMission) {
       Alert.alert(
         'Confirmar conclusão',
-        isQualquer
+        vencida
+          ? 'Esta missão está fora do prazo. Ao concluir, isso será registrado na missão.'
+          : isQualquer
           ? 'Tem certeza que deseja marcar esta missão como concluída? Esta ação não poderá ser desfeita.'
           : 'Ao marcar sua parte como feita, a missão será concluída para toda a equipe. Esta ação não poderá ser desfeita.',
         [
@@ -1262,38 +1347,46 @@ function MissaoCard({
 
   // Helper text
   let helperText = '';
-  if (vencida && !concluida) {
-    helperText = 'Prazo expirado. Conclua via administração se necessário.';
+  if (vencida && concluida) {
+    helperText = 'Missão concluída após o prazo. Essa conclusão não pode mais ser desfeita.';
+  } else if (vencida && !concluida) {
+    helperText = isIndividual
+      ? 'Prazo expirado. Você ainda pode concluir esta missão; isso será registrado.'
+      : 'Prazo expirado. A conclusão após o prazo será registrada.';
   } else if (missaoEncerrada && !concluida) {
     helperText = 'Missão encerrada pela coordenação.';
+  } else if (isIndividual) {
+    helperText = concluida
+      ? ''
+      : 'Toque para marcar como feita.';
   } else if (isQualquer) {
     if (missao.status === 'ATIVA') {
       helperText = 'Nenhum membro assumiu ainda.';
     } else if (emExecucao && !euSouExecutor) {
-      const executor = missao.membros.find((m) => m.usuario_id === missao.executor_usuario_id);
+      const executor = visibleMembros.find((m) => m.usuario_id === missao.executor_usuario_id);
       helperText = executor ? `Em execução por ${executor.nome}.` : 'Em execução por outro membro.';
     } else if (euSouExecutor && emAndamento) {
       helperText = 'Toque para marcar como feita.';
     } else if (euSouExecutor && concluida) {
-      helperText = missaoEncerrada ? '' : 'Toque para desfazer a conclusão.';
+      helperText = missaoEncerrada || !canUndoAfterDeadline ? '' : 'Toque para desfazer a conclusão.';
     }
   } else {
     helperText = missaoEncerrada
       ? ''
       : concluida
-        ? 'Toque para marcar como pendente.'
+        ? (canUndoAfterDeadline ? 'Toque para marcar como pendente.' : '')
         : hasOtherPendingMembers
           ? 'Toque para marcar sua parte como feita.'
           : 'Toque para concluir a missão para toda a equipe.';
   }
 
   // Members for collapse
-  const showMembros = missao.membros.length > 0;
-  const membrosConcluidos = missao.membros.filter((m) => m.status_membro === 'CONCLUIDA');
-  const membrosPendentes = missao.membros.filter((m) => m.status_membro !== 'CONCLUIDA');
+  const showMembros = !isIndividual && visibleMembros.length > 0;
+  const membrosConcluidos = visibleMembros.filter((m) => m.status_membro === 'CONCLUIDA');
+  const membrosPendentes = visibleMembros.filter((m) => m.status_membro !== 'CONCLUIDA');
   const collapseLabel = isQualquer
     ? `${membrosConcluidos.length} concluíram`
-    : `${membrosConcluidos.length}/${missao.membros.length} concluídos`;
+    : `${membrosConcluidos.length}/${visibleMembros.length} concluídos`;
 
   return (
     <Card style={[
@@ -1339,12 +1432,12 @@ function MissaoCard({
 
             {/* Meta row */}
             <View style={styles.alocRow}>
-              <MaterialCommunityIcons name="account-group" size={14} color={colors.text.muted} />
-              <Text style={[styles.missaoMeta, (concluida || encerrada) && styles.missaoMetaDone]}>{missao.equipe_nome}</Text>
+              <MaterialCommunityIcons name={metaIcon} size={14} color={colors.text.muted} />
+              <Text style={[styles.missaoMeta, (concluida || encerrada) && styles.missaoMetaDone]}>{metaLabel}</Text>
               <View style={[styles.statusBadge, badgeStyle]}>
                 <Text style={styles.statusText}>{badgeLabel}</Text>
               </View>
-              {isQualquer && (
+              {isQualquer && !isIndividual && (
                 <View style={styles.tipoBadge}>
                   <Text style={styles.tipoText}>QUALQUER</Text>
                 </View>

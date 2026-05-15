@@ -31,6 +31,8 @@ export interface CivilRegistrationPayload {
   tipo_civil: 'legendario' | 'nao_legendario';
   nome: string;
   cpf?: string;
+  documento_tipo?: string;
+  documento_numero?: string;
   email?: string;
   senha?: string;
   numero_legendario?: string;

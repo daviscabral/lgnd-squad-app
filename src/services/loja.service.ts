@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, postMultipart } from './api';
 
 export interface LojaProduto {
   id: number;
@@ -77,24 +77,35 @@ export const lojaService = {
     itens: Array<{ produto_id: number; quantidade: number }>;
     tipoEntrega: 'retirada' | 'envio';
     observacoes?: string;
-    comprovanteUri: string;
-    comprovanteNome: string;
-    comprovanteMimeType: string;
   }): Promise<LojaPedido> {
+    const { data } = await api.post(
+      '/loja/pedidos',
+      {
+        itens: params.itens,
+        tipo_entrega: params.tipoEntrega,
+        observacoes: params.observacoes?.trim() ?? '',
+      },
+      { timeout: 30_000 },
+    );
+    return data.data.pedido;
+  },
+
+  async enviarComprovante(
+    pedidoId: number,
+    params: { comprovanteUri: string; comprovanteNome: string; comprovanteMimeType: string },
+  ): Promise<LojaPedido> {
     const form = new FormData();
-    form.append('itens_json', JSON.stringify(params.itens));
-    form.append('tipo_entrega', params.tipoEntrega);
-    if (params.observacoes?.trim()) {
-      form.append('observacoes', params.observacoes.trim());
-    }
     form.append('comprovante', {
       uri: params.comprovanteUri,
       name: params.comprovanteNome,
       type: params.comprovanteMimeType,
     } as any);
-
-    const { data } = await api.post('/loja/pedidos', form, { timeout: 60_000 });
-    return data.data.pedido;
+    const result = await postMultipart<{ ok: boolean; data: { pedido: LojaPedido } }>(
+      `/loja/pedido/comprovante?id=${pedidoId}`,
+      form,
+      { timeoutMs: 60_000 },
+    );
+    return result.data.pedido;
   },
 
   async adminPedidos(filters?: { q?: string; status?: string; tipo_entrega?: string }): Promise<{

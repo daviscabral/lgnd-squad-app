@@ -19,12 +19,15 @@ import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/store/auth.store';
 import { Evento } from '@/store/evento.store';
+import { useNetworkStore } from '@/store/network.store';
 import { Button } from '@/components/ui/Button';
 import { EventSelector } from '@/components/ui/EventSelector';
 import { Input } from '@/components/ui/Input';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
@@ -37,6 +40,7 @@ type Props = NativeStackScreenProps<
 >;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
+type LegendarioDocumentMode = 'cpf' | 'other_document';
 
 function cleanDigits(value: string) {
   return value.replace(/\D/g, '');
@@ -68,24 +72,32 @@ function isValidCpf(value: string) {
   return digit === Number(cpf[10]);
 }
 
-function buildSchema(tipoCivil: 'legendario' | 'nao_legendario') {
+function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: LegendarioDocumentMode) {
   return z.object({
     nome: z.string().min(3, 'Nome obrigatório'),
     email: z.string().email('E-mail inválido'),
     senha: z.string().min(6, 'Senha mínima de 6 caracteres'),
     cpf: z.string().optional(),
+    documento_tipo: z.string().optional(),
+    documento_numero: z.string().optional(),
     numero_legendario: z.string().optional(),
     numero_squad: z.string().optional(),
   }).superRefine((data, ctx) => {
     if (tipoCivil === 'legendario') {
-      if (!isValidCpf(data.cpf ?? '')) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cpf'], message: 'CPF inválido' });
+      if (documentMode === 'cpf') {
+        if (!isValidCpf(data.cpf ?? '')) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cpf'], message: 'CPF inválido' });
+        }
+      } else {
+        if (!(data.documento_tipo ?? '').trim()) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_tipo'], message: 'Tipo de documento obrigatório.' });
+        }
+        if (!(data.documento_numero ?? '').trim()) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_numero'], message: 'Número do documento obrigatório.' });
+        }
       }
       if (!(data.numero_legendario ?? '').trim()) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_legendario'], message: 'Número legendário obrigatório.' });
-      }
-      if (!(data.numero_squad ?? '').trim()) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_squad'], message: 'Número de squad obrigatório.' });
       }
     }
   });
@@ -109,15 +121,18 @@ export function RegisterCivilScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const login = useAuthStore((s) => s.login);
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Evento | null>(null);
+  const [legendarioDocumentMode, setLegendarioDocumentMode] = useState<LegendarioDocumentMode>('cpf');
   const tipoCivil = route.params.tipoCivil;
-  const schema = useMemo(() => buildSchema(tipoCivil), [tipoCivil]);
+  const schema = useMemo(() => buildSchema(tipoCivil, legendarioDocumentMode), [tipoCivil, legendarioDocumentMode]);
 
   const {
     control,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -126,6 +141,8 @@ export function RegisterCivilScreen({ route }: Props) {
       email: '',
       senha: '',
       cpf: '',
+      documento_tipo: '',
+      documento_numero: '',
       numero_legendario: '',
       numero_squad: '',
     },
@@ -134,6 +151,12 @@ export function RegisterCivilScreen({ route }: Props) {
   const eventosQuery = useQuery({
     queryKey: ['auth-public-eventos'],
     queryFn: () => authService.listPublicEventos(),
+  });
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: async () => {
+      await eventosQuery.refetch();
+    },
   });
 
   const eventos = eventosQuery.data ?? [];
@@ -145,7 +168,7 @@ export function RegisterCivilScreen({ route }: Props) {
 
   const title = tipoCivil === 'legendario' ? 'Cadastro Civil Legendário' : 'Cadastro Civil Não Legendário';
   const subtitle = tipoCivil === 'legendario'
-    ? 'Acesso simplificado para o FIRE: autenticação, número legendário e número de squad.'
+    ? 'Acesso simplificado para o FIRE: autenticação, documento do seu país e número legendário. O número do squad é recebido ao final do evento.'
     : 'Cadastro mínimo no app com nome, e-mail e senha.';
 
   const onSubmit = async (data: FormData) => {
@@ -163,12 +186,20 @@ export function RegisterCivilScreen({ route }: Props) {
         nome: data.nome.trim(),
         email: data.email.trim(),
         senha: data.senha.trim(),
-        cpf: tipoCivil === 'legendario' ? cleanDigits(data.cpf ?? '') : undefined,
+        cpf: tipoCivil === 'legendario' && legendarioDocumentMode === 'cpf'
+          ? cleanDigits(data.cpf ?? '')
+          : undefined,
+        documento_tipo: tipoCivil === 'legendario' && legendarioDocumentMode === 'other_document'
+          ? data.documento_tipo?.trim() || undefined
+          : undefined,
+        documento_numero: tipoCivil === 'legendario' && legendarioDocumentMode === 'other_document'
+          ? data.documento_numero?.trim() || undefined
+          : undefined,
         numero_legendario: tipoCivil === 'legendario' ? data.numero_legendario?.trim() || undefined : undefined,
         numero_squad: tipoCivil === 'legendario' ? data.numero_squad?.trim() || undefined : undefined,
       });
 
-      const loginIdentifier = tipoCivil === 'legendario'
+      const loginIdentifier = tipoCivil === 'legendario' && legendarioDocumentMode === 'cpf'
         ? cleanDigits(data.cpf ?? '')
         : data.email.trim().toLowerCase();
 
@@ -199,7 +230,10 @@ export function RegisterCivilScreen({ route }: Props) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={insets.top + spacing.sm} />
       <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[
           styles.scroll,
           { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
@@ -273,23 +307,90 @@ export function RegisterCivilScreen({ route }: Props) {
 
           {tipoCivil === 'legendario' && (
             <>
-              <Controller
-                control={control}
-                name="cpf"
-                render={({ field: { onChange, value, onBlur } }) => (
-                  <Input
+              <View style={styles.toggleField}>
+                <Text style={styles.toggleLabel}>Documento principal</Text>
+                <View style={styles.toggleRow}>
+                  <Button
                     label="CPF"
-                    icon="card-account-details-outline"
-                    placeholder="000.000.000-00"
-                    keyboardType="numeric"
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={(text) => onChange(formatCpf(text))}
-                    error={errors.cpf?.message}
-                    maxLength={14}
+                    size="sm"
+                    variant={legendarioDocumentMode === 'cpf' ? 'primary' : 'secondary'}
+                    onPress={() => {
+                      setLegendarioDocumentMode('cpf');
+                      setValue('documento_tipo', '');
+                      setValue('documento_numero', '');
+                    }}
+                    style={styles.toggleBtn}
                   />
-                )}
-              />
+                  <Button
+                    label="Outro país"
+                    size="sm"
+                    variant={legendarioDocumentMode === 'other_document' ? 'primary' : 'secondary'}
+                    onPress={() => {
+                      setLegendarioDocumentMode('other_document');
+                      setValue('cpf', '');
+                    }}
+                    style={styles.toggleBtn}
+                  />
+                </View>
+                <Text style={styles.toggleHint}>
+                  Participantes de outros países podem usar o documento local no cadastro e entram no app com e-mail e senha.
+                </Text>
+              </View>
+
+              {legendarioDocumentMode === 'cpf' ? (
+                <Controller
+                  control={control}
+                  name="cpf"
+                  render={({ field: { onChange, value, onBlur } }) => (
+                    <Input
+                      label="CPF"
+                      icon="card-account-details-outline"
+                      placeholder="000.000.000-00"
+                      keyboardType="numeric"
+                      value={value}
+                      onBlur={onBlur}
+                      onChangeText={(text) => onChange(formatCpf(text))}
+                      error={errors.cpf?.message}
+                      maxLength={14}
+                    />
+                  )}
+                />
+              ) : (
+                <>
+                  <Controller
+                    control={control}
+                    name="documento_tipo"
+                    render={({ field: { onChange, value, onBlur } }) => (
+                      <Input
+                        label="Tipo de documento"
+                        icon="card-text-outline"
+                        placeholder="Passaporte, DNI, CI, etc."
+                        value={value}
+                        onBlur={onBlur}
+                        onChangeText={onChange}
+                        error={errors.documento_tipo?.message}
+                        autoCapitalize="words"
+                      />
+                    )}
+                  />
+
+                  <Controller
+                    control={control}
+                    name="documento_numero"
+                    render={({ field: { onChange, value, onBlur } }) => (
+                      <Input
+                        label="Número do documento"
+                        icon="identifier"
+                        value={value}
+                        onBlur={onBlur}
+                        onChangeText={onChange}
+                        error={errors.documento_numero?.message}
+                        autoCapitalize="characters"
+                      />
+                    )}
+                  />
+                </>
+              )}
 
               <Controller
                 control={control}
@@ -298,7 +399,6 @@ export function RegisterCivilScreen({ route }: Props) {
                   <Input
                     label="Número legendário"
                     icon="badge-account-outline"
-                    placeholder="LG-123"
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
@@ -315,7 +415,6 @@ export function RegisterCivilScreen({ route }: Props) {
                   <Input
                     label="Número de squad"
                     icon="account-group-outline"
-                    placeholder="SQ-01"
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
@@ -399,6 +498,17 @@ const styles = StyleSheet.create({
   },
   eventPreviewName: { color: colors.text.primary, fontSize: 17, fontWeight: '700' },
   eventPreviewMeta: { color: colors.brand.primary, fontSize: 13, fontWeight: '600' },
+  toggleField: { gap: spacing.sm },
+  toggleLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  toggleRow: { flexDirection: 'row', gap: spacing.sm },
+  toggleBtn: { flex: 1 },
+  toggleHint: { fontSize: 12, color: colors.text.muted, lineHeight: 18 },
   errorCard: {
     backgroundColor: 'rgba(180,30,30,0.12)',
     borderRadius: 12,

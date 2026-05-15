@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
@@ -22,8 +24,11 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { Input } from '@/components/ui/Input';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { lojaService, LojaPedido, LojaProduto } from '@/services/loja.service';
 import { useAuthStore, canManageLojaEstoque, canManageLojaPedidos } from '@/store/auth.store';
+import { useNetworkStore } from '@/store/network.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
@@ -50,7 +55,7 @@ type ProdutoGroup = {
   variants: LojaProduto[];
 };
 
-const STATUS_OPTIONS = ['pendente', 'aprovado', 'preparando', 'pronto_retirada', 'enviado', 'entregue', 'cancelado'];
+const STATUS_OPTIONS = ['pendente', 'aguardando_validacao', 'aprovado', 'preparando', 'pronto_retirada', 'enviado', 'entregue', 'cancelado'];
 
 function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return 'Sob consulta';
@@ -71,6 +76,15 @@ function resolveAssetUrl(path: string | undefined): string | null {
   const apiUrl = API_URL;
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
+}
+
+function formatEntregaLabel(value: LojaPedido['tipo_entrega']): string {
+  return value === 'envio' ? 'Envio' : 'Retirada';
+}
+
+function formatPedidoField(value: string | null | undefined, fallback = 'Não informado'): string {
+  const normalized = (value ?? '').trim();
+  return normalized || fallback;
 }
 
 function emptyProdutoForm(): ProdutoFormState {
@@ -120,6 +134,7 @@ export function LojaScreen() {
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const canOrdersAdmin = canManageLojaPedidos(user);
   const canStockAdmin = canManageLojaEstoque(user);
 
@@ -128,11 +143,13 @@ export function LojaScreen() {
   const [tipoEntrega, setTipoEntrega] = useState<'retirada' | 'envio'>('retirada');
   const [observacoes, setObservacoes] = useState('');
   const [comprovante, setComprovante] = useState<{ uri: string; name: string; mimeType: string } | null>(null);
+  const [pedidoCriado, setPedidoCriado] = useState<LojaPedido | null>(null);
   const [selectedPedido, setSelectedPedido] = useState<LojaPedido | null>(null);
   const [pedidoStatus, setPedidoStatus] = useState('pendente');
   const [pedidoObsAdmin, setPedidoObsAdmin] = useState('');
   const [produtoForm, setProdutoForm] = useState<ProdutoFormState>(emptyProdutoForm());
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [detailFullImage, setDetailFullImage] = useState<string | null>(null);
   const [pixCopied, setPixCopied] = useState(false);
 
   const catalogoQuery = useQuery({
@@ -153,33 +170,72 @@ export function LojaScreen() {
     queryFn: () => lojaService.adminProdutos(),
     enabled: canStockAdmin,
   });
-
-  const pixPreviewMutation = useMutation({
-    mutationFn: (itens: Array<{ produto_id: number; quantidade: number }>) => lojaService.pixPreview(itens),
-    onSuccess: (data) => {
-      if (!data?.pix?.configured) {
-        Alert.alert('PIX indisponível', 'O PIX da Loja FIRE não está configurado no servidor no momento.');
-        return;
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: !isOffline,
+    onRefresh: async () => {
+      const tasks: Array<Promise<unknown>> = [catalogoQuery.refetch(), meusPedidosQuery.refetch()];
+      if (canOrdersAdmin) {
+        tasks.push(adminPedidosQuery.refetch());
       }
-      if (!data?.pix?.payload) {
-        Alert.alert('PIX indisponível', 'O servidor não retornou um payload PIX válido para este pedido.');
+      if (canStockAdmin) {
+        tasks.push(adminProdutosQuery.refetch());
       }
-    },
-    onError: (error: any) => {
-      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível gerar o PIX agora.');
+      await Promise.all(tasks);
     },
   });
 
-  const pedidoMutation = useMutation({
-    mutationFn: () => {
+  const gerarPixMutation = useMutation({
+    mutationFn: async () => {
       const itens = selectedItens();
-      if (!comprovante) {
-        throw new Error('Selecione o comprovante antes de enviar.');
+      if (itens.length === 0) throw new Error('Selecione ao menos um item.');
+      const pixData = await lojaService.pixPreview(itens);
+      if (!pixData?.pix?.configured) {
+        Alert.alert('PIX indisponível', 'O PIX da Loja FIRE não está configurado no servidor no momento.');
       }
-      return lojaService.criarPedido({
-        itens,
-        tipoEntrega,
-        observacoes,
+      const pedido = await lojaService.criarPedido({ itens, tipoEntrega, observacoes });
+      return { pix: pixData.pix, valor_total: pixData.valor_total, pedido };
+    },
+    onSuccess: ({ pedido }) => {
+      setPedidoCriado(pedido);
+      queryClient.invalidateQueries({ queryKey: ['loja', 'meus-pedidos'] });
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? error?.message ?? 'Não foi possível gerar o PIX agora.');
+    },
+  });
+
+  const enviarComprovanteMutation = useMutation({
+    mutationFn: () => {
+      if (!pedidoCriado) throw new Error('Nenhum pedido registrado.');
+      if (!comprovante) throw new Error('Selecione o comprovante antes de enviar.');
+      return lojaService.enviarComprovante(pedidoCriado.id, {
+        comprovanteUri: comprovante.uri,
+        comprovanteNome: comprovante.name,
+        comprovanteMimeType: comprovante.mimeType,
+      });
+    },
+    onSuccess: () => {
+      setPedidoCriado(null);
+      setQuantidades({});
+      setObservacoes('');
+      setComprovante(null);
+      gerarPixMutation.reset();
+      queryClient.invalidateQueries({ queryKey: ['loja'] });
+      Alert.alert('Comprovante enviado', 'Pedido aguardando validação do pagamento.');
+      setActiveTab('pedidos');
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? error?.message ?? 'Não foi possível enviar o comprovante.');
+    },
+  });
+
+  const enviarPedidoComComprovanteMutation = useMutation({
+    mutationFn: async () => {
+      const itens = selectedItens();
+      if (itens.length === 0) throw new Error('Selecione ao menos um item.');
+      if (!comprovante) throw new Error('Selecione o comprovante antes de enviar.');
+      const pedido = await lojaService.criarPedido({ itens, tipoEntrega, observacoes });
+      return lojaService.enviarComprovante(pedido.id, {
         comprovanteUri: comprovante.uri,
         comprovanteNome: comprovante.name,
         comprovanteMimeType: comprovante.mimeType,
@@ -190,7 +246,7 @@ export function LojaScreen() {
       setObservacoes('');
       setComprovante(null);
       queryClient.invalidateQueries({ queryKey: ['loja'] });
-      Alert.alert('Pedido enviado', 'O pedido foi registrado com sucesso.');
+      Alert.alert('Pedido enviado', 'Pedido registrado e aguardando validação do pagamento.');
       setActiveTab('pedidos');
     },
     onError: (error: any) => {
@@ -290,24 +346,61 @@ export function LojaScreen() {
   }, 0);
 
   useEffect(() => {
-    pixPreviewMutation.reset();
+    if (!pedidoCriado) {
+      gerarPixMutation.reset();
+    }
     setPixCopied(false);
-  }, [quantidades, tipoEntrega]);
+  }, [quantidades, tipoEntrega, pedidoCriado]);
 
-  async function pickComprovante() {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    const mime = asset.mimeType ?? 'application/octet-stream';
-    const ext  = mime === 'application/pdf' ? '.pdf' : '.jpg';
-    setComprovante({
-      uri: asset.uri,
-      name: asset.name ?? `comprovante${ext}`,
-      mimeType: mime,
+  function pickComprovante() {
+    return new Promise<void>((resolve) => {
+      Alert.alert(
+        'Comprovante de pagamento',
+        undefined,
+        [
+          {
+            text: 'Álbum de fotos',
+            onPress: async () => {
+              const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                quality: 0.9,
+                allowsEditing: false,
+              });
+              if (!result.canceled && result.assets?.[0]) {
+                const asset = result.assets[0];
+                setComprovante({
+                  uri: asset.uri,
+                  name: asset.fileName ?? 'comprovante.jpg',
+                  mimeType: asset.mimeType ?? 'image/jpeg',
+                });
+              }
+              resolve();
+            },
+          },
+          {
+            text: 'Arquivos',
+            onPress: async () => {
+              const result = await DocumentPicker.getDocumentAsync({
+                type: ['application/pdf', 'image/*'],
+                copyToCacheDirectory: true,
+                multiple: false,
+              });
+              if (!result.canceled && result.assets?.[0]) {
+                const asset = result.assets[0];
+                const mime = asset.mimeType ?? 'application/octet-stream';
+                const ext = mime === 'application/pdf' ? '.pdf' : '.jpg';
+                setComprovante({
+                  uri: asset.uri,
+                  name: asset.name ?? `comprovante${ext}`,
+                  mimeType: mime,
+                });
+              }
+              resolve();
+            },
+          },
+          { text: 'Cancelar', style: 'cancel', onPress: () => resolve() },
+        ],
+      );
     });
   }
 
@@ -369,7 +462,10 @@ export function LojaScreen() {
   return (
     <View style={styles.screen}>
       <FloatingOperationalHeader title="Loja FIRE" />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
       <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={{
           paddingTop: headerOffset,
           paddingBottom: insets.bottom + spacing.xl,
@@ -478,70 +574,106 @@ export function LojaScreen() {
                     ) : null}
                   </View>
 
-                  <View style={styles.checkoutBlock}>
-                    <Text style={styles.blockTitle}>Pagamento</Text>
-                    <Text style={styles.helperText}>
-                      Gere o PIX para conferir o valor e copiar o código de pagamento.
-                    </Text>
-                    <Button
-                      label="Gerar PIX"
-                      variant="secondary"
-                      fullWidth
-                      disabled={itensSelecionados.length === 0}
-                      loading={pixPreviewMutation.isPending}
-                      onPress={() => pixPreviewMutation.mutate(itensSelecionados)}
-                    />
-                    {pixPreviewMutation.data?.pix?.configured && pixPreviewMutation.data.pix.payload ? (
-                      <View style={styles.pixBox}>
-                        <TouchableOpacity
-                          activeOpacity={0.9}
-                          onPress={() => copyPixPayload(pixPreviewMutation.data!.pix.payload!)}
-                          style={styles.pixQrButton}
-                        >
-                          <View style={styles.pixQrWrap}>
-                            <QRCode
-                              value={pixPreviewMutation.data.pix.payload}
-                              size={180}
-                              color="#000000"
-                              backgroundColor="#FFFFFF"
-                            />
-                          </View>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          activeOpacity={0.9}
-                          onPress={() => copyPixPayload(pixPreviewMutation.data!.pix.payload!)}
-                          style={styles.pixCodeButton}
-                        >
-                          <Text style={styles.pixCode}>{pixPreviewMutation.data.pix.payload}</Text>
-                          <MaterialCommunityIcons name="content-copy" size={18} color={colors.brand.accent} />
-                        </TouchableOpacity>
-                        <Text style={styles.pixHint}>
-                          Toque no QR code, no código PIX ou no ícone para copiar.
+                  {pedidoCriado ? (
+                    <View style={styles.checkoutBlock}>
+                      <Text style={styles.blockTitle}>Pedido registrado</Text>
+                      <Text style={styles.helperText}>
+                        Pedido #{pedidoCriado.id} criado. Após pagar, envie o comprovante para confirmar.
+                      </Text>
+                      {gerarPixMutation.data?.pix?.configured && gerarPixMutation.data.pix.payload ? (
+                        <View style={styles.pixBox}>
+                          <TouchableOpacity
+                            activeOpacity={0.9}
+                            onPress={() => copyPixPayload(gerarPixMutation.data!.pix.payload!)}
+                            style={styles.pixQrButton}
+                          >
+                            <View style={styles.pixQrWrap}>
+                              <QRCode
+                                value={gerarPixMutation.data.pix.payload}
+                                size={180}
+                                color="#000000"
+                                backgroundColor="#FFFFFF"
+                              />
+                            </View>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            activeOpacity={0.9}
+                            onPress={() => copyPixPayload(gerarPixMutation.data!.pix.payload!)}
+                            style={styles.pixCodeButton}
+                          >
+                            <Text style={styles.pixCode}>{gerarPixMutation.data.pix.payload}</Text>
+                            <MaterialCommunityIcons name="content-copy" size={18} color={colors.brand.accent} />
+                          </TouchableOpacity>
+                          <Text style={styles.pixHint}>
+                            Toque no QR code, no código PIX ou no ícone para copiar.
+                          </Text>
+                          {pixCopied ? <Text style={styles.pixCopied}>Código PIX copiado.</Text> : null}
+                        </View>
+                      ) : null}
+                      <Button
+                        label={comprovante ? `Comprovante: ${comprovante.name}` : 'Selecionar comprovante'}
+                        variant="secondary"
+                        onPress={pickComprovante}
+                        fullWidth
+                      />
+                      <Button
+                        label="Confirmar pagamento"
+                        fullWidth
+                        disabled={!comprovante}
+                        loading={enviarComprovanteMutation.isPending}
+                        onPress={() => enviarComprovanteMutation.mutate()}
+                      />
+                      <Button
+                        label="Novo pedido"
+                        variant="ghost"
+                        fullWidth
+                        onPress={() => {
+                          setPedidoCriado(null);
+                          gerarPixMutation.reset();
+                          setComprovante(null);
+                        }}
+                      />
+                    </View>
+                  ) : (
+                    <>
+                      <View style={styles.checkoutBlock}>
+                        <Text style={styles.blockTitle}>Pagamento via PIX</Text>
+                        <Text style={styles.helperText}>
+                          Gere o PIX para conferir o valor. O pedido é registrado automaticamente.
                         </Text>
-                        {pixCopied ? <Text style={styles.pixCopied}>Código PIX copiado.</Text> : null}
+                        <Button
+                          label="Gerar PIX e registrar pedido"
+                          variant="secondary"
+                          fullWidth
+                          disabled={itensSelecionados.length === 0}
+                          loading={gerarPixMutation.isPending}
+                          onPress={() => gerarPixMutation.mutate()}
+                        />
                       </View>
-                    ) : null}
-                  </View>
 
-                  <View style={styles.checkoutBlock}>
-                    <Text style={styles.blockTitle}>Envio do pedido</Text>
-                    <Text style={styles.helperText}>
-                      Depois do pagamento, anexe o comprovante e confirme o pedido.
-                    </Text>
-                    <Button
-                      label={comprovante ? `Comprovante: ${comprovante.name}` : 'Selecionar comprovante'}
-                      variant="secondary"
-                      onPress={pickComprovante}
-                      fullWidth
-                    />
-                    <Button
-                      label="Enviar pedido"
-                      fullWidth
-                      disabled={itensSelecionados.length === 0 || !comprovante}
-                      loading={pedidoMutation.isPending}
-                      onPress={() => pedidoMutation.mutate()}
-                    />
-                  </View>
+                      <View style={styles.checkoutBlock}>
+                        <Text style={styles.blockTitle}>Já paguei</Text>
+                        <Text style={styles.helperText}>
+                          Selecione o comprovante e envie o pedido diretamente, sem precisar gerar o PIX.
+                        </Text>
+                        <Button
+                          label={comprovante ? `Comprovante: ${comprovante.name}` : 'Selecionar comprovante'}
+                          variant="secondary"
+                          onPress={pickComprovante}
+                          fullWidth
+                        />
+                        {comprovante ? (
+                          <Button
+                            label="Enviar pedido com comprovante"
+                            fullWidth
+                            disabled={itensSelecionados.length === 0}
+                            loading={enviarPedidoComComprovanteMutation.isPending}
+                            onPress={() => enviarPedidoComComprovanteMutation.mutate()}
+                          />
+                        ) : null}
+                      </View>
+                    </>
+                  )}
                 </Card>
               </>
             )}
@@ -651,54 +783,135 @@ export function LojaScreen() {
           </>
         )}
 
-        {selectedPedido ? (
-          <Card style={styles.detailCard}>
-            <View style={styles.detailHeader}>
-              <Text style={styles.sectionTitle}>Pedido #{selectedPedido.id}</Text>
-              <TouchableOpacity onPress={() => setSelectedPedido(null)}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.detailText}>{selectedPedido.nome} • {selectedPedido.numero_legendario || 'Sem número'}</Text>
-            <Text style={styles.detailText}>{selectedPedido.tipo_entrega} • {selectedPedido.status}</Text>
-            <Text style={styles.detailText}>{formatDate(selectedPedido.criado_em)}</Text>
-            <Text style={styles.detailText}>{selectedPedido.endereco || 'Sem endereço consolidado'}</Text>
-            {selectedPedido.itens.map((item) => (
-              <View key={`${selectedPedido.id}-${item.id}-${item.produto_id}`} style={styles.detailItem}>
-                <Text style={styles.detailText}>{item.produto_nome}</Text>
-                <Text style={styles.detailMuted}>{item.quantidade}x • {item.produto_tamanho}</Text>
-              </View>
-            ))}
-            {canOrdersAdmin ? (
-              <>
-                <Text style={styles.fieldLabel}>Status</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choiceRow}>
-                  {STATUS_OPTIONS.map((status) => (
-                    <TouchableOpacity
-                      key={status}
-                      style={[styles.choiceChip, pedidoStatus === status && styles.choiceChipActive]}
-                      onPress={() => setPedidoStatus(status)}
-                    >
-                      <Text style={styles.choiceChipText}>{status}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-                <Text style={styles.fieldLabel}>Observações administrativas</Text>
-                <TextInput
-                  value={pedidoObsAdmin}
-                  onChangeText={setPedidoObsAdmin}
-                  multiline
-                  numberOfLines={4}
-                  style={styles.textArea}
-                  placeholder="Anotações internas"
-                  placeholderTextColor={colors.text.muted}
-                />
-                <Button label="Salvar status" fullWidth loading={updatePedidoMutation.isPending} onPress={() => updatePedidoMutation.mutate()} />
-              </>
-            ) : null}
-          </Card>
-        ) : null}
       </ScrollView>
+
+      <Modal visible={!!selectedPedido} transparent animationType="slide" onRequestClose={() => {
+        if (detailFullImage) { setDetailFullImage(null); } else { setSelectedPedido(null); }
+      }}>
+        {detailFullImage ? (
+          <View style={styles.lightboxOverlay}>
+            <TouchableOpacity activeOpacity={1} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onPress={() => setDetailFullImage(null)}>
+              <Image source={{ uri: detailFullImage }} style={styles.lightboxImage} resizeMode="contain" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.lightboxClose} onPress={() => setDetailFullImage(null)}>
+              <MaterialCommunityIcons name="close" size={24} color={colors.text.primary} />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.detailOverlay}>
+            <TouchableOpacity style={styles.detailOverlayDismiss} activeOpacity={1} onPress={() => setSelectedPedido(null)} />
+            <View style={styles.detailSheet}>
+              <ScrollView contentContainerStyle={styles.detailSheetContent} keyboardShouldPersistTaps="handled">
+                {selectedPedido ? (
+                  <>
+                    <View style={styles.detailHeader}>
+                      <View style={styles.detailMetaBlock}>
+                        <Text style={styles.sectionTitle}>Pedido #{selectedPedido.id}</Text>
+                        <Text style={styles.detailMuted}>
+                          {formatEntregaLabel(selectedPedido.tipo_entrega)} • {selectedPedido.status} • {formatDate(selectedPedido.criado_em)}
+                        </Text>
+                        <Text style={styles.productPrice}>{formatMoney(selectedPedido.valor_total)}</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => setSelectedPedido(null)}>
+                        <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.detailSectionCard}>
+                      <Text style={styles.detailSectionTitle}>Dados do usuario</Text>
+                      <View style={styles.detailFieldsGrid}>
+                        <DetailField label="Nome" value={formatPedidoField(selectedPedido.nome)} />
+                        <DetailField label="Numero" value={formatPedidoField(selectedPedido.numero_legendario, 'Sem numero')} />
+                        <DetailField label="Email" value={formatPedidoField(selectedPedido.email)} />
+                        <DetailField label="Telefone" value={formatPedidoField(selectedPedido.telefone)} />
+                        <DetailField label="Manada" value={formatPedidoField(selectedPedido.manada)} />
+                      </View>
+                    </View>
+                    <View style={styles.detailSectionCard}>
+                      <Text style={styles.detailSectionTitle}>Endereco</Text>
+                      <View style={styles.detailFieldsGrid}>
+                        <DetailField label="Entrega" value={formatEntregaLabel(selectedPedido.tipo_entrega)} />
+                        <DetailField label="Endereco completo" value={formatPedidoField(selectedPedido.endereco, 'Sem endereco cadastrado')} />
+                        <DetailField
+                          label="Cidade / Estado"
+                          value={formatPedidoField(
+                            [selectedPedido.cidade, selectedPedido.estado].filter(Boolean).join(' / '),
+                            'Nao informado',
+                          )}
+                        />
+                      </View>
+                    </View>
+                    {selectedPedido.observacoes ? (
+                      <View style={styles.detailSectionCard}>
+                        <Text style={styles.detailSectionTitle}>Observacoes do pedido</Text>
+                        <Text style={styles.detailText}>{selectedPedido.observacoes}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.detailSectionCard}>
+                      <Text style={styles.detailSectionTitle}>Itens</Text>
+                    {selectedPedido.itens.map((item) => (
+                      <View key={`${selectedPedido.id}-${item.id}-${item.produto_id}`} style={styles.detailItem}>
+                        <Text style={styles.detailText}>{item.produto_nome}</Text>
+                        <Text style={styles.detailMuted}>{item.quantidade}x • {item.produto_tamanho}</Text>
+                      </View>
+                    ))}
+                    </View>
+                    {selectedPedido.comprovante_arquivo ? (() => {
+                      const comprovanteUrl = resolveAssetUrl(selectedPedido.comprovante_arquivo);
+                      const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(selectedPedido.comprovante_arquivo);
+                      return comprovanteUrl ? (
+                        <View style={styles.detailSectionCard}>
+                          <Text style={styles.detailSectionTitle}>Comprovante</Text>
+                          {isImage ? (
+                            <TouchableOpacity activeOpacity={0.85} onPress={() => setDetailFullImage(comprovanteUrl)} style={styles.comprovanteThumbButton}>
+                              <Image source={{ uri: comprovanteUrl }} style={styles.comprovanteThumb} resizeMode="cover" />
+                            </TouchableOpacity>
+                          ) : (
+                            <TouchableOpacity
+                              activeOpacity={0.85}
+                              onPress={() => Linking.openURL(comprovanteUrl)}
+                              style={styles.comprovanteFileButton}
+                            >
+                              <MaterialCommunityIcons name="file-document-outline" size={20} color={colors.brand.accent} />
+                              <Text style={styles.comprovanteFileLabel}>Ver comprovante</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      ) : null;
+                    })() : null}
+                    {canOrdersAdmin ? (
+                      <>
+                        <Text style={styles.fieldLabel}>Status</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choiceRow}>
+                          {STATUS_OPTIONS.map((status) => (
+                            <TouchableOpacity
+                              key={status}
+                              style={[styles.choiceChip, pedidoStatus === status && styles.choiceChipActive]}
+                              onPress={() => setPedidoStatus(status)}
+                            >
+                              <Text style={styles.choiceChipText}>{status}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </ScrollView>
+                        <Text style={styles.fieldLabel}>Observações administrativas</Text>
+                        <TextInput
+                          value={pedidoObsAdmin}
+                          onChangeText={setPedidoObsAdmin}
+                          multiline
+                          numberOfLines={4}
+                          style={styles.textArea}
+                          placeholder="Anotações internas"
+                          placeholderTextColor={colors.text.muted}
+                        />
+                        <Button label="Salvar status" fullWidth loading={updatePedidoMutation.isPending} onPress={() => updatePedidoMutation.mutate()} />
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+              </ScrollView>
+            </View>
+          </View>
+        )}
+      </Modal>
 
       <Modal visible={!!lightboxImage} transparent animationType="fade" onRequestClose={() => setLightboxImage(null)}>
         <TouchableOpacity style={styles.lightboxOverlay} activeOpacity={1} onPress={() => setLightboxImage(null)}>
@@ -736,6 +949,21 @@ function PedidoCard({
         {admin ? <Text style={styles.detailMuted}>{pedido.nome} • {pedido.numero_legendario || 'Sem número'}</Text> : null}
       </Card>
     </TouchableOpacity>
+  );
+}
+
+function DetailField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={styles.detailField}>
+      <Text style={styles.detailFieldLabel}>{label}</Text>
+      <Text style={styles.detailFieldValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -989,11 +1217,66 @@ const styles = StyleSheet.create({
   detailCard: {
     backgroundColor: colors.background.elevated,
   },
+  detailOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+  },
+  detailOverlayDismiss: {
+    flex: 1,
+  },
+  detailSheet: {
+    backgroundColor: colors.background.elevated,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '85%',
+  },
+  detailSheetContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
   detailHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  detailMetaBlock: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  detailSectionCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    marginTop: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+  },
+  detailSectionTitle: {
+    color: colors.text.primary,
+    fontSize: 13,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  detailFieldsGrid: {
+    gap: spacing.sm,
+  },
+  detailField: {
+    gap: 4,
+  },
+  detailFieldLabel: {
+    color: colors.text.muted,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  detailFieldValue: {
+    color: colors.text.primary,
+    fontSize: 14,
   },
   detailText: {
     color: colors.text.primary,
@@ -1008,6 +1291,34 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  comprovanteThumbButton: {
+    marginTop: spacing.sm,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  comprovanteThumb: {
+    width: '100%',
+    height: 200,
+    borderRadius: 10,
+    backgroundColor: colors.background.primary,
+  },
+  comprovanteFileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.surface,
+    alignSelf: 'flex-start',
+  },
+  comprovanteFileLabel: {
+    color: colors.brand.accent,
+    fontWeight: '700',
   },
   fieldLabel: {
     color: colors.text.secondary,

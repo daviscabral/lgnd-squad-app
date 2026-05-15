@@ -46,5 +46,11 @@ export function useParticipantProfile(options: UseParticipantProfileOptions = {}
     participantQuery: profileQuery,
     qrCode: qrCodeQuery.data ?? null,
     qrCodeQuery,
+    refreshProfile: async () => {
+      await profileQuery.refetch();
+      if (withQrCode) {
+        await qrCodeQuery.refetch();
+      }
+    },
   };
 }

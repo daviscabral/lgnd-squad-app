@@ -8,6 +8,8 @@ import { spacing } from '@/theme/spacing';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
+import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import {
   fetchFireDocuments,
   type FireDocumentReviewRow,
@@ -15,6 +17,7 @@ import {
 } from '@/services/hakuna.service';
 import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
 import { useHakunaStore } from '@/store/hakuna.store';
+import { useNetworkStore } from '@/store/network.store';
 
 type Props = NativeStackScreenProps<HakunaStackParamList, 'HakunaDocumentos'>;
 
@@ -53,6 +56,7 @@ export function HakunaDocumentosScreen({ navigation }: Props) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<FireDocumentReviewStatus>('pendente');
   const selectedEventoId = useHakunaStore((state) => state.selectedEventoId);
+  const isOffline = useNetworkStore((state) => state.isOffline);
   const hasSelectedEvento = selectedEventoId > 0;
 
   const documentsQuery = useQuery({
@@ -69,10 +73,22 @@ export function HakunaDocumentosScreen({ navigation }: Props) {
     () => documentsQuery.data?.rows ?? [],
     [documentsQuery.data?.rows],
   );
+  const scrollRefresh = useScrollEndRefresh({
+    enabled: hasSelectedEvento && !isOffline,
+    onRefresh: async () => {
+      await documentsQuery.refetch();
+    },
+  });
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} />
+      <ScrollView
+        onScroll={scrollRefresh.onScroll}
+        scrollEventThrottle={scrollRefresh.scrollEventThrottle}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <Card>
           <Text style={styles.title}>Validação FIRE</Text>
           <Text style={styles.subtitle}>
