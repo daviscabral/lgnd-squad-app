@@ -109,6 +109,7 @@ export interface SaveProfilePayload {
   senha?: string;
   senha_confirmacao?: string;
   idioma?: string;
+  timezone?: string;
 }
 
 export interface UploadDocumentoPayload {

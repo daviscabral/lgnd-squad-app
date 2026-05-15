@@ -1,8 +1,8 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -110,9 +110,7 @@ export function AppNavigator() {
 
   if (isPortariaOnly) {
     return (
-      <Tab.Navigator
-        screenOptions={sharedScreenOptions}
-      >
+      <Tab.Navigator screenOptions={sharedScreenOptions}>
         <Tab.Screen
           name="Scan"
           component={ScanScreen}
@@ -181,7 +179,7 @@ export function AppNavigator() {
           name="Loja"
           component={LojaScreen}
           options={{
-            tabBarLabel: 'Loja',
+            tabBarLabel: t('nav.shop'),
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="shopping" color={color} size={size} />
             ),

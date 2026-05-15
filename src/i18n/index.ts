@@ -28,9 +28,9 @@ i18n.use(initReactI18next).init({
   compatibilityJSON: 'v4',
 });
 
-export function changeLocale(locale: string | undefined | null): void {
+export async function changeLocale(locale: string | undefined | null): Promise<void> {
   if (locale && SUPPORTED_LANGS.includes(locale as SupportedLang)) {
-    i18n.changeLanguage(locale);
+    await i18n.changeLanguage(locale);
   }
 }
 

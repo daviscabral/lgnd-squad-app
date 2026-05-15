@@ -15,6 +15,7 @@ const en_US = {
   'common.language_pt_BR': 'Portuguese (Brazil)',
   'common.language_en_US': 'English (US)',
   'common.language_es_ES': 'Spanish',
+  'common.timezone': 'Time zone',
 
   // ── Roles ────────────────────────────────────────────────────────────────
   'role.admin': 'Administrator',
@@ -168,6 +169,12 @@ const en_US = {
   'profile.pick_source_gallery': 'Photo gallery',
   'profile.pick_source_files': 'Files',
   'profile.field_language': 'Language',
+  'settings.title': 'Settings',
+  'settings.timezone': 'Time zone',
+  'settings.save_error': 'Could not save settings.',
+  'drawer.offline': 'No connectivity to the server',
+  'drawer.active_mission': 'ACTIVE MISSION',
+  'drawer.no_active_mission': 'No active mission',
 
   // ── Check-in ─────────────────────────────────────────────────────────────
   'checkin.current_status': 'CURRENT STATUS',
@@ -237,6 +244,7 @@ const en_US = {
   'nav.checkin': 'Check-in',
   'nav.missions': 'Missions',
   'nav.profile': 'Profile',
+  'nav.shop': 'Shop',
   'nav.fire': 'FIRE',
   'nav.scan': 'Scan',
   'nav.manual_search': 'Manual Search',

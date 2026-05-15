@@ -138,6 +138,7 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     'ALTER TABLE atendimentos_history ADD COLUMN evento_nome TEXT',
     'ALTER TABLE atendimentos_queue ADD COLUMN extended_json TEXT',
     'ALTER TABLE atendimentos_history ADD COLUMN extended_json TEXT',
+    'ALTER TABLE hakuna_users ADD COLUMN foto TEXT',
   ];
   for (const sql of migrations) {
     try { await db.execAsync(sql); } catch {}
@@ -189,6 +190,7 @@ export type LocalHakunaUser = {
   telefone: string | null;
   nascimento: string | null;
   prontuario_id: number | null;
+  foto: string | null;
   synced_at: number | null;
 };
 
@@ -283,10 +285,10 @@ export async function clearProntuarios(db: SQLite.SQLiteDatabase): Promise<void>
 export async function upsertHakunaUser(db: SQLite.SQLiteDatabase, user: LocalHakunaUser): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO hakuna_users
-      (usuario_id, nome, cpf, email, telefone, nascimento, prontuario_id, synced_at)
-     VALUES (?,?,?,?,?,?,?,?)`,
+      (usuario_id, nome, cpf, email, telefone, nascimento, prontuario_id, foto, synced_at)
+     VALUES (?,?,?,?,?,?,?,?,?)`,
     [
-      user.usuario_id, user.nome, user.cpf, user.email, user.telefone, user.nascimento, user.prontuario_id, user.synced_at,
+      user.usuario_id, user.nome, user.cpf, user.email, user.telefone, user.nascimento, user.prontuario_id, user.foto, user.synced_at,
     ],
   );
 }

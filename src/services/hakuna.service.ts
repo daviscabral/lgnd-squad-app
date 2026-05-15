@@ -30,6 +30,7 @@ export type ApiHakunaUser = {
   telefone: string | null;
   nascimento: string | null;
   prontuario_id: number | null;
+  foto: string | null;
 };
 
 export type ApiAtendimento = {

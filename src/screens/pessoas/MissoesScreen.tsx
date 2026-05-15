@@ -1201,7 +1201,7 @@ function MissaoCard({
 
   // For QUALQUER: can the current user toggle? Only if they are executor.
   // For TODOS: always toggleable unless mission is closed or overdue.
-  const podeToggle = !missaoEncerrada && !vencida && (isQualquer ? euSouExecutor && (emAndamento || concluida) : true);
+  const podeToggle = !missaoEncerrada && !vencida && (isQualquer ? euSouExecutor && (emExecucao || emAndamento || concluida) : true);
   const hasOtherPendingMembers = !isQualquer && missao.membros.some(
     (m) => m.usuario_id !== currentUserId && m.status_membro !== 'CONCLUIDA',
   );

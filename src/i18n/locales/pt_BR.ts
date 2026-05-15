@@ -15,6 +15,7 @@ const pt_BR = {
   'common.language_pt_BR': 'Português (Brasil)',
   'common.language_en_US': 'Inglês (EUA)',
   'common.language_es_ES': 'Espanhol',
+  'common.timezone': 'Fuso horário',
 
   // ── Roles ────────────────────────────────────────────────────────────────
   'role.admin': 'Administrador',
@@ -168,6 +169,12 @@ const pt_BR = {
   'profile.pick_source_gallery': 'Galeria de fotos',
   'profile.pick_source_files': 'Arquivos',
   'profile.field_language': 'Idioma',
+  'settings.title': 'Configurações',
+  'settings.timezone': 'Fuso horário',
+  'settings.save_error': 'Não foi possível salvar as configurações.',
+  'drawer.offline': 'Sem conectividade com o servidor',
+  'drawer.active_mission': 'MISSÃO ATIVA',
+  'drawer.no_active_mission': 'Sem missão ativa',
 
   // ── Check-in ─────────────────────────────────────────────────────────────
   'checkin.current_status': 'SITUAÇÃO ATUAL',
@@ -237,6 +244,7 @@ const pt_BR = {
   'nav.checkin': 'Checkin',
   'nav.missions': 'Missões',
   'nav.profile': 'Cadastro',
+  'nav.shop': 'Loja',
   'nav.fire': 'FIRE',
   'nav.scan': 'Escanear',
   'nav.manual_search': 'Busca Manual',

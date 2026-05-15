@@ -123,6 +123,7 @@ function apiUserToLocal(user: ApiHakunaUser): LocalHakunaUser {
     telefone: user.telefone ?? null,
     nascimento: user.nascimento ?? null,
     prontuario_id: user.prontuario_id ?? null,
+    foto: user.foto ?? null,
     synced_at: Date.now(),
   };
 }

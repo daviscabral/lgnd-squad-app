@@ -526,23 +526,6 @@ export function PerfilScreen() {
         )}
       </Card>
 
-      <Card style={styles.infoCard}>
-        <Text style={styles.sectionLabel}>{t('profile.section_preferences')}</Text>
-        <Text style={styles.helperText}>{t('profile.field_language')}</Text>
-        <View style={styles.langRow}>
-          {(['pt_BR', 'en_US', 'es_ES'] as const).map((lang) => (
-            <TouchableOpacity
-              key={lang}
-              style={[styles.langOption, form.idioma === lang && styles.langOptionActive]}
-              onPress={() => handleChange('idioma', lang)}
-            >
-              <Text style={[styles.langOptionText, form.idioma === lang && styles.langOptionTextActive]}>
-                {t(`common.language_${lang}` as any)}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </Card>
 
       <Button
         label={saving ? t('common.saving') : t('profile.save')}

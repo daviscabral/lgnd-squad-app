@@ -46,6 +46,7 @@ export interface AuthUser {
   possui_veiculo?: boolean;
   ativo: boolean;
   idioma?: string;
+  timezone?: string;
   documentos_fire?: Array<{
     id: number;
     evento_id: number | null;
@@ -140,7 +141,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     await SecureStore.setItemAsync('access_token', accessToken);
     await SecureStore.setItemAsync('refresh_token', refreshToken);
     await SecureStore.setItemAsync('auth_user', JSON.stringify(user));
-    changeLocale(user.idioma);
+    await changeLocale(user.idioma);
     set({ user, accessToken, refreshToken, isAuthenticated: true });
   },
 
@@ -159,7 +160,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
       if (accessToken && refreshToken) {
         const user = userJson ? (JSON.parse(userJson) as AuthUser) : null;
-        if (user?.idioma) changeLocale(user.idioma);
+        if (user?.idioma) await changeLocale(user.idioma);
         // Tokens exist — the API interceptor will handle refresh if needed.
         // We set isAuthenticated optimistically; the first API call will
         // clear tokens and force re-login if the refresh token is also expired.
@@ -175,6 +176,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   setUser: async (user) => {
     if (user) {
       await SecureStore.setItemAsync('auth_user', JSON.stringify(user));
+      await changeLocale(user.idioma);
     } else {
       await SecureStore.deleteItemAsync('auth_user');
     }

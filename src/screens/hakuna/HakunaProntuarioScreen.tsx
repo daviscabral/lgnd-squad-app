@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
+  Image,
   View,
   Text,
   StyleSheet,
@@ -11,12 +12,15 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { API_URL } from '@/config/api';
+import { useAuthStore } from '@/store/auth.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import {
   getDb,
   getProntuarioById,
   getAtendimentosForProntuario,
+  getHakunaUserById,
   type LocalProntuario,
   type LocalAtendimento,
   type MedicalData,
@@ -24,6 +28,14 @@ import {
 import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
 
 type Props = NativeStackScreenProps<HakunaStackParamList, 'HakunaProntuario'>;
+
+function resolvePhotoUrl(path: string | null | undefined): string | null {
+  const raw = (path ?? '').trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const baseUrl = API_URL.replace(/\/api\/v1\/?$/, '');
+  return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
+}
 
 function InfoRow({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
@@ -117,8 +129,10 @@ function AtendimentoCard({ a }: { a: LocalAtendimento }) {
 export function HakunaProntuarioScreen({ navigation, route }: Props) {
   const { prontuarioId } = route.params;
   const insets = useSafeAreaInsets();
+  const authUser = useAuthStore((state) => state.user);
   const [prontuario, setProntuario] = useState<LocalProntuario | null>(null);
   const [atendimentos, setAtendimentos] = useState<LocalAtendimento[]>([]);
+  const [fotoUrl, setFotoUrl] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -127,13 +141,19 @@ export function HakunaProntuarioScreen({ navigation, route }: Props) {
         const db = await getDb();
         const p = await getProntuarioById(db, prontuarioId);
         const as = await getAtendimentosForProntuario(db, prontuarioId);
+        const u = p ? await getHakunaUserById(db, p.usuario_id) : null;
         if (active) {
           setProntuario(p);
           setAtendimentos(as);
+          const localPhoto = resolvePhotoUrl(u?.foto);
+          const currentUserPhoto = p?.usuario_id === authUser?.id
+            ? resolvePhotoUrl(authUser?.foto)
+            : null;
+          setFotoUrl(localPhoto ?? currentUserPhoto);
         }
       })();
       return () => { active = false; };
-    }, [prontuarioId]),
+    }, [prontuarioId, authUser?.id, authUser?.foto]),
   );
 
   if (!prontuario) {
@@ -160,9 +180,19 @@ export function HakunaProntuarioScreen({ navigation, route }: Props) {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
         {/* Patient header */}
         <View style={styles.patientHeader}>
-          <View style={styles.avatar}>
-            <MaterialCommunityIcons name="account" size={32} color={colors.text.muted} />
-          </View>
+          {fotoUrl ? (
+            <Image
+              source={{ uri: fotoUrl }}
+              style={styles.avatar}
+              onError={() => setFotoUrl(null)}
+            />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarInitial}>
+                {(prontuario.nome[0] ?? '?').toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Text style={styles.patientName}>{prontuario.nome}</Text>
             {prontuario.cpf && <Text style={styles.patientSub}>CPF {prontuario.cpf}</Text>}
@@ -257,6 +287,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.elevated,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarInitial: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.text.secondary,
   },
   patientName: { fontSize: 17, fontWeight: '700', color: colors.text.primary },
   patientSub: { fontSize: 12, color: colors.text.secondary, marginTop: 2 },

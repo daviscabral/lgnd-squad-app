@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
 import { EventSelector } from '@/components/ui/EventSelector';
 import { API_URL } from '@/config/api';
@@ -21,6 +22,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/auth.store';
 import { Evento, useEventoStore } from '@/store/evento.store';
 import { useNetworkStore } from '@/store/network.store';
+import { timezoneLabel } from '@/screens/configuracoes/ConfiguracoesScreen';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
@@ -54,6 +56,7 @@ function userInitials(nome: string): string {
 export function FloatingOperationalHeader({
   missionAlertLabelByEventId,
 }: FloatingOperationalHeaderProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -98,12 +101,12 @@ export function FloatingOperationalHeader({
 
   const handleLogout = () => {
     Alert.alert(
-      'Sair da conta',
-      'Deseja encerrar a sessão neste dispositivo?',
+      t('profile.logout_title'),
+      t('profile.logout_message'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Sair',
+          text: t('profile.logout_confirm'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -122,6 +125,10 @@ export function FloatingOperationalHeader({
     closeDrawer(() => navigation.navigate('Cadastro'));
   };
 
+  const handleConfiguracoes = () => {
+    closeDrawer(() => navigation.navigate('Configuracoes' as never));
+  };
+
   return (
     <>
       <View
@@ -138,7 +145,7 @@ export function FloatingOperationalHeader({
       >
         {isOffline && (
           <View style={styles.offlineBanner}>
-            <Text style={styles.offlineBannerText}>Sem conectividade com o servidor</Text>
+            <Text style={styles.offlineBannerText}>{t('drawer.offline')}</Text>
           </View>
         )}
         <View style={styles.bar}>
@@ -192,7 +199,11 @@ export function FloatingOperationalHeader({
               {/* User info */}
               <View style={styles.drawerUserSection}>
                 {photoUrl ? (
-                  <Image source={{ uri: photoUrl }} style={styles.drawerAvatar} />
+                  <Image
+                    source={{ uri: photoUrl }}
+                    style={styles.drawerAvatar}
+                    onError={() => { /* falls through to initials on next render */ }}
+                  />
                 ) : (
                   <View style={styles.drawerAvatarFallback}>
                     <Text style={styles.drawerAvatarInitials}>
@@ -209,11 +220,17 @@ export function FloatingOperationalHeader({
                 {!!user?.numero_squad && (
                   <Text style={styles.drawerUserMeta}>Squad #{user.numero_squad}</Text>
                 )}
+                <View style={styles.drawerTimezoneRow}>
+                  <MaterialCommunityIcons name="clock-outline" size={13} color={colors.text.muted} />
+                  <Text style={styles.drawerTimezoneText}>
+                    {timezoneLabel(user?.timezone ?? 'America/Sao_Paulo')}
+                  </Text>
+                </View>
               </View>
 
               {/* Missão ativa */}
               <View style={styles.drawerSection}>
-                  <Text style={styles.drawerSectionLabel}>MISSÃO ATIVA</Text>
+                  <Text style={styles.drawerSectionLabel}>{t('drawer.active_mission')}</Text>
                   <EventSelector
                     events={eventosDisponiveis}
                     selectedEventId={eventoAtivo?.id ?? null}
@@ -222,7 +239,7 @@ export function FloatingOperationalHeader({
                       closeDrawer();
                     }}
                     compact
-                    compactPlaceholder="Sem missão ativa"
+                    compactPlaceholder={t('drawer.no_active_mission')}
                     alertLabelByEventId={missionAlertLabelByEventId}
                   />
                 </View>
@@ -239,7 +256,25 @@ export function FloatingOperationalHeader({
                     size={20}
                     color={colors.text.secondary}
                   />
-                  <Text style={styles.drawerMenuItemText}>Meu Cadastro</Text>
+                  <Text style={styles.drawerMenuItemText}>{t('profile.title')}</Text>
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={18}
+                    color={colors.text.muted}
+                    style={{ marginLeft: 'auto' }}
+                  />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.drawerMenuItem}
+                  onPress={handleConfiguracoes}
+                  activeOpacity={0.75}
+                >
+                  <MaterialCommunityIcons
+                    name="cog-outline"
+                    size={20}
+                    color={colors.text.secondary}
+                  />
+                  <Text style={styles.drawerMenuItemText}>{t('settings.title')}</Text>
                   <MaterialCommunityIcons
                     name="chevron-right"
                     size={18}
@@ -256,7 +291,7 @@ export function FloatingOperationalHeader({
               activeOpacity={0.75}
             >
               <MaterialCommunityIcons name="close" size={16} color={colors.text.muted} />
-              <Text style={styles.drawerCloseText}>Fechar</Text>
+              <Text style={styles.drawerCloseText}>{t('common.close')}</Text>
             </TouchableOpacity>
           </Animated.View>
 
@@ -391,6 +426,16 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 2,
   },
+  drawerTimezoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: spacing.sm,
+  },
+  drawerTimezoneText: {
+    color: colors.text.muted,
+    fontSize: 12,
+  },
   drawerSection: {
     paddingBottom: spacing.lg,
     borderBottomWidth: 1,
@@ -404,23 +449,19 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
   drawerMenu: {
-    gap: 2,
+    gap: spacing.xs,
   },
   drawerMenuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderRadius: 10,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: 0,
     gap: spacing.md,
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   drawerMenuItemText: {
     color: colors.text.primary,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   drawerClose: {
     flexDirection: 'row',
