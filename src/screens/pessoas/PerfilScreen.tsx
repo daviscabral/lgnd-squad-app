@@ -30,7 +30,9 @@ import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
 import { maskCpf } from '@/utils/maskCpf';
+import { requiresCpfForProfile } from '@/utils/profileRequirements';
 import { useNetworkStore } from '@/store/network.store';
 
 const ROLE_KEYS: Record<string, string> = {
@@ -52,6 +54,8 @@ type EditableProfile = {
   email: string;
   telefone: string;
   cpf: string;
+  documento_tipo: string;
+  documento_numero: string;
   numero_legendario: string;
   numero_squad: string;
   profissao: string;
@@ -95,6 +99,8 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
     email: participant.email ?? '',
     telefone: participant.telefone ?? '',
     cpf: participant.cpf ?? '',
+    documento_tipo: participant.documento_tipo ?? '',
+    documento_numero: participant.documento_numero ?? '',
     numero_legendario: participant.numero_legendario ?? '',
     numero_squad: participant.numero_squad ?? '',
     profissao: participant.profissao ?? '',
@@ -218,6 +224,15 @@ export function PerfilScreen() {
   }, [form?.end_cep]);
 
   const isLegendario = (participant?.tipo_pessoa ?? participant?.role) === 'legendario';
+  const shouldRequireCpf = useMemo(
+    () => requiresCpfForProfile({
+      tipoPessoa: participant?.tipo_pessoa,
+      role: participant?.role,
+      documentoTipo: form?.documento_tipo ?? participant?.documento_tipo,
+      pais: form?.end_pais ?? participant?.end_pais,
+    }),
+    [form?.documento_tipo, form?.end_pais, participant?.documento_tipo, participant?.end_pais, participant?.role, participant?.tipo_pessoa],
+  );
   const displayRole = participant ? t(resolveDisplayRoleKey(participant.roles, participant.role)) : '';
 
   const pendingDocuments = useMemo(
@@ -241,6 +256,20 @@ export function PerfilScreen() {
 
   const handleChange = (field: keyof EditableProfile, value: string) => {
     setForm((current) => (current ? { ...current, [field]: value } : current));
+  };
+
+  const handleSelectDocumentType = () => {
+    Alert.alert(
+      t('profile.field_document_type'),
+      undefined,
+      [
+        ...DOCUMENT_TYPE_OPTIONS.map((option) => ({
+          text: t(option.labelKey),
+          onPress: () => handleChange('documento_tipo', option.value),
+        })),
+        { text: t('common.cancel'), style: 'cancel' as const },
+      ],
+    );
   };
 
   const photoUrl = (() => {
@@ -323,7 +352,8 @@ export function PerfilScreen() {
 
     setSaving(true);
     try {
-      const payload = senha !== '' ? { ...form, senha, senha_confirmacao: senhaConfirmacao } : form;
+      const normalizedForm = shouldRequireCpf ? form : { ...form, cpf: '' };
+      const payload = senha !== '' ? { ...normalizedForm, senha, senha_confirmacao: senhaConfirmacao } : normalizedForm;
       const updated = await meService.saveProfile(payload);
       if (form.idioma) changeLocale(form.idioma);
       await syncUser(updated);
@@ -483,7 +513,19 @@ export function PerfilScreen() {
         <Input label={t('profile.field_profession')} value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
         {isLegendario && (
           <>
-            <Input label={t('profile.field_cpf')} value={form.cpf} onChangeText={(value) => handleChange('cpf', value)} keyboardType="number-pad" />
+            {shouldRequireCpf ? (
+              <Input label={t('profile.field_cpf')} value={form.cpf} onChangeText={(value) => handleChange('cpf', value)} keyboardType="number-pad" />
+            ) : (
+              <>
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSelectDocumentType} style={styles.selectField}>
+                  <Text style={styles.selectLabel}>{t('profile.field_document_type')}</Text>
+                  <Text style={[styles.selectValue, !form.documento_tipo && styles.selectPlaceholder]}>
+                    {form.documento_tipo || t('profile.document_type_placeholder')}
+                  </Text>
+                </TouchableOpacity>
+                <Input label={t('profile.field_document_number')} value={form.documento_numero} onChangeText={(value) => handleChange('documento_numero', value)} />
+              </>
+            )}
             <Input label={t('profile.field_legendary_number')} value={form.numero_legendario} onChangeText={(value) => handleChange('numero_legendario', value)} />
             <Input label={t('profile.field_squad_number')} value={form.numero_squad} onChangeText={(value) => handleChange('numero_squad', value)} />
           </>
@@ -581,7 +623,10 @@ export function PerfilScreen() {
 
       <Card style={styles.infoCard}>
         <Text style={styles.sectionLabel}>{t('profile.section_summary')}</Text>
-        {!!participant.cpf && <InfoRow label={t('profile.cpf_visible')} value={maskCpf(participant.cpf)} />}
+        {shouldRequireCpf && !!participant.cpf && <InfoRow label={t('profile.cpf_visible')} value={maskCpf(participant.cpf)} />}
+        {!shouldRequireCpf && !!participant.documento_tipo && (
+          <InfoRow label={t('profile.document_visible')} value={[participant.documento_tipo, participant.documento_numero].filter(Boolean).join(' • ')} />
+        )}
         {!!participant.email && <InfoRow label={t('profile.current_email')} value={participant.email} />}
         {!!participant.telefone && <InfoRow label={t('profile.current_phone')} value={participant.telefone} />}
       </Card>
@@ -664,6 +709,27 @@ const styles = StyleSheet.create({
   roleBadgeText: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1 },
 
   infoCard: { gap: spacing.sm },
+  selectField: {
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background.surface,
+  },
+  selectLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  selectValue: {
+    fontSize: 16,
+    color: colors.text.primary,
+  },
+  selectPlaceholder: {
+    color: colors.text.secondary,
+  },
   sectionLabel: {
     fontSize: 10,
     fontWeight: '700',

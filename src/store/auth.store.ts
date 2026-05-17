@@ -23,6 +23,8 @@ export interface AuthUser {
   tipo_pessoa?: 'civil' | 'legendario' | string;
   numero_legendario: string;
   numero_squad?: string;
+  documento_tipo?: string;
+  documento_numero?: string;
   telefone: string;
   foto: string;
   profissao: string;

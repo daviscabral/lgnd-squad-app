@@ -40,20 +40,32 @@ type FormData = z.infer<ReturnType<typeof makeSchema>>;
 type Nav = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
 function formatLogin(value: string) {
-  if (value.includes('@')) {
-    return value.trim().toLowerCase();
+  const trimmed = value.trimStart();
+  if (trimmed.includes('@')) {
+    return trimmed.toLowerCase();
   }
 
-  const digits = value.replace(/\D/g, '').slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 0) {
+    return trimmed;
+  }
+
+  if (/^[\d.\-]+$/.test(trimmed) && digits.length <= 11) {
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+  }
+
+  return trimmed;
 }
 
 function normalizeLogin(value: string) {
   const trimmed = value.trim();
-  return trimmed.includes('@') ? trimmed.toLowerCase() : trimmed.replace(/\D/g, '');
+  if (trimmed.includes('@')) {
+    return trimmed.toLowerCase();
+  }
+  return /^[\d.\-]+$/.test(trimmed) ? trimmed.replace(/\D/g, '') : trimmed;
 }
 
 export function LoginScreen() {
@@ -107,7 +119,7 @@ export function LoginScreen() {
                 label={t('login.cpf_email_label')}
                 icon="account-outline"
                 placeholder={t('login.cpf_email_placeholder')}
-                keyboardType="email-address"
+                keyboardType="default"
                 value={value}
                 onBlur={onBlur}
                 onChangeText={(text) => onChange(formatLogin(text))}

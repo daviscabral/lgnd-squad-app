@@ -36,6 +36,9 @@ interface FloatingOperationalHeaderProps {
   missionAlertLabelByEventId?: Record<number, string | null | undefined>;
   /** Kept for API compatibility — no longer rendered in the header bar. */
   title?: string;
+  leftAction?: 'menu' | 'back' | 'none';
+  onLeftPress?: () => void;
+  showLogoutButton?: boolean;
 }
 
 function resolvePhotoUrl(path: string | undefined): string | null {
@@ -55,6 +58,9 @@ function userInitials(nome: string): string {
 
 export function FloatingOperationalHeader({
   missionAlertLabelByEventId,
+  leftAction = 'menu',
+  onLeftPress,
+  showLogoutButton = true,
 }: FloatingOperationalHeaderProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -129,6 +135,22 @@ export function FloatingOperationalHeader({
     closeDrawer(() => navigation.navigate('Configuracoes' as never));
   };
 
+  const handleLeftAction = () => {
+    if (leftAction === 'menu') {
+      openDrawer();
+      return;
+    }
+    if (leftAction === 'back') {
+      if (onLeftPress) {
+        onLeftPress();
+        return;
+      }
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      }
+    }
+  };
+
   return (
     <>
       <View
@@ -149,11 +171,19 @@ export function FloatingOperationalHeader({
           </View>
         )}
         <View style={styles.bar}>
-          <TouchableOpacity onPress={openDrawer} style={styles.iconBtn} activeOpacity={0.8}>
-            <View style={styles.iconBtnInner}>
-              <MaterialCommunityIcons name="menu" size={22} color={colors.text.primary} />
-            </View>
-          </TouchableOpacity>
+          {leftAction === 'none' ? (
+            <View style={styles.iconPlaceholder} />
+          ) : (
+            <TouchableOpacity onPress={handleLeftAction} style={styles.iconBtn} activeOpacity={0.8}>
+              <View style={styles.iconBtnInner}>
+                <MaterialCommunityIcons
+                  name={leftAction === 'back' ? 'arrow-left' : 'menu'}
+                  size={22}
+                  color={colors.text.primary}
+                />
+              </View>
+            </TouchableOpacity>
+          )}
 
           <Image
             source={require('../../../assets/logo-header.png')}
@@ -161,16 +191,20 @@ export function FloatingOperationalHeader({
             resizeMode="contain"
           />
 
-          <TouchableOpacity onPress={handleLogout} style={styles.iconBtn} activeOpacity={0.8}>
-            <View style={styles.iconBtnInner}>
-              <MaterialCommunityIcons name="logout" size={22} color={colors.text.primary} />
-            </View>
-          </TouchableOpacity>
+          {showLogoutButton ? (
+            <TouchableOpacity onPress={handleLogout} style={styles.iconBtn} activeOpacity={0.8}>
+              <View style={styles.iconBtnInner}>
+                <MaterialCommunityIcons name="logout" size={22} color={colors.text.primary} />
+              </View>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.iconPlaceholder} />
+          )}
         </View>
       </View>
 
       <Modal
-        visible={drawerVisible}
+        visible={leftAction === 'menu' && drawerVisible}
         transparent
         animationType="none"
         onRequestClose={() => closeDrawer()}
@@ -354,6 +388,10 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconPlaceholder: {
+    width: 44,
+    height: 44,
   },
   iconBtnInner: {
     width: 40,

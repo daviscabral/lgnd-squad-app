@@ -26,6 +26,7 @@ import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
+import { requiresCpfForProfile } from '@/utils/profileRequirements';
 import { AuthUser } from '@/store/auth.store';
 import { useNetworkStore } from '@/store/network.store';
 
@@ -109,10 +110,16 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
   }
 
   const isLegendario = (participant.tipo_pessoa ?? participant.role) === 'legendario';
+  const shouldRequireCpf = requiresCpfForProfile({
+    tipoPessoa: participant.tipo_pessoa,
+    role: participant.role,
+    documentoTipo: participant.documento_tipo,
+    pais: participant.end_pais,
+  });
   const accountOk = filled(participant.nome)
     && filled(participant.email)
     && filled(participant.telefone)
-    && (!isLegendario || (filled(participant.cpf) && filled(participant.numero_legendario)));
+    && (!isLegendario || ((shouldRequireCpf ? filled(participant.cpf) : filled(participant.documento_numero)) && filled(participant.numero_legendario)));
   const addressOk = [
     participant.end_cep,
     participant.end_rua,
@@ -138,7 +145,7 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
       key: 'account',
       titleKey: 'home.card_basic',
       tone: accountOk ? 'complete' : 'pending',
-      summaryKey: accountOk ? 'home.basic_ok' : isLegendario ? 'home.basic_pending_legendario' : 'home.basic_pending',
+      summaryKey: accountOk ? 'home.basic_ok' : isLegendario ? (shouldRequireCpf ? 'home.basic_pending_legendario' : 'home.basic_pending_legendario_foreign') : 'home.basic_pending',
       buttonLabelKey: accountOk ? undefined : 'home.basic_btn',
     },
     {
@@ -184,6 +191,12 @@ export function HomeScreen() {
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
   const isFire = eventoAtivo?.tipo === 'fire';
+  const shouldRequireCpf = requiresCpfForProfile({
+    tipoPessoa: participant?.tipo_pessoa,
+    role: participant?.role,
+    documentoTipo: participant?.documento_tipo,
+    pais: participant?.end_pais,
+  });
   const displayRole = t(resolveDisplayRoleKey(participant?.roles, participant?.role ?? 'civil'));
   const photoUrl = resolvePhotoUrl(participant?.foto);
   const completion = buildCompletionCards(participant ?? null);
@@ -286,7 +299,13 @@ export function HomeScreen() {
                 {!!participant.profissao && <InfoRow label={t('home.field_profession')} value={participant.profissao} />}
                 {!!participant.telefone && <InfoRow label={t('home.field_phone')} value={participant.telefone} />}
                 {!!participant.email && <InfoRow label={t('home.field_email')} value={participant.email} />}
-                {!!participant.cpf && <InfoRow label={t('home.field_cpf')} value={maskCpf(participant.cpf)} />}
+                {shouldRequireCpf && !!participant.cpf && <InfoRow label={t('home.field_cpf')} value={maskCpf(participant.cpf)} />}
+                {!shouldRequireCpf && !!participant.documento_tipo && (
+                  <InfoRow
+                    label={t('home.field_document')}
+                    value={[participant.documento_tipo, participant.documento_numero].filter(Boolean).join(' • ')}
+                  />
+                )}
               </View>
             )}
 

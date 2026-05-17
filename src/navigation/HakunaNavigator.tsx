@@ -29,6 +29,8 @@ const screenOptions = {
   headerStyle: { backgroundColor: colors.background.surface },
   headerTintColor: colors.text.primary,
   headerTitleStyle: { color: colors.text.primary, fontWeight: '600' as const },
+  headerBackButtonDisplayMode: 'minimal' as const,
+  headerBackTitleVisible: false,
   contentStyle: { backgroundColor: colors.background.primary },
 };
 

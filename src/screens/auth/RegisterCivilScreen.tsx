@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
@@ -26,10 +27,12 @@ import { Evento } from '@/store/evento.store';
 import { useNetworkStore } from '@/store/network.store';
 import { Button } from '@/components/ui/Button';
 import { EventSelector } from '@/components/ui/EventSelector';
+import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { Input } from '@/components/ui/Input';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
+import { DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
 
 type Props = NativeStackScreenProps<
   {
@@ -74,9 +77,9 @@ function isValidCpf(value: string) {
 
 function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: LegendarioDocumentMode) {
   return z.object({
-    nome: z.string().min(3, 'Nome obrigatório'),
-    email: z.string().email('E-mail inválido'),
-    senha: z.string().min(6, 'Senha mínima de 6 caracteres'),
+    nome: z.string().min(3, 'register_civil.error_name_required'),
+    email: z.string().email('register_civil.error_email_invalid'),
+    senha: z.string().min(6, 'register_civil.error_password_min'),
     cpf: z.string().optional(),
     documento_tipo: z.string().optional(),
     documento_numero: z.string().optional(),
@@ -86,18 +89,18 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
     if (tipoCivil === 'legendario') {
       if (documentMode === 'cpf') {
         if (!isValidCpf(data.cpf ?? '')) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cpf'], message: 'CPF inválido' });
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cpf'], message: 'register_civil.error_cpf_invalid' });
         }
       } else {
         if (!(data.documento_tipo ?? '').trim()) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_tipo'], message: 'Tipo de documento obrigatório.' });
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_tipo'], message: 'register_civil.error_document_type_required' });
         }
         if (!(data.documento_numero ?? '').trim()) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_numero'], message: 'Número do documento obrigatório.' });
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_numero'], message: 'register_civil.error_document_number_required' });
         }
       }
       if (!(data.numero_legendario ?? '').trim()) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_legendario'], message: 'Número legendário obrigatório.' });
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_legendario'], message: 'register_civil.error_legendary_number_required' });
       }
     }
   });
@@ -106,18 +109,20 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
 type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
 function EventPreview({ event }: { event: Evento }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.eventPreview}>
-      <Text style={styles.eventPreviewLabel}>Evento</Text>
+      <Text style={styles.eventPreviewLabel}>{t('register_civil.event')}</Text>
       <Text style={styles.eventPreviewName}>{event.nome}</Text>
       <Text style={styles.eventPreviewMeta}>
-        {event.fase === 'em_andamento' ? 'Em andamento' : event.fase === 'encerrado' ? 'Encerrado' : 'Pré-evento'}
+        {event.fase === 'em_andamento' ? t('register_civil.phase_ongoing') : event.fase === 'encerrado' ? t('register_civil.phase_closed') : t('register_civil.phase_pre')}
       </Text>
     </View>
   );
 }
 
 export function RegisterCivilScreen({ route }: Props) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const login = useAuthStore((s) => s.login);
@@ -127,6 +132,7 @@ export function RegisterCivilScreen({ route }: Props) {
   const [legendarioDocumentMode, setLegendarioDocumentMode] = useState<LegendarioDocumentMode>('cpf');
   const tipoCivil = route.params.tipoCivil;
   const schema = useMemo(() => buildSchema(tipoCivil, legendarioDocumentMode), [tipoCivil, legendarioDocumentMode]);
+  const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
 
   const {
     control,
@@ -166,16 +172,27 @@ export function RegisterCivilScreen({ route }: Props) {
     }
   }, [eventos, selectedEvent]);
 
-  const title = tipoCivil === 'legendario' ? 'Cadastro Civil Legendário' : 'Cadastro Civil Não Legendário';
-  const subtitle = tipoCivil === 'legendario'
-    ? 'Acesso simplificado para o FIRE: autenticação, documento do seu país e número legendário. O número do squad é recebido ao final do evento.'
-    : 'Cadastro mínimo no app com nome, e-mail e senha.';
+  const title = tipoCivil === 'legendario' ? t('register_civil.title_legendario') : t('register_civil.title_nao_legendario');
+
+  const handleSelectDocumentType = (onChange: (value: string) => void) => {
+    Alert.alert(
+      t('register_civil.document_type'),
+      undefined,
+      [
+        ...DOCUMENT_TYPE_OPTIONS.map((option) => ({
+          text: t(option.labelKey),
+          onPress: () => onChange(option.value),
+        })),
+        { text: t('common.cancel'), style: 'cancel' as const },
+      ],
+    );
+  };
 
   const onSubmit = async (data: FormData) => {
     setSubmitError(null);
 
     if (!selectedEvent) {
-      setSubmitError('Selecione um evento para continuar.');
+      setSubmitError(t('register_civil.select_event_error'));
       return;
     }
 
@@ -214,7 +231,7 @@ export function RegisterCivilScreen({ route }: Props) {
       const message: string =
         err?.response?.data?.error?.message ??
         err?.response?.data?.message ??
-        'Não foi possível concluir o cadastro agora.';
+        t('register_civil.submit_error');
 
       setSubmitError(message);
       setError('senha', { message });
@@ -222,7 +239,7 @@ export function RegisterCivilScreen({ route }: Props) {
   };
 
   const onInvalid = () => {
-    setSubmitError('Revise os campos obrigatórios destacados para concluir o cadastro.');
+    setSubmitError(t('register_civil.invalid_form'));
   };
 
   return (
@@ -230,41 +247,41 @@ export function RegisterCivilScreen({ route }: Props) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={insets.top + spacing.sm} />
+      <FloatingOperationalHeader
+        leftAction="back"
+        onLeftPress={() => navigation.navigate('Login')}
+        showLogoutButton={false}
+      />
+      <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
       <ScrollView
         onScroll={scrollRefresh.onScroll}
         scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
+          { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.backLink}>
-          <Text style={styles.backText}>Voltar para o login</Text>
-        </TouchableOpacity>
-
         <View style={styles.hero}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
 
         <View style={styles.form}>
           {eventosQuery.isLoading ? (
             <View style={styles.loaderCard}>
               <ActivityIndicator size="small" color={colors.brand.primary} />
-              <Text style={styles.loaderText}>Carregando eventos ativos...</Text>
+              <Text style={styles.loaderText}>{t('register_civil.loading_events')}</Text>
             </View>
           ) : eventos.length === 0 ? (
             <View style={styles.errorCard}>
-              <Text style={styles.errorCardText}>Nenhum evento ativo disponível para cadastro.</Text>
+              <Text style={styles.errorCardText}>{t('register_civil.no_active_events')}</Text>
             </View>
           ) : eventos.length > 1 ? (
             <EventSelector
               events={eventos}
               selectedEventId={selectedEvent?.id ?? null}
               onSelect={setSelectedEvent}
-              title="Evento para cadastro"
+              title={t('register_civil.event_for_registration')}
             />
           ) : selectedEvent ? (
             <EventPreview event={selectedEvent} />
@@ -275,13 +292,13 @@ export function RegisterCivilScreen({ route }: Props) {
             name="nome"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="Nome completo"
+                label={t('register_civil.full_name')}
                 icon="account-outline"
-                placeholder="Seu nome"
+                placeholder={t('register_civil.full_name_placeholder')}
                 value={value}
                 onBlur={onBlur}
                 onChangeText={onChange}
-                error={errors.nome?.message}
+                error={errors.nome?.message ? t(errors.nome.message) : undefined}
                 autoCapitalize="words"
               />
             )}
@@ -292,15 +309,15 @@ export function RegisterCivilScreen({ route }: Props) {
             name="email"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="E-mail"
+                label={t('register_civil.email')}
                 icon="email-outline"
-                placeholder="voce@email.com"
+                placeholder={t('register_civil.email_placeholder')}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={value}
                 onBlur={onBlur}
                 onChangeText={onChange}
-                error={errors.email?.message}
+                error={errors.email?.message ? t(errors.email.message) : undefined}
               />
             )}
           />
@@ -308,10 +325,10 @@ export function RegisterCivilScreen({ route }: Props) {
           {tipoCivil === 'legendario' && (
             <>
               <View style={styles.toggleField}>
-                <Text style={styles.toggleLabel}>Documento principal</Text>
+                <Text style={styles.toggleLabel}>{t('register_civil.main_document')}</Text>
                 <View style={styles.toggleRow}>
                   <Button
-                    label="CPF"
+                    label={t('register_civil.document_mode_cpf')}
                     size="sm"
                     variant={legendarioDocumentMode === 'cpf' ? 'primary' : 'secondary'}
                     onPress={() => {
@@ -322,7 +339,7 @@ export function RegisterCivilScreen({ route }: Props) {
                     style={styles.toggleBtn}
                   />
                   <Button
-                    label="Outro país"
+                    label={t('register_civil.document_mode_foreign')}
                     size="sm"
                     variant={legendarioDocumentMode === 'other_document' ? 'primary' : 'secondary'}
                     onPress={() => {
@@ -333,7 +350,7 @@ export function RegisterCivilScreen({ route }: Props) {
                   />
                 </View>
                 <Text style={styles.toggleHint}>
-                  Participantes de outros países podem usar o documento local no cadastro e entram no app com e-mail e senha.
+                  {t('register_civil.document_hint')}
                 </Text>
               </View>
 
@@ -343,14 +360,14 @@ export function RegisterCivilScreen({ route }: Props) {
                   name="cpf"
                   render={({ field: { onChange, value, onBlur } }) => (
                     <Input
-                      label="CPF"
+                      label={t('register_civil.cpf')}
                       icon="card-account-details-outline"
-                      placeholder="000.000.000-00"
+                      placeholder={t('register_civil.cpf_placeholder')}
                       keyboardType="numeric"
                       value={value}
                       onBlur={onBlur}
                       onChangeText={(text) => onChange(formatCpf(text))}
-                      error={errors.cpf?.message}
+                      error={errors.cpf?.message ? t(errors.cpf.message) : undefined}
                       maxLength={14}
                     />
                   )}
@@ -360,17 +377,14 @@ export function RegisterCivilScreen({ route }: Props) {
                   <Controller
                     control={control}
                     name="documento_tipo"
-                    render={({ field: { onChange, value, onBlur } }) => (
-                      <Input
-                        label="Tipo de documento"
-                        icon="card-text-outline"
-                        placeholder="Passaporte, DNI, CI, etc."
-                        value={value}
-                        onBlur={onBlur}
-                        onChangeText={onChange}
-                        error={errors.documento_tipo?.message}
-                        autoCapitalize="words"
-                      />
+                    render={({ field: { onChange, value } }) => (
+                      <TouchableOpacity activeOpacity={0.85} onPress={() => handleSelectDocumentType(onChange)} style={styles.selectField}>
+                        <Text style={styles.selectLabel}>{t('register_civil.document_type')}</Text>
+                        <Text style={[styles.selectValue, !value && styles.selectPlaceholder]}>
+                          {value || t('register_civil.document_type_placeholder')}
+                        </Text>
+                        {!!errors.documento_tipo?.message && <Text style={styles.selectError}>{t(errors.documento_tipo.message)}</Text>}
+                      </TouchableOpacity>
                     )}
                   />
 
@@ -379,12 +393,12 @@ export function RegisterCivilScreen({ route }: Props) {
                     name="documento_numero"
                     render={({ field: { onChange, value, onBlur } }) => (
                       <Input
-                        label="Número do documento"
+                        label={t('register_civil.document_number')}
                         icon="identifier"
                         value={value}
                         onBlur={onBlur}
                         onChangeText={onChange}
-                        error={errors.documento_numero?.message}
+                        error={errors.documento_numero?.message ? t(errors.documento_numero.message) : undefined}
                         autoCapitalize="characters"
                       />
                     )}
@@ -397,12 +411,12 @@ export function RegisterCivilScreen({ route }: Props) {
                 name="numero_legendario"
                 render={({ field: { onChange, value, onBlur } }) => (
                   <Input
-                    label="Número legendário"
+                    label={t('register_civil.legendary_number')}
                     icon="badge-account-outline"
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    error={errors.numero_legendario?.message}
+                    error={errors.numero_legendario?.message ? t(errors.numero_legendario.message) : undefined}
                     autoCapitalize="characters"
                   />
                 )}
@@ -413,7 +427,7 @@ export function RegisterCivilScreen({ route }: Props) {
                 name="numero_squad"
                 render={({ field: { onChange, value, onBlur } }) => (
                   <Input
-                    label="Número de squad"
+                    label={t('register_civil.squad_number')}
                     icon="account-group-outline"
                     value={value}
                     onBlur={onBlur}
@@ -431,14 +445,14 @@ export function RegisterCivilScreen({ route }: Props) {
             name="senha"
             render={({ field: { onChange, value, onBlur } }) => (
               <Input
-                label="Senha"
+                label={t('register_civil.password')}
                 icon="lock-outline"
-                placeholder="Mínimo 6 caracteres"
+                placeholder={t('register_civil.password_placeholder')}
                 secure
                 value={value}
                 onBlur={onBlur}
                 onChangeText={onChange}
-                error={errors.senha?.message}
+                error={errors.senha?.message ? t(errors.senha.message) : undefined}
               />
             )}
           />
@@ -450,7 +464,7 @@ export function RegisterCivilScreen({ route }: Props) {
           )}
 
           <Button
-            label="CRIAR CONTA"
+            label={t('register_civil.submit')}
             onPress={handleSubmit(onSubmit, onInvalid)}
             loading={isSubmitting}
             fullWidth
@@ -465,11 +479,8 @@ export function RegisterCivilScreen({ route }: Props) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background.primary },
   scroll: { flexGrow: 1, paddingHorizontal: spacing.lg },
-  backLink: { marginBottom: spacing.lg },
-  backText: { color: colors.text.secondary, fontSize: 14 },
   hero: { gap: spacing.xs, marginBottom: spacing.lg },
   title: { fontSize: 28, fontWeight: '700', color: colors.text.primary },
-  subtitle: { fontSize: 14, lineHeight: 20, color: colors.text.secondary },
   form: { gap: spacing.md },
   loaderCard: {
     flexDirection: 'row',
@@ -509,6 +520,34 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', gap: spacing.sm },
   toggleBtn: { flex: 1 },
   toggleHint: { fontSize: 12, color: colors.text.muted, lineHeight: 18 },
+  selectField: {
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background.surface,
+  },
+  selectLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  selectValue: {
+    fontSize: 16,
+    color: colors.text.primary,
+  },
+  selectPlaceholder: {
+    color: colors.text.secondary,
+  },
+  selectError: {
+    fontSize: 12,
+    color: colors.brand.primary,
+    lineHeight: 16,
+  },
   errorCard: {
     backgroundColor: 'rgba(180,30,30,0.12)',
     borderRadius: 12,

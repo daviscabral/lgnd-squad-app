@@ -91,6 +91,8 @@ export interface SaveProfilePayload {
   email?: string;
   telefone?: string;
   cpf?: string;
+  documento_tipo?: string;
+  documento_numero?: string;
   numero_legendario?: string;
   numero_squad?: string;
   profissao?: string;
