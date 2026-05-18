@@ -322,7 +322,8 @@ export function HakunaCreateProntuarioScreen({ navigation, route }: Props) {
       Alert.alert('Erro', 'Selecione um usuário antes de salvar.');
       return;
     }
-    if (!Number.isInteger(selectedUser.usuario_id) || selectedUser.usuario_id <= 0) {
+    const usuarioId = Number(selectedUser.usuario_id ?? 0);
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
       Alert.alert('Erro', 'O usuário selecionado está inconsistente no banco local. Faça uma nova sincronização e tente novamente.');
       return;
     }
@@ -330,7 +331,10 @@ export function HakunaCreateProntuarioScreen({ navigation, route }: Props) {
     try {
       const saved = await saveProntuario({
         prontuarioId: editingProntuarioId,
-        usuario: selectedUser,
+        usuario: {
+          ...selectedUser,
+          usuario_id: usuarioId,
+        },
         fields: {
           tipo_sanguineo: form.tipo_sanguineo.trim() || null,
           emerg_nome: form.emerg_nome.trim() || null,
