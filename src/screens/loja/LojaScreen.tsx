@@ -18,6 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
+import { useTranslation } from 'react-i18next';
 
 import { API_URL } from '@/config/api';
 import { Button } from '@/components/ui/Button';
@@ -56,6 +57,16 @@ type ProdutoGroup = {
 };
 
 const STATUS_OPTIONS = ['pendente', 'aguardando_validacao', 'aprovado', 'preparando', 'pronto_retirada', 'enviado', 'entregue', 'cancelado'];
+const STATUS_COLORS: Record<string, string> = {
+  pendente: '#f59e0b',
+  aguardando_validacao: '#f97316',
+  aprovado: '#3b82f6',
+  preparando: '#8b5cf6',
+  pronto_retirada: '#06b6d4',
+  enviado: '#10b981',
+  entregue: '#22c55e',
+  cancelado: '#ef4444',
+};
 
 function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return 'Sob consulta';
@@ -130,6 +141,7 @@ function groupProdutos(produtos: LojaProduto[]): ProdutoGroup[] {
 }
 
 export function LojaScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
@@ -332,6 +344,10 @@ export function LojaScreen() {
   const adminPedidos = adminPedidosQuery.data?.pedidos ?? [];
   const adminCounts = adminPedidosQuery.data?.counts ?? {};
   const adminProdutos = adminProdutosQuery.data?.produtos ?? [];
+
+  function resolveStatusLabel(status: string): string {
+    return t(`shop.status.${status}` as any);
+  }
 
   function selectedItens() {
     return Object.entries(quantidades)
@@ -683,7 +699,13 @@ export function LojaScreen() {
         {activeTab === 'pedidos' && (
           <>
             {meusPedidos.map((pedido) => (
-              <PedidoCard key={pedido.id} pedido={pedido} onPress={() => setSelectedPedido(pedido)} />
+              <PedidoCard
+                key={pedido.id}
+                pedido={pedido}
+                onPress={() => setSelectedPedido(pedido)}
+                statusLabel={resolveStatusLabel(pedido.status)}
+                statusColor={STATUS_COLORS[pedido.status] ?? colors.text.secondary}
+              />
             ))}
             {!meusPedidos.length && (
               <Card><Text style={styles.muted}>Você ainda não tem pedidos na Loja FIRE.</Text></Card>
@@ -699,13 +721,20 @@ export function LojaScreen() {
                 {STATUS_OPTIONS.map((status) => (
                   <View key={status} style={styles.countCard}>
                     <Text style={styles.countValue}>{adminCounts[status] ?? 0}</Text>
-                    <Text style={styles.countLabel}>{status}</Text>
+                    <Text style={styles.countLabel}>{resolveStatusLabel(status)}</Text>
                   </View>
                 ))}
               </View>
             </Card>
             {adminPedidos.map((pedido) => (
-              <PedidoCard key={pedido.id} pedido={pedido} onPress={() => setSelectedPedido(pedido)} admin />
+              <PedidoCard
+                key={pedido.id}
+                pedido={pedido}
+                onPress={() => setSelectedPedido(pedido)}
+                admin
+                statusLabel={resolveStatusLabel(pedido.status)}
+                statusColor={STATUS_COLORS[pedido.status] ?? colors.text.secondary}
+              />
             ))}
             {!adminPedidos.length && (
               <Card><Text style={styles.muted}>Nenhum pedido encontrado.</Text></Card>
@@ -808,7 +837,7 @@ export function LojaScreen() {
                       <View style={styles.detailMetaBlock}>
                         <Text style={styles.sectionTitle}>Pedido #{selectedPedido.id}</Text>
                         <Text style={styles.detailMuted}>
-                          {formatEntregaLabel(selectedPedido.tipo_entrega)} • {selectedPedido.status} • {formatDate(selectedPedido.criado_em)}
+                          {formatEntregaLabel(selectedPedido.tipo_entrega)} • {resolveStatusLabel(selectedPedido.status)} • {formatDate(selectedPedido.criado_em)}
                         </Text>
                         <Text style={styles.productPrice}>{formatMoney(selectedPedido.valor_total)}</Text>
                       </View>
@@ -888,7 +917,7 @@ export function LojaScreen() {
                               style={[styles.choiceChip, pedidoStatus === status && styles.choiceChipActive]}
                               onPress={() => setPedidoStatus(status)}
                             >
-                              <Text style={styles.choiceChipText}>{status}</Text>
+                              <Text style={styles.choiceChipText}>{resolveStatusLabel(status)}</Text>
                             </TouchableOpacity>
                           ))}
                         </ScrollView>
@@ -931,17 +960,21 @@ function PedidoCard({
   pedido,
   onPress,
   admin = false,
+  statusLabel,
+  statusColor,
 }: {
   pedido: LojaPedido;
   onPress: () => void;
   admin?: boolean;
+  statusLabel: string;
+  statusColor: string;
 }) {
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
       <Card>
         <View style={styles.detailHeader}>
           <Text style={styles.productName}>Pedido #{pedido.id}</Text>
-          <Text style={styles.statusPill}>{pedido.status}</Text>
+          <Text style={[styles.statusPill, { color: statusColor }]}>{statusLabel}</Text>
         </View>
         <Text style={styles.productInfo}>{pedido.tipo_entrega} • {formatDate(pedido.criado_em)}</Text>
         <Text style={styles.productPrice}>{formatMoney(pedido.valor_total)}</Text>

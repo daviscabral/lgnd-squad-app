@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -95,6 +95,14 @@ function faseTextStyle(fase: string) {
   return {};
 }
 
+function normalizeCheckinNumber(value?: string | null): string {
+  return String(value ?? '').trim().toUpperCase();
+}
+
+function isValidSquadNumber(value: string): boolean {
+  return value === 'XX' || value === 'XXX' || /^\d+$/.test(value);
+}
+
 export function CheckinScreen() {
   const { t } = useTranslation();
   const insets      = useSafeAreaInsets();
@@ -121,6 +129,19 @@ export function CheckinScreen() {
 
   const [comVeiculo, setComVeiculo] = useState(false);
   const [funcao, setFuncao] = useState<CheckinFuncao>('participante');
+
+  const numeroLegendario = normalizeCheckinNumber(user?.numero_legendario);
+  const numeroSquad = normalizeCheckinNumber(user?.numero_squad);
+  const hasServidorOnlyRole =
+    numeroSquad !== ''
+    && numeroSquad !== numeroLegendario
+    && isValidSquadNumber(numeroSquad);
+  const fireAllowedFuncao: CheckinFuncao = hasServidorOnlyRole ? 'servidor' : 'participante';
+
+  useEffect(() => {
+    if (!isFire) return;
+    setFuncao(fireAllowedFuncao);
+  }, [fireAllowedFuncao, isFire]);
 
   const estado: CheckinTipo = checkinEstado ?? 'OUT';
   const estadoLoading = checkinEstadoQuery.isLoading;
@@ -276,25 +297,26 @@ export function CheckinScreen() {
           <Card>
             <Text style={styles.toggleLabel}>{t('checkin.fire_role_label')}</Text>
             <View style={styles.toggleRow}>
-              <Button
-                label={t('checkin.role_participant')}
-                variant={funcao === 'participante' ? 'primary' : 'secondary'}
-                size="sm"
-                onPress={() => setFuncao('participante')}
-                disabled={isOffline}
-                style={styles.toggleBtn}
-              />
-              <Button
-                label={t('checkin.role_server')}
-                variant={funcao === 'servidor' ? 'primary' : 'secondary'}
-                size="sm"
-                onPress={() => setFuncao('servidor')}
-                disabled={isOffline}
-                style={styles.toggleBtn}
-              />
+              {fireAllowedFuncao === 'participante' ? (
+                <Button
+                  label={t('checkin.role_participant')}
+                  variant="primary"
+                  size="sm"
+                  disabled={isOffline}
+                  style={styles.toggleBtn}
+                />
+              ) : (
+                <Button
+                  label={t('checkin.role_server')}
+                  variant="primary"
+                  size="sm"
+                  disabled={isOffline}
+                  style={styles.toggleBtn}
+                />
+              )}
             </View>
             <Text style={styles.toggleHint}>
-              {funcao === 'servidor' ? t('checkin.role_server_hint') : t('checkin.role_participant_hint')}
+              {fireAllowedFuncao === 'servidor' ? t('checkin.role_server_hint') : t('checkin.role_participant_hint')}
             </Text>
           </Card>
         )}

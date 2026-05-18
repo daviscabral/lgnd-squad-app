@@ -295,6 +295,14 @@ const es_ES = {
   'checkin.gps_note_admin': 'Para admin, el check-in se puede hacer incluso sin validación completa de GPS.',
   'checkin.gps_note_normal': 'La ubicación GPS se registra automáticamente cuando está disponible, por razones de seguridad.',
   'checkin.fire_badge': 'EVENTO FIRE',
+  'shop.status.pendente': 'Pendiente',
+  'shop.status.aguardando_validacao': 'Pendiente de validación',
+  'shop.status.aprovado': 'Aprobado',
+  'shop.status.preparando': 'Preparando',
+  'shop.status.pronto_retirada': 'Listo para retiro',
+  'shop.status.enviado': 'Enviado',
+  'shop.status.entregue': 'Entregado',
+  'shop.status.cancelado': 'Cancelado',
 
   // ── Navigation tabs ──────────────────────────────────────────────────────
   'nav.credential': 'Credencial',
