@@ -285,6 +285,7 @@ export function HakunaCreateProntuarioScreen({ navigation, route }: Props) {
           telefone: prontuario.telefone,
           nascimento: prontuario.nascimento,
           prontuario_id: prontuario.remote_id ?? prontuario.id,
+          foto: null,
           synced_at: prontuario.synced_at,
         });
         setForm(formFromProntuario(prontuario));
@@ -319,6 +320,10 @@ export function HakunaCreateProntuarioScreen({ navigation, route }: Props) {
   async function handleSave() {
     if (!selectedUser) {
       Alert.alert('Erro', 'Selecione um usuário antes de salvar.');
+      return;
+    }
+    if (!Number.isInteger(selectedUser.usuario_id) || selectedUser.usuario_id <= 0) {
+      Alert.alert('Erro', 'O usuário selecionado está inconsistente no banco local. Faça uma nova sincronização e tente novamente.');
       return;
     }
     setSaving(true);

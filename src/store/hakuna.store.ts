@@ -336,6 +336,10 @@ export const useHakunaStore = create<HakunaStore>((set, get) => ({
 
   saveProntuario: async ({ prontuarioId, usuario, fields, medical }) => {
     const db = await getDb();
+    const usuarioId = Number(usuario.usuario_id ?? 0);
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
+      throw new Error('Usuário inválido para salvar o prontuário. Sincronize novamente e selecione o participante outra vez.');
+    }
     const now = nowIso();
     const existing = prontuarioId ? await getProntuarioById(db, prontuarioId) : null;
     const localId = existing?.id ?? tempProntuarioId();
@@ -346,7 +350,7 @@ export const useHakunaStore = create<HakunaStore>((set, get) => ({
       id: localId,
       local_uuid: localUuid,
       remote_id: remoteId,
-      usuario_id: usuario.usuario_id,
+      usuario_id: usuarioId,
       nome: usuario.nome ?? existing?.nome ?? '',
       cpf: usuario.cpf ?? existing?.cpf ?? '',
       nascimento: usuario.nascimento ?? existing?.nascimento ?? null,
@@ -374,13 +378,13 @@ export const useHakunaStore = create<HakunaStore>((set, get) => ({
       local_id: `prontuario-${localUuid}`,
       prontuario_local_id: localId,
       remote_id: remoteId,
-      usuario_id: usuario.usuario_id,
+      usuario_id: usuarioId,
       payload_json: JSON.stringify({ fields, medical }),
       created_at: now,
       updated_at: now,
       synced: 0,
     });
-    await markHakunaUserHasProntuario(db, usuario.usuario_id, remoteId ?? localId);
+    await markHakunaUserHasProntuario(db, usuarioId, remoteId ?? localId);
 
     const pending = (await getPendingCount(db)) + (await getPendingProntuariosCount(db));
     const prontuarios = await getAllProntuarios(db);
