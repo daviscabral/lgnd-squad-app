@@ -164,6 +164,7 @@ const en_US = {
   'profile.field_name': 'Name',
   'profile.field_email': 'Email',
   'profile.field_phone': 'Phone',
+  'profile.field_birthdate': 'Birth date',
   'profile.field_profession': 'Profession',
   'profile.field_cpf': 'CPF',
   'profile.field_document_type': 'Document type',

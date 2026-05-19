@@ -164,6 +164,7 @@ const es_ES = {
   'profile.field_name': 'Nombre',
   'profile.field_email': 'Correo',
   'profile.field_phone': 'Teléfono',
+  'profile.field_birthdate': 'Fecha de nacimiento',
   'profile.field_profession': 'Profesión',
   'profile.field_cpf': 'CPF',
   'profile.field_document_type': 'Tipo de documento',

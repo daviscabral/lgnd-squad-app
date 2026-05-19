@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking, Image, Platform, Modal, Pressable } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -23,6 +24,13 @@ const STATUS_OPTIONS: Array<{ value: Exclude<FireDocumentReviewStatus, 'todos'>;
   { value: 'pendente', label: 'Pendente' },
   { value: 'valido', label: 'Válido' },
   { value: 'invalido', label: 'Inválido' },
+];
+
+const EVENT_RISK_OPTIONS = [
+  { value: '', label: 'Automático do prontuário' },
+  { value: 'verde', label: 'Sem risco relevante' },
+  { value: 'atencao', label: 'Atenção em saúde' },
+  { value: 'elevado', label: 'Risco elevado' },
 ];
 
 function parseDate(value: string): Date {
@@ -116,20 +124,49 @@ function buildCalendarDays(anchor: Date): Array<{ date: Date; inMonth: boolean }
   });
 }
 
+function riskTone(risco: string | null): { backgroundColor: string; color: string; icon: keyof typeof MaterialCommunityIcons.glyphMap } {
+  if (risco === 'elevado') {
+    return {
+      backgroundColor: 'rgba(255,68,68,0.16)',
+      color: colors.status.critical,
+      icon: 'alert',
+    };
+  }
+  if (risco === 'atencao') {
+    return {
+      backgroundColor: 'rgba(245,166,35,0.16)',
+      color: colors.brand.accent,
+      icon: 'alert-circle',
+    };
+  }
+  return {
+    backgroundColor: 'rgba(0,200,81,0.16)',
+    color: colors.status.active,
+    icon: 'shield-check',
+  };
+}
+
+function formatMetric(value: string | number | null | undefined, suffix: string): string | null {
+  if (value == null || value === '') return null;
+  return `${value} ${suffix}`;
+}
+
 export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
   const { documentId } = route.params;
   const queryClient = useQueryClient();
   const selectedEventoId = useHakunaStore((state) => state.selectedEventoId);
   const hasSelectedEvento = selectedEventoId > 0;
   const documentQuery = useQuery({
-    queryKey: ['hakuna', 'documento', documentId],
-    queryFn: () => fetchFireDocument(documentId),
+    queryKey: ['hakuna', 'documento', documentId, selectedEventoId],
+    queryFn: () => fetchFireDocument(documentId, selectedEventoId),
     enabled: hasSelectedEvento,
   });
 
   const [status, setStatus] = useState<Exclude<FireDocumentReviewStatus, 'todos'>>('pendente');
   const [validadeAte, setValidadeAte] = useState('');
   const [observacoes, setObservacoes] = useState('');
+  const [riscoEventoNivel, setRiscoEventoNivel] = useState('');
+  const [riscoEventoObservacoes, setRiscoEventoObservacoes] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [draftDate, setDraftDate] = useState<Date>(new Date());
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
@@ -140,6 +177,8 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
     setStatus(documento.status);
     setValidadeAte(documento.validade_ate ?? '');
     setObservacoes(documento.observacoes ?? '');
+    setRiscoEventoNivel(documento.risco_evento_nivel ?? '');
+    setRiscoEventoObservacoes(documento.risco_evento_observacoes ?? '');
     const parsedDate = parseDate(documento.validade_ate ?? '');
     setDraftDate(parsedDate);
     setCalendarMonth(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1));
@@ -148,12 +187,15 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
   const reviewMutation = useMutation({
     mutationFn: () => reviewFireDocument({
       id: documentId,
+      evento_id: selectedEventoId,
       status,
       validade_ate: validadeAte.trim() || undefined,
       observacoes: observacoes.trim() || undefined,
+      risco_evento_nivel: riscoEventoNivel,
+      risco_evento_observacoes: riscoEventoObservacoes.trim() || undefined,
     }),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(['hakuna', 'documento', documentId], updated);
+      queryClient.setQueryData(['hakuna', 'documento', documentId, selectedEventoId], updated);
       await queryClient.invalidateQueries({ queryKey: ['hakuna', 'documentos'] });
       Alert.alert('Validação salva', 'O documento foi atualizado com sucesso.');
       navigation.setOptions({ title: updated.nome?.trim() || 'Revisar documento' });
@@ -230,6 +272,28 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
         {hasSelectedEvento && documento ? (
           <>
             <Card style={styles.heroCard}>
+              <View style={[styles.riskBanner, { backgroundColor: riskTone(documento.risco).backgroundColor }]}>
+                <MaterialCommunityIcons
+                  name={riskTone(documento.risco).icon}
+                  size={18}
+                  color={riskTone(documento.risco).color}
+                />
+                <View style={styles.riskBannerContent}>
+                  <Text style={[styles.riskBannerTitle, { color: riskTone(documento.risco).color }]}>
+                    {documento.risco_label ?? (documento.risco === 'elevado' ? 'Risco elevado' : documento.risco === 'atencao' ? 'Atenção em saúde' : 'Sem risco relevante')}
+                  </Text>
+                  <Text style={styles.riskOriginText}>
+                    {documento.risco_origem === 'hakuna_evento'
+                      ? 'Risco definido pelo Hakuna para este FIRE'
+                      : 'Risco automático a partir do prontuário'}
+                  </Text>
+                  <View style={styles.riskMetricsRow}>
+                    {documento.imc != null ? <Text style={styles.riskMetric}>IMC {documento.imc.toFixed(1)}</Text> : null}
+                    {documento.peso ? <Text style={styles.riskMetric}>{formatMetric(documento.peso, 'kg')}</Text> : null}
+                    {documento.altura ? <Text style={styles.riskMetric}>{formatMetric(documento.altura, 'm')}</Text> : null}
+                  </View>
+                </View>
+              </View>
               <Text style={styles.name}>{documento.nome}</Text>
               <Text style={styles.emailText}>{documento.email || 'Sem e-mail'}</Text>
               <View style={styles.heroBadges}>
@@ -320,6 +384,35 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
                 value={observacoes}
                 onChangeText={setObservacoes}
                 placeholder="Motivo, ajuste ou orientação"
+                multiline
+                textAlignVertical="top"
+                style={styles.textArea}
+              />
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Risco no Evento</Text>
+                <Text style={styles.sectionHint}>Substitui o risco automático apenas na missão FIRE selecionada</Text>
+              </View>
+              <View style={styles.riskOptionStack}>
+                {EVENT_RISK_OPTIONS.map((option) => {
+                  const active = riscoEventoNivel === option.value;
+                  return (
+                    <TouchableOpacity
+                      key={option.value || 'auto'}
+                      style={[styles.riskOption, active && styles.riskOptionActive]}
+                      onPress={() => setRiscoEventoNivel(option.value)}
+                    >
+                      <Text style={[styles.riskOptionText, active && styles.riskOptionTextActive]}>
+                        {option.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Input
+                label="Observação clínica do evento"
+                value={riscoEventoObservacoes}
+                onChangeText={setRiscoEventoObservacoes}
+                placeholder="Sinalização do Hakuna para este FIRE"
                 multiline
                 textAlignVertical="top"
                 style={styles.textArea}
@@ -416,6 +509,18 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
+  riskBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    borderRadius: 14,
+    padding: spacing.md,
+  },
+  riskBannerContent: { flex: 1, gap: 4 },
+  riskBannerTitle: { fontSize: 14, fontWeight: '800' },
+  riskOriginText: { color: colors.text.secondary, fontSize: 12 },
+  riskMetricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  riskMetric: { color: colors.text.primary, fontSize: 12, fontWeight: '700' },
   name: { color: colors.text.primary, fontSize: 22, fontWeight: '800' },
   emailText: { color: colors.text.secondary, fontSize: 15 },
   heroBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -483,6 +588,28 @@ const styles = StyleSheet.create({
   },
   chipText: { color: colors.text.secondary, fontSize: 13, fontWeight: '700' },
   chipTextActive: { color: colors.text.primary },
+  riskOptionStack: { gap: spacing.sm },
+  riskOption: {
+    minHeight: 52,
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.elevated,
+    justifyContent: 'center',
+  },
+  riskOptionActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: 'rgba(200,16,46,0.18)',
+  },
+  riskOptionText: {
+    color: colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  riskOptionTextActive: {
+    color: colors.text.primary,
+  },
   fieldBlock: {
     gap: spacing.sm,
   },

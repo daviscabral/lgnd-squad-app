@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
@@ -50,6 +51,33 @@ function statusTone(status: FireDocumentReviewRow['status']): object {
     return { backgroundColor: 'rgba(255,68,68,0.16)', color: colors.status.critical };
   }
   return { backgroundColor: 'rgba(245,166,35,0.16)', color: colors.brand.accent };
+}
+
+function riskTone(risco: string | null): { backgroundColor: string; color: string; icon: keyof typeof MaterialCommunityIcons.glyphMap } {
+  if (risco === 'elevado') {
+    return {
+      backgroundColor: 'rgba(255,68,68,0.16)',
+      color: colors.status.critical,
+      icon: 'alert',
+    };
+  }
+  if (risco === 'atencao') {
+    return {
+      backgroundColor: 'rgba(245,166,35,0.16)',
+      color: colors.brand.accent,
+      icon: 'alert-circle',
+    };
+  }
+  return {
+    backgroundColor: 'rgba(0,200,81,0.16)',
+    color: colors.status.active,
+    icon: 'shield-check',
+  };
+}
+
+function formatMetric(value: string | number | null | undefined, suffix: string): string | null {
+  if (value == null || value === '') return null;
+  return `${value} ${suffix}`;
 }
 
 export function HakunaDocumentosScreen({ navigation }: Props) {
@@ -152,9 +180,11 @@ export function HakunaDocumentosScreen({ navigation }: Props) {
 
         {hasSelectedEvento && rows.map((row) => {
           const tone = statusTone(row.status) as { backgroundColor: string; color: string };
+          const risk = riskTone(row.risco);
           const nome = row.nome?.trim() || 'Sem nome';
           const email = row.email?.trim() || 'Sem e-mail';
           const numeroLegendario = row.numero_legendario?.trim() || '';
+          const docTypeLabel = row.tipo === 'atestado_medico' ? 'Atestado médico' : 'Certificado do curso teórico';
           return (
             <TouchableOpacity
               key={row.id}
@@ -169,14 +199,42 @@ export function HakunaDocumentosScreen({ navigation }: Props) {
                     <Text style={styles.rowMeta}>{email}{numeroLegendario ? `  •  LGND ${numeroLegendario}` : ''}</Text>
                     <Text style={styles.rowMeta}>CPF {formatCpf(row.cpf)}</Text>
                   </View>
-                  <View style={[styles.badge, { backgroundColor: tone.backgroundColor }]}>
+                  <View style={[styles.badge, styles.statusBadge, { backgroundColor: tone.backgroundColor }]}>
                     <Text style={[styles.badgeText, { color: tone.color }]}>{STATUS_LABELS[row.status]}</Text>
                   </View>
                 </View>
-                <Text style={styles.docType}>{row.tipo === 'atestado_medico' ? 'Atestado médico' : 'Certificado do curso teórico'}</Text>
-                <Text style={styles.rowMeta}>
-                  {row.validade_ate ? `Validade: ${row.validade_ate}` : 'Válido apenas para este fluxo'}
-                </Text>
+                <View style={styles.contentRow}>
+                  <View style={styles.contentMain}>
+                    <Text style={styles.sectionLabel}>Documento</Text>
+                    <Text style={styles.docType}>{docTypeLabel}</Text>
+                  </View>
+                  <View style={styles.contentSide}>
+                    <Text style={styles.sectionLabel}>Risco</Text>
+                    <View style={[styles.riskPill, { backgroundColor: risk.backgroundColor }]}>
+                      <MaterialCommunityIcons name={risk.icon} size={13} color={risk.color} />
+                      <Text style={[styles.riskPillText, { color: risk.color }]}>
+                        {row.risco_label ?? (row.risco === 'elevado' ? 'Risco elevado' : row.risco === 'atencao' ? 'Atenção em saúde' : 'Sem risco')}
+                      </Text>
+                    </View>
+                    {row.risco_origem === 'hakuna_evento' ? <Text style={styles.riskHint}>Definido no evento</Text> : null}
+                  </View>
+                </View>
+                <View style={styles.metricsRow}>
+                  {row.imc != null ? <Text style={styles.healthMetric}>IMC {row.imc.toFixed(1)}</Text> : null}
+                  {row.peso ? <Text style={styles.healthMetric}>{formatMetric(row.peso, 'kg')}</Text> : null}
+                  {row.altura ? <Text style={styles.healthMetric}>{formatMetric(row.altura, 'm')}</Text> : null}
+                </View>
+                <View style={styles.validityBlock}>
+                  <Text style={styles.sectionLabel}>Validade</Text>
+                  {row.validade_ate ? (
+                    <Text style={styles.validityText}>Válido até {row.validade_ate}</Text>
+                  ) : (
+                    <>
+                      <Text style={styles.validityText}>Sem validade definida</Text>
+                      <Text style={styles.validityHint}>Não reutilizar em outros eventos</Text>
+                    </>
+                  )}
+                </View>
               </Card>
             </TouchableOpacity>
           );
@@ -214,8 +272,43 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between', alignItems: 'flex-start' },
   rowMain: { flex: 1, gap: 2 },
   rowName: { color: colors.text.primary, fontSize: 16, fontWeight: '700' },
-  rowMeta: { color: colors.text.secondary, fontSize: 13 },
-  docType: { color: colors.text.primary, fontSize: 14, fontWeight: '600', marginTop: spacing.md, marginBottom: spacing.xs },
+  rowMeta: { color: colors.text.secondary, fontSize: 12, lineHeight: 17 },
+  contentRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, alignItems: 'flex-start' },
+  contentMain: { flex: 1, gap: 2 },
+  contentSide: { alignItems: 'flex-end', gap: 2 },
+  sectionLabel: {
+    color: colors.text.muted,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+  },
+  docType: { color: colors.text.primary, fontSize: 15, fontWeight: '700', lineHeight: 20 },
   badge: { borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 },
+  statusBadge: { marginTop: 2 },
   badgeText: { fontSize: 12, fontWeight: '700' },
+  riskPill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 9 },
+  riskPillText: { fontSize: 11, fontWeight: '700' },
+  riskHint: { color: colors.text.muted, fontSize: 11, marginTop: 4 },
+  metricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
+  healthMetric: {
+    color: colors.text.secondary,
+    fontSize: 11,
+    fontWeight: '600',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: colors.background.elevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  validityBlock: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: 2,
+  },
+  validityText: { color: colors.text.secondary, fontSize: 12, fontWeight: '600' },
+  validityHint: { color: colors.text.muted, fontSize: 11, lineHeight: 16 },
 });

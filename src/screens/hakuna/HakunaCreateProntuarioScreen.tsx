@@ -468,36 +468,50 @@ export function HakunaCreateProntuarioScreen({ navigation, route }: Props) {
 
         <View style={styles.formSection}>
           <Text style={styles.formSectionTitle}>Contatos</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Contato de emergência"
-            placeholderTextColor={colors.text.muted}
-            value={form.emerg_nome}
-            onChangeText={(value) => setForm((current) => ({ ...current, emerg_nome: value }))}
-          />
-          <TextInput
-            style={[styles.input, styles.inputSpacing]}
-            placeholder="Telefone de emergência"
-            placeholderTextColor={colors.text.muted}
-            value={form.emerg_tel}
-            onChangeText={(value) => setForm((current) => ({ ...current, emerg_tel: value }))}
-            keyboardType="phone-pad"
-          />
-          <TextInput
-            style={[styles.input, styles.inputSpacing]}
-            placeholder="Cônjuge / responsável"
-            placeholderTextColor={colors.text.muted}
-            value={form.esposa_nome}
-            onChangeText={(value) => setForm((current) => ({ ...current, esposa_nome: value }))}
-          />
-          <TextInput
-            style={[styles.input, styles.inputSpacing]}
-            placeholder="Telefone do cônjuge / responsável"
-            placeholderTextColor={colors.text.muted}
-            value={form.esposa_tel}
-            onChangeText={(value) => setForm((current) => ({ ...current, esposa_tel: value }))}
-            keyboardType="phone-pad"
-          />
+          <Text style={styles.sectionHint}>
+            Preencha quem deve ser acionado em uma urgência. Se o contato principal for o cônjuge, repita só uma vez no primeiro bloco.
+          </Text>
+
+          <View style={styles.contactGroup}>
+            <Text style={styles.contactGroupTitle}>Contato principal de emergência</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Nome completo"
+              placeholderTextColor={colors.text.muted}
+              value={form.emerg_nome}
+              onChangeText={(value) => setForm((current) => ({ ...current, emerg_nome: value }))}
+            />
+            <TextInput
+              style={[styles.input, styles.inputSpacing]}
+              placeholder="Telefone / WhatsApp"
+              placeholderTextColor={colors.text.muted}
+              value={form.emerg_tel}
+              onChangeText={(value) => setForm((current) => ({ ...current, emerg_tel: value }))}
+              keyboardType="phone-pad"
+            />
+          </View>
+
+          <View style={[styles.contactGroup, styles.contactGroupSpacing]}>
+            <Text style={styles.contactGroupTitle}>Cônjuge ou responsável adicional</Text>
+            <Text style={styles.contactGroupHint}>
+              Opcional. Use quando houver um segundo contato relevante além do principal.
+            </Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Nome completo"
+              placeholderTextColor={colors.text.muted}
+              value={form.esposa_nome}
+              onChangeText={(value) => setForm((current) => ({ ...current, esposa_nome: value }))}
+            />
+            <TextInput
+              style={[styles.input, styles.inputSpacing]}
+              placeholder="Telefone / WhatsApp"
+              placeholderTextColor={colors.text.muted}
+              value={form.esposa_tel}
+              onChangeText={(value) => setForm((current) => ({ ...current, esposa_tel: value }))}
+              keyboardType="phone-pad"
+            />
+          </View>
         </View>
 
         <View style={styles.formSection}>
@@ -640,6 +654,34 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     marginBottom: spacing.md,
+  },
+  sectionHint: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: spacing.md,
+  },
+  contactGroup: {
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.elevated,
+  },
+  contactGroupSpacing: {
+    marginTop: spacing.sm,
+  },
+  contactGroupTitle: {
+    color: colors.text.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
+  },
+  contactGroupHint: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: spacing.sm,
   },
   input: {
     minHeight: 50,

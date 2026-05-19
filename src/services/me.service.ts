@@ -90,6 +90,7 @@ export interface SaveProfilePayload {
   nome: string;
   email?: string;
   telefone?: string;
+  data_nascimento?: string;
   cpf?: string;
   documento_tipo?: string;
   documento_numero?: string;
@@ -106,6 +107,14 @@ export interface SaveProfilePayload {
   end_pais?: string;
   alergias?: string;
   problemas_saude?: string;
+  peso?: string;
+  altura?: string;
+  comorbidades?: boolean;
+  comorbidades_detalhe?: string;
+  cirurgias?: boolean;
+  cirurgias_detalhe?: string;
+  medicacao_continua?: boolean;
+  medicacao_continua_detalhe?: string;
   contato_emerg_nome?: string;
   contato_emerg_tel?: string;
   contato_emerg_parentesco?: string;

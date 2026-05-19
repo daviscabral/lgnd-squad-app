@@ -53,6 +53,7 @@ type EditableProfile = {
   nome: string;
   email: string;
   telefone: string;
+  data_nascimento: string;
   cpf: string;
   documento_tipo: string;
   documento_numero: string;
@@ -69,6 +70,14 @@ type EditableProfile = {
   end_pais: string;
   alergias: string;
   problemas_saude: string;
+  peso: string;
+  altura: string;
+  comorbidades: boolean;
+  comorbidades_detalhe: string;
+  cirurgias: boolean;
+  cirurgias_detalhe: string;
+  medicacao_continua: boolean;
+  medicacao_continua_detalhe: string;
   contato_emerg_nome: string;
   contato_emerg_tel: string;
   contato_emerg_parentesco: string;
@@ -98,6 +107,7 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
     nome: participant.nome ?? '',
     email: participant.email ?? '',
     telefone: participant.telefone ?? '',
+    data_nascimento: participant.data_nascimento ?? '',
     cpf: participant.cpf ?? '',
     documento_tipo: participant.documento_tipo ?? '',
     documento_numero: participant.documento_numero ?? '',
@@ -114,6 +124,14 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
     end_pais: participant.end_pais ?? 'Brasil',
     alergias: participant.alergias ?? '',
     problemas_saude: participant.problemas_saude ?? '',
+    peso: participant.peso ?? '',
+    altura: participant.altura ?? '',
+    comorbidades: Boolean(participant.comorbidades),
+    comorbidades_detalhe: participant.comorbidades_detalhe ?? '',
+    cirurgias: Boolean(participant.cirurgias),
+    cirurgias_detalhe: participant.cirurgias_detalhe ?? '',
+    medicacao_continua: Boolean(participant.medicacao_continua),
+    medicacao_continua_detalhe: participant.medicacao_continua_detalhe ?? '',
     contato_emerg_nome: participant.contato_emerg_nome ?? '',
     contato_emerg_tel: participant.contato_emerg_tel ?? '',
     contato_emerg_parentesco: participant.contato_emerg_parentesco ?? '',
@@ -256,6 +274,10 @@ export function PerfilScreen() {
 
   const handleChange = (field: keyof EditableProfile, value: string) => {
     setForm((current) => (current ? { ...current, [field]: value } : current));
+  };
+
+  const handleToggle = (field: 'comorbidades' | 'cirurgias' | 'medicacao_continua') => {
+    setForm((current) => (current ? { ...current, [field]: !current[field] } : current));
   };
 
   const handleSelectDocumentType = () => {
@@ -510,6 +532,7 @@ export function PerfilScreen() {
         <Input label={t('profile.field_name')} value={form.nome} onChangeText={(value) => handleChange('nome', value)} />
         <Input label={t('profile.field_email')} value={form.email} onChangeText={(value) => handleChange('email', value)} autoCapitalize="none" keyboardType="email-address" />
         <Input label={t('profile.field_phone')} value={form.telefone} onChangeText={(value) => handleChange('telefone', value)} keyboardType="phone-pad" />
+        <Input label={t('profile.field_birthdate')} value={form.data_nascimento} onChangeText={(value) => handleChange('data_nascimento', value)} placeholder="AAAA-MM-DD" />
         <Input label={t('profile.field_profession')} value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
         {isLegendario && (
           <>
@@ -556,6 +579,31 @@ export function PerfilScreen() {
         <Input label={t('profile.field_relationship')} value={form.contato_emerg_parentesco} onChangeText={(value) => handleChange('contato_emerg_parentesco', value)} />
         <Input label={t('profile.field_allergies')} value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
         <Input label={t('profile.field_health_issues')} value={form.problemas_saude} onChangeText={(value) => handleChange('problemas_saude', value)} />
+        <View style={styles.inlineRow}>
+          <Input label="Peso (kg)" value={form.peso} onChangeText={(value) => handleChange('peso', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
+          <Input label="Altura (m)" value={form.altura} onChangeText={(value) => handleChange('altura', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
+        </View>
+        <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('comorbidades')} style={styles.checkboxRow}>
+          <Text style={styles.checkboxIndicator}>{form.comorbidades ? '[x]' : '[ ]'}</Text>
+          <Text style={styles.checkboxText}>Comorbidades</Text>
+        </TouchableOpacity>
+        {form.comorbidades && (
+          <Input label="Comorbidades - detalhes" value={form.comorbidades_detalhe} onChangeText={(value) => handleChange('comorbidades_detalhe', value)} />
+        )}
+        <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('cirurgias')} style={styles.checkboxRow}>
+          <Text style={styles.checkboxIndicator}>{form.cirurgias ? '[x]' : '[ ]'}</Text>
+          <Text style={styles.checkboxText}>Cirurgias realizadas</Text>
+        </TouchableOpacity>
+        {form.cirurgias && (
+          <Input label="Cirurgias - detalhes" value={form.cirurgias_detalhe} onChangeText={(value) => handleChange('cirurgias_detalhe', value)} />
+        )}
+        <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('medicacao_continua')} style={styles.checkboxRow}>
+          <Text style={styles.checkboxIndicator}>{form.medicacao_continua ? '[x]' : '[ ]'}</Text>
+          <Text style={styles.checkboxText}>Medicação contínua</Text>
+        </TouchableOpacity>
+        {form.medicacao_continua && (
+          <Input label="Medicação - detalhes" value={form.medicacao_continua_detalhe} onChangeText={(value) => handleChange('medicacao_continua_detalhe', value)} />
+        )}
       </Card>
 
       <Card style={styles.infoCard}>
@@ -752,6 +800,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.text.secondary,
     lineHeight: 18,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  checkboxIndicator: {
+    fontSize: 18,
+    color: colors.brand.primary,
+  },
+  checkboxText: {
+    fontSize: 15,
+    color: colors.text.primary,
+    fontWeight: '600',
   },
   documentRow: {
     borderTopWidth: 1,

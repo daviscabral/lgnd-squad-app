@@ -154,7 +154,7 @@ export function MissoesScreen() {
     onError: (err: any) => {
       const code = err?.response?.data?.error?.code;
       const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o status da tarefa agora.';
-      if (code === 'MISSAO_VENCIDA') {
+      if (code === 'MISSAO_VENCIDA' || code === 'MISSAO_REABERTURA_PRAZO_VENCIDO') {
         Alert.alert('Prazo expirado', msg);
       } else {
         Alert.alert('Erro', msg);

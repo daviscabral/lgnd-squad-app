@@ -149,6 +149,17 @@ export type FireDocumentReviewRow = {
   numero_legendario: string | null;
   evento_nome: string | null;
   validado_por_nome: string | null;
+  peso: string | null;
+  altura: string | null;
+  imc: number | null;
+  risco_base: string | null;
+  risco_label_base: string | null;
+  risco: string | null;
+  risco_label: string | null;
+  risco_origem: 'prontuario' | 'hakuna_evento';
+  risco_evento_nivel: string | null;
+  risco_evento_label: string | null;
+  risco_evento_observacoes: string | null;
 };
 
 export type FireDocumentReviewEvento = {
@@ -162,12 +173,29 @@ export type FireDocumentReviewListResponse = {
   rows: FireDocumentReviewRow[];
 };
 
+function unwrapApiData<T>(payload: unknown): T {
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return (payload as { data: T }).data;
+  }
+  return payload as T;
+}
+
 export async function downloadSync(exercicioId: number = 0, eventoId: number = 0): Promise<SyncPack> {
-  const { data } = await api.get<{ ok: boolean; data: SyncPack }>(
+  const response = await api.get<{ ok: boolean; data: SyncPack } | SyncPack>(
     '/hakuna/sync',
     { params: { exercicio_id: exercicioId, evento_id: eventoId } },
   );
-  return data.data;
+  const pack = unwrapApiData<SyncPack>(response.data);
+  if (!pack || !Array.isArray(pack.people)) {
+    throw new Error('Resposta inválida ao baixar prontuários.');
+  }
+  return {
+    people: pack.people,
+    users: Array.isArray(pack.users) ? pack.users : [],
+    exercicios: Array.isArray(pack.exercicios) ? pack.exercicios : [],
+    eventos: Array.isArray(pack.eventos) ? pack.eventos : [],
+    synced_at: typeof pack.synced_at === 'number' ? pack.synced_at : Math.floor(Date.now() / 1000),
+  };
 }
 
 export async function fetchExercicios(): Promise<ApiExercicio[]> {
@@ -214,10 +242,10 @@ export async function fetchFireDocuments(params?: {
   return data.data;
 }
 
-export async function fetchFireDocument(id: number): Promise<FireDocumentReviewRow> {
+export async function fetchFireDocument(id: number, eventoId?: number): Promise<FireDocumentReviewRow> {
   const { data } = await api.get<{ ok: boolean; data: { documento: FireDocumentReviewRow } }>(
     '/hakuna/documento',
-    { params: { id } },
+    { params: { id, evento_id: eventoId } },
   );
   return data.data.documento;
 }
@@ -254,18 +282,30 @@ export async function createProntuario(payload: CreateProntuarioPayload): Promis
 
 export async function reviewFireDocument(payload: {
   id: number;
+  evento_id?: number;
   status: Exclude<FireDocumentReviewStatus, 'todos'>;
   validade_ate?: string;
   observacoes?: string;
+  risco_evento_nivel?: string;
+  risco_evento_observacoes?: string;
 }): Promise<FireDocumentReviewRow> {
   const formData = new FormData();
   formData.append('id', String(payload.id));
+  if (payload.evento_id) {
+    formData.append('evento_id', String(payload.evento_id));
+  }
   formData.append('status', payload.status);
   if (payload.validade_ate) {
     formData.append('validade_ate', payload.validade_ate);
   }
   if (payload.observacoes) {
     formData.append('observacoes', payload.observacoes);
+  }
+  if (payload.risco_evento_nivel !== undefined) {
+    formData.append('risco_evento_nivel', payload.risco_evento_nivel);
+  }
+  if (payload.risco_evento_observacoes) {
+    formData.append('risco_evento_observacoes', payload.risco_evento_observacoes);
   }
 
   const { data } = await api.post<{ ok: boolean; data: { documento: FireDocumentReviewRow } }>(

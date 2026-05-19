@@ -164,6 +164,7 @@ const pt_BR = {
   'profile.field_name': 'Nome',
   'profile.field_email': 'E-mail',
   'profile.field_phone': 'Telefone',
+  'profile.field_birthdate': 'Data de nascimento',
   'profile.field_profession': 'Profissão',
   'profile.field_cpf': 'CPF',
   'profile.field_document_type': 'Tipo de documento',

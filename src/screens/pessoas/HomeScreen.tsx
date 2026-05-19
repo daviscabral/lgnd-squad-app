@@ -132,6 +132,8 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
     participant.contato_emerg_nome,
     participant.contato_emerg_tel,
     participant.contato_emerg_parentesco,
+    participant.peso,
+    participant.altura,
   ].every(filled);
   const documentos = (participant.documentos_fire ?? []).filter(
     (documento) => documento.tipo !== 'certidao_antecedentes',
