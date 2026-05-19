@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { changeLocale } from '@/i18n';
+import { clearSessionArtifacts } from '@/services/sessionCleanup.service';
 
 export type UserRole =
   | 'superadmin'
@@ -156,10 +157,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: async () => {
-    await SecureStore.deleteItemAsync('access_token');
-    await SecureStore.deleteItemAsync('refresh_token');
-    await SecureStore.deleteItemAsync('auth_user');
     set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false });
+    await clearSessionArtifacts();
   },
 
   restoreSession: async () => {

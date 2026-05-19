@@ -80,16 +80,18 @@ export function AppNavigator() {
     },
   } as const;
 
-  const { eventoAtivo, eventosDisponiveis, checkinFuncao, checkinEstado } = useOperationalContext({
+  const { eventoAtivo, eventosDisponiveis, checkinFuncao, checkinEstado, alocacoes } = useOperationalContext({
     withNotifications: hasPeopleArea,
     withCheckinState: hasPeopleArea,
+    withAllocations: hasPeopleArea,
   });
   const isFire = eventoAtivo?.tipo === 'fire';
   const isManager = hasRole(user, 'superadmin') || hasRole(user, 'admin');
   const isFireManager = hasRole(user, 'superadmin') || hasRole(user, 'admin_fire');
   const isCheckedIn = checkinEstado === 'IN';
   const isFireParticipante = isFire && checkinFuncao === 'participante' && isCheckedIn;
-  const showMissoes = isManager || (isCheckedIn && !isFireParticipante);
+  const hasEquipe = !!(alocacoes?.alocacoes?.some(a => a.equipe_id != null));
+  const showMissoes = isManager || (isCheckedIn && !isFireParticipante) || hasEquipe;
   const showFire = isFireManager || (hasRole(user, 'fire') && isCheckedIn && isFire);
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,

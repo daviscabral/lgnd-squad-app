@@ -2,6 +2,7 @@ import { api, postMultipart } from './api';
 import { AuthUser } from '@/store/auth.store';
 
 export interface Alocacao {
+  equipe_id: number | null;
   equipe: string;
   turno: string;
 }

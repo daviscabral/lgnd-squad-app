@@ -17,6 +17,7 @@ export interface FireStation {
 export interface FirePassage {
   id: number;
   squad_id: number;
+  equipe_id?: number | null;
   station_id: number;
   opened_at: string;
   closed_at: string | null;
@@ -27,13 +28,14 @@ export interface FirePassage {
 
 export interface FireSquad {
   id: number;
+  equipe_id?: number | null;
   nome: string;
   cor: string | null;
   status: 'aguardando' | 'em_deslocamento' | 'em_estacao' | 'finalizado';
-  leader_usuario_id: number | null;
-  lider_nome?: string | null;
-  mensageiro_usuario_id?: number | null;
-  mensageiro_nome?: string | null;
+  leaderUserId: number | null;
+  leaderName?: string | null;
+  messengerUserId?: number | null;
+  messengerName?: string | null;
   started_at: string | null;
   finished_at: string | null;
 }
@@ -76,6 +78,8 @@ export interface FireScanResult {
 
 export interface FireNotification {
   id: number;
+  equipe_id?: number | null;
+  squad_id?: number | null;
   titulo: string;
   mensagem: string;
   prioridade: 'normal' | 'importante' | 'urgente';
@@ -95,13 +99,55 @@ export interface FireLiveResponse {
   passages: FirePassage[];
 }
 
+type RawFireSquad = Omit<FireSquad, 'leaderUserId' | 'leaderName' | 'messengerUserId' | 'messengerName'> & {
+  leader_user_id?: number | null;
+  leader_name?: string | null;
+  messenger_user_id?: number | null;
+  messenger_name?: string | null;
+  leader_usuario_id?: number | null;
+  lider_nome?: string | null;
+  mensageiro_usuario_id?: number | null;
+  mensageiro_nome?: string | null;
+};
+
+type RawFireExercicioData = Omit<FireExercicioData, 'squad'> & {
+  squad: RawFireSquad | null;
+};
+
+type RawFireLiveResponse = Omit<FireLiveResponse, 'squads'> & {
+  squads: RawFireSquad[];
+};
+
+function normalizeSquad(squad: RawFireSquad | null): FireSquad | null {
+  if (!squad) {
+    return null;
+  }
+
+  return {
+    id: squad.id,
+    equipe_id: squad.equipe_id ?? null,
+    nome: squad.nome,
+    cor: squad.cor,
+    status: squad.status,
+    leaderUserId: squad.leader_user_id ?? squad.leader_usuario_id ?? null,
+    leaderName: squad.leader_name ?? squad.lider_nome ?? null,
+    messengerUserId: squad.messenger_user_id ?? squad.mensageiro_usuario_id ?? null,
+    messengerName: squad.messenger_name ?? squad.mensageiro_nome ?? null,
+    started_at: squad.started_at,
+    finished_at: squad.finished_at,
+  };
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export const fireService = {
   async exercicio(exercicioId?: number): Promise<FireExercicioData> {
     const params = exercicioId ? { exercicio_id: exercicioId } : {};
-    const { data } = await api.get<{ ok: boolean; data: FireExercicioData }>('/fire/exercicio', { params });
-    return data.data;
+    const { data } = await api.get<{ ok: boolean; data: RawFireExercicioData }>('/fire/exercicio', { params });
+    return {
+      ...data.data,
+      squad: normalizeSquad(data.data.squad),
+    };
   },
 
   async exercicios(): Promise<{ exercicios: FireExercicio[] }> {
@@ -111,8 +157,11 @@ export const fireService = {
 
   async live(exercicioId?: number): Promise<FireLiveResponse> {
     const params = exercicioId ? { exercicio_id: exercicioId } : {};
-    const { data } = await api.get<{ ok: boolean; data: FireLiveResponse }>('/fire/live', { params });
-    return data.data;
+    const { data } = await api.get<{ ok: boolean; data: RawFireLiveResponse }>('/fire/live', { params });
+    return {
+      ...data.data,
+      squads: data.data.squads.map((squad) => normalizeSquad(squad)!),
+    };
   },
 
   async scan(stationCode: string, lat: number, lng: number): Promise<FireScanResult> {
@@ -125,10 +174,12 @@ export const fireService = {
   },
 
   async assignMessenger(usuarioId: number | null): Promise<{ squad: FireSquad | null }> {
-    const { data } = await api.post<{ ok: boolean; data: { squad: FireSquad | null } }>('/fire/mensageiro', {
+    const { data } = await api.post<{ ok: boolean; data: { squad: RawFireSquad | null } }>('/fire/mensageiro', {
       usuario_id: usuarioId,
     });
-    return data.data;
+    return {
+      squad: normalizeSquad(data.data.squad),
+    };
   },
 
   async notificacoes(): Promise<FireNotificationsResponse> {

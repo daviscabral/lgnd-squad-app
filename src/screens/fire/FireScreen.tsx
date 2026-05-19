@@ -53,6 +53,13 @@ function memberRoleLabel(role: FireSquadMember['role']): string {
   return 'Membro';
 }
 
+function passageBelongsToSquad(passage: FirePassage, squadId: number, equipeId?: number | null): boolean {
+  if (equipeId && Number(passage.equipe_id ?? 0) === equipeId) {
+    return true;
+  }
+  return Number(passage.squad_id) === squadId;
+}
+
 function formatElapsed(sec: number | null): string {
   if (sec === null || sec < 0) return '';
   if (sec < 60) return `${sec}s`;
@@ -369,8 +376,8 @@ export function FireScreen() {
 
               {liveData.squads.map((item) => {
                 const statusColor = SQUAD_STATUS_COLOR[item.status] ?? colors.text.muted;
-                const latestPassage = liveData.passages.find((passage: FirePassage) => passage.squad_id === item.id && !passage.closed_at)
-                  ?? liveData.passages.find((passage: FirePassage) => passage.squad_id === item.id)
+                const latestPassage = liveData.passages.find((passage: FirePassage) => passageBelongsToSquad(passage, item.id, item.equipe_id) && !passage.closed_at)
+                  ?? liveData.passages.find((passage: FirePassage) => passageBelongsToSquad(passage, item.id, item.equipe_id))
                   ?? null;
 
                 return (
@@ -389,11 +396,11 @@ export function FireScreen() {
                         Última estação: {latestPassage.station_nome}
                       </Text>
                     )}
-                    {!!item.lider_nome && (
-                      <Text style={styles.infoLabel}>Líder: {item.lider_nome}</Text>
+                    {!!item.leaderName && (
+                      <Text style={styles.infoLabel}>Líder: {item.leaderName}</Text>
                     )}
-                    {!!item.mensageiro_nome && (
-                      <Text style={styles.infoLabel}>Mensageiro: {item.mensageiro_nome}</Text>
+                    {!!item.messengerName && (
+                      <Text style={styles.infoLabel}>Mensageiro: {item.messengerName}</Text>
                     )}
                   </Card>
                 );
@@ -531,7 +538,7 @@ export function FireScreen() {
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
   const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
-  const canAssignMessenger = exercicioData.status === 'ativo' && currentUser?.id === squadData.leader_usuario_id;
+  const canAssignMessenger = exercicioData.status === 'ativo' && currentUser?.id === squadData.leaderUserId;
 
   // ── Scan mode ─────────────────────────────────────────────────────────────
 
@@ -718,16 +725,16 @@ export function FireScreen() {
               </Text>
             </View>
           )}
-          {!!squadData.lider_nome && (
+          {!!squadData.leaderName && (
             <View style={styles.nextStationRow}>
               <MaterialCommunityIcons name="account-star-outline" size={16} color={colors.text.secondary} />
-              <Text style={styles.infoLabel}>Líder: {squadData.lider_nome}</Text>
+              <Text style={styles.infoLabel}>Líder: {squadData.leaderName}</Text>
             </View>
           )}
-          {!!squadData.mensageiro_nome && (
+          {!!squadData.messengerName && (
             <View style={styles.nextStationRow}>
               <MaterialCommunityIcons name="message-badge-outline" size={16} color={colors.brand.primary} />
-              <Text style={styles.nextStationLabel}>Mensageiro: {squadData.mensageiro_nome}</Text>
+              <Text style={styles.nextStationLabel}>Mensageiro: {squadData.messengerName}</Text>
             </View>
           )}
         </Card>
@@ -737,7 +744,7 @@ export function FireScreen() {
             <Text style={styles.messengerTitle}>Mensageiro do dia</Text>
             <View style={styles.messengerOptions}>
               {members.map((member: FireSquadMember) => {
-                const selected = Number(squadData.mensageiro_usuario_id ?? 0) === member.usuario_id;
+                const selected = Number(squadData.messengerUserId ?? 0) === member.usuario_id;
                 return (
                   <TouchableOpacity
                     key={member.usuario_id}

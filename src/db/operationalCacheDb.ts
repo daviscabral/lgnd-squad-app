@@ -48,3 +48,8 @@ export async function writeOperationalCache(key: string, payload: unknown): Prom
     [key, JSON.stringify(payload)],
   );
 }
+
+export async function clearOperationalCache(): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM operational_cache');
+}

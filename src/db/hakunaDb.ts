@@ -364,6 +364,18 @@ export async function clearEventos(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.runAsync('DELETE FROM eventos');
 }
 
+export async function clearHakunaSessionData(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    DELETE FROM prontuarios_queue;
+    DELETE FROM atendimentos_queue;
+    DELETE FROM atendimentos_history;
+    DELETE FROM prontuarios;
+    DELETE FROM hakuna_users;
+    DELETE FROM exercicios;
+    DELETE FROM eventos;
+  `);
+}
+
 // ── Atendimentos queue ────────────────────────────────────────────
 
 export type ExtendedAtendimento = {

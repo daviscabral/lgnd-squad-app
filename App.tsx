@@ -1,9 +1,10 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react-native';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { queryClient } from '@/lib/queryClient';
 import '@/i18n';
 
 Sentry.init({
@@ -11,15 +12,6 @@ Sentry.init({
   sendDefaultPii: true,
   tracesSampleRate: __DEV__ ? 1 : 0.2,
   enableAutoSessionTracking: true,
-});
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 2,
-      staleTime: 30_000,
-    },
-  },
 });
 
 function AppInner() {
