@@ -277,6 +277,8 @@ const es_ES = {
   'checkin.error.fire_no_manual_out': 'La salida del evento FIRE se registra automáticamente cuando se cierra el evento.',
   'checkin.error.fire_funcao_required_title': 'Selecciona tu función',
   'checkin.error.fire_funcao_required': 'Indica si eres participante o servidor para registrar el check-in en el evento FIRE.',
+  'checkin.error.fire_assignment_required_title': 'Check-in FIRE bloqueado',
+  'checkin.error.fire_assignment_required': 'Solo los Legendarios asignados a este evento FIRE pueden registrar check-in.',
   'checkin.error.fire_servidor_sem_numero_title': 'Check-in como servidor bloqueado',
   'checkin.error.fire_servidor_sem_numero': 'Los servidores deben haber hecho el FIRE anteriormente. El check-in como servidor requiere número del LGND Squad registrado.',
 

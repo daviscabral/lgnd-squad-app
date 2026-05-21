@@ -62,6 +62,7 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     CHECKIN_REGISTER_FAILED: ['checkin.error.register_failed_title', 'checkin.error.register_failed'],
     CHECKIN_FIRE_NO_MANUAL_OUT: ['checkin.error.fire_no_manual_out_title', 'checkin.error.fire_no_manual_out'],
     CHECKIN_FIRE_FUNCAO_REQUIRED: ['checkin.error.fire_funcao_required_title', 'checkin.error.fire_funcao_required'],
+    CHECKIN_FIRE_ASSIGNMENT_REQUIRED: ['checkin.error.fire_assignment_required_title', 'checkin.error.fire_assignment_required'],
     CHECKIN_FIRE_SERVIDOR_SEM_NUMERO_LGND: ['checkin.error.fire_servidor_sem_numero_title', 'checkin.error.fire_servidor_sem_numero'],
   };
 
