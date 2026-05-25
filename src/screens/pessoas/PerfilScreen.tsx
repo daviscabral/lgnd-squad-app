@@ -111,8 +111,8 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
     cpf: participant.cpf ?? '',
     documento_tipo: participant.documento_tipo ?? '',
     documento_numero: participant.documento_numero ?? '',
-    numero_legendario: participant.numero_legendario ?? '',
-    numero_squad: participant.numero_squad ?? '',
+    numero_legendario: String(participant.numero_legendario ?? '').replace(/\D+/g, ''),
+    numero_squad: String(participant.numero_squad ?? '').replace(/\D+/g, ''),
     profissao: participant.profissao ?? '',
     end_cep: participant.end_cep ?? '',
     end_rua: participant.end_rua ?? '',
@@ -273,6 +273,9 @@ export function PerfilScreen() {
   };
 
   const handleChange = (field: keyof EditableProfile, value: string) => {
+    if (field === 'numero_legendario' || field === 'numero_squad') {
+      value = value.replace(/\D+/g, '');
+    }
     setForm((current) => (current ? { ...current, [field]: value } : current));
   };
 

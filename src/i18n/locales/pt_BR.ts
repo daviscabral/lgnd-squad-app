@@ -280,7 +280,6 @@ const pt_BR = {
   'checkin.error.fire_assignment_required_title': 'Check-in FIRE bloqueado',
   'checkin.error.fire_assignment_required': 'Você não está inscrito no evento. Favor entrar em contato com a coordenação.',
   'checkin.error.fire_servidor_sem_numero_title': 'Check-in como servidor bloqueado',
-  'checkin.error.fire_servidor_sem_numero': 'Servidores precisam ter feito o FIRE anteriormente. O check-in como servidor requer número do LGND Squad cadastrado.',
 
   // ── Check-in UI controls ─────────────────────────────────────────────────
   'checkin.fire_role_label': 'Minha função no FIRE',

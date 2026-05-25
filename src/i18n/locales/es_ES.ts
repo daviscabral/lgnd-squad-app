@@ -280,7 +280,6 @@ const es_ES = {
   'checkin.error.fire_assignment_required_title': 'Check-in FIRE bloqueado',
   'checkin.error.fire_assignment_required': 'Solo los Legendarios asignados a este evento FIRE pueden registrar check-in.',
   'checkin.error.fire_servidor_sem_numero_title': 'Check-in como servidor bloqueado',
-  'checkin.error.fire_servidor_sem_numero': 'Los servidores deben haber hecho el FIRE anteriormente. El check-in como servidor requiere número del LGND Squad registrado.',
 
   // ── Check-in UI controls ─────────────────────────────────────────────────
   'checkin.fire_role_label': 'Mi función en FIRE',

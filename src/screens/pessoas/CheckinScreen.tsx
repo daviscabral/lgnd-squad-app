@@ -63,7 +63,6 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     CHECKIN_FIRE_NO_MANUAL_OUT: ['checkin.error.fire_no_manual_out_title', 'checkin.error.fire_no_manual_out'],
     CHECKIN_FIRE_FUNCAO_REQUIRED: ['checkin.error.fire_funcao_required_title', 'checkin.error.fire_funcao_required'],
     CHECKIN_FIRE_ASSIGNMENT_REQUIRED: ['checkin.error.fire_assignment_required_title', 'checkin.error.fire_assignment_required'],
-    CHECKIN_FIRE_SERVIDOR_SEM_NUMERO_LGND: ['checkin.error.fire_servidor_sem_numero_title', 'checkin.error.fire_servidor_sem_numero'],
   };
 
   if (code && codeMap[code]) {
@@ -96,14 +95,6 @@ function faseTextStyle(fase: string) {
   return {};
 }
 
-function normalizeCheckinNumber(value?: string | null): string {
-  return String(value ?? '').trim().toUpperCase();
-}
-
-function isValidSquadNumber(value: string): boolean {
-  return value === 'XX' || value === 'XXX' || /^\d+$/.test(value);
-}
-
 export function CheckinScreen() {
   const { t } = useTranslation();
   const insets      = useSafeAreaInsets();
@@ -117,6 +108,7 @@ export function CheckinScreen() {
     eventosDisponiveis,
     selectEventoAtivo,
     checkinEstado,
+    checkinFuncao,
     checkinAvailability,
     checkinEstadoQuery,
     refreshContext,
@@ -131,16 +123,10 @@ export function CheckinScreen() {
   const [comVeiculo, setComVeiculo] = useState(false);
   const [funcao, setFuncao] = useState<CheckinFuncao>('participante');
 
-  const numeroLegendario = normalizeCheckinNumber(user?.numero_legendario);
-  const numeroSquad = normalizeCheckinNumber(user?.numero_squad);
-  const hasServidorOnlyRole =
-    numeroSquad !== ''
-    && numeroSquad !== numeroLegendario
-    && isValidSquadNumber(numeroSquad);
-  const fireAllowedFuncao: CheckinFuncao = hasServidorOnlyRole ? 'servidor' : 'participante';
+  const fireAllowedFuncao: CheckinFuncao | null = isFire ? (checkinFuncao ?? null) : null;
 
   useEffect(() => {
-    if (!isFire) return;
+    if (!isFire || !fireAllowedFuncao) return;
     setFuncao(fireAllowedFuncao);
   }, [fireAllowedFuncao, isFire]);
 
@@ -306,7 +292,7 @@ export function CheckinScreen() {
                   disabled={isOffline}
                   style={styles.toggleBtn}
                 />
-              ) : (
+              ) : fireAllowedFuncao === 'servidor' ? (
                 <Button
                   label={t('checkin.role_server')}
                   variant="primary"
@@ -314,11 +300,15 @@ export function CheckinScreen() {
                   disabled={isOffline}
                   style={styles.toggleBtn}
                 />
+              ) : (
+                <Text style={styles.toggleHint}>{t('checkin.error.fire_assignment_required')}</Text>
               )}
             </View>
-            <Text style={styles.toggleHint}>
-              {fireAllowedFuncao === 'servidor' ? t('checkin.role_server_hint') : t('checkin.role_participant_hint')}
-            </Text>
+            {fireAllowedFuncao ? (
+              <Text style={styles.toggleHint}>
+                {fireAllowedFuncao === 'servidor' ? t('checkin.role_server_hint') : t('checkin.role_participant_hint')}
+              </Text>
+            ) : null}
           </Card>
         )}
 
