@@ -36,13 +36,15 @@ const ROLE_KEYS: Record<string, string> = {
   admin_fire: 'role.admin_fire',
   gestor_pedidos: 'role.gestor_pedidos',
   hakuna: 'role.hakuna',
+  hakuna_atestado: 'role.hakuna_atestado',
+  hakuna_certificado: 'role.hakuna_certificado',
   portaria: 'role.portaria',
   fire: 'role.fire',
   civil: 'role.civil',
   legendario: 'role.legendario',
 };
 
-const ROLE_PRIORITY = ['admin', 'admin_coordenador', 'gestor_pedidos', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
+const ROLE_PRIORITY = ['admin', 'admin_coordenador', 'gestor_pedidos', 'admin_fire', 'hakuna', 'hakuna_atestado', 'hakuna_certificado', 'portaria', 'fire', 'legendario', 'civil'] as const;
 
 type CompletionCard = {
   key: string;

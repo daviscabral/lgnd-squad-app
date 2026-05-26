@@ -17,6 +17,10 @@ export function validateFireScan({
     return 'O exercício FIRE não está mais ativo. Não é possível escanear novas estações.';
   }
 
+  if (squadStatus === 'em_estacao') {
+    return 'Esta estação ainda aguarda a foto de comprovação. Envie a prova antes de liberar a próxima estação.';
+  }
+
   if (squadStatus === 'finalizado' || !expectedStation) {
     return 'Sua missão já foi concluída. Não é possível escanear novas estações.';
   }

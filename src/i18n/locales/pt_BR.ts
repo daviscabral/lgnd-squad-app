@@ -24,6 +24,8 @@ const pt_BR = {
   'role.admin_fire': 'Admin FIRE',
   'role.gestor_pedidos': 'Gestor de Pedidos',
   'role.hakuna': 'Hakuna',
+  'role.hakuna_atestado': 'Hakuna Atestado',
+  'role.hakuna_certificado': 'Hakuna Certificado',
   'role.portaria': 'Portaria',
   'role.fire': 'FIRE',
   'role.civil': 'Civil',
@@ -36,7 +38,7 @@ const pt_BR = {
 
   // ── Login ────────────────────────────────────────────────────────────────
   'login.cpf_email_label': 'CPF, e-mail, n. legendario ou documento',
-  'login.cpf_email_placeholder': '000.000.000-00, LG-123, voce@email.com ou n. do documento',
+  'login.cpf_email_placeholder': '000.000.000-00, 123, voce@email.com ou n. do documento',
   'login.password_label': 'Senha',
   'login.submit': 'ENTRAR',
   'login.forgot': 'Esqueci minha senha',
@@ -104,6 +106,7 @@ const pt_BR = {
   'register_civil.error_document_type_required': 'Selecione o tipo de documento.',
   'register_civil.error_document_number_required': 'Informe o número do documento.',
   'register_civil.error_legendary_number_required': 'Informe seu número legendário.',
+  'register_civil.error_squad_number_must_differ': 'O número do squad não pode ser igual ao número legendário.',
 
   // ── Document types ───────────────────────────────────────────────────────
   'document_type.rg': 'RG',
@@ -204,6 +207,7 @@ const pt_BR = {
   'profile.saved_message': 'Seus dados foram salvos no app.',
   'profile.error_save': 'Erro ao salvar',
   'profile.error_save_generic': 'Não foi possível salvar o cadastro.',
+  'profile.legendary_squad_numbers_must_differ': 'O número do squad não pode ser igual ao número legendário.',
   'profile.password_invalid': 'Senha inválida',
   'profile.password_min_length': 'A senha deve ter no mínimo 6 caracteres.',
   'profile.passwords_mismatch': 'As senhas não coincidem.',

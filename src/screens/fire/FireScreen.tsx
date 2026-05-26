@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Modal, Pressable,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -68,6 +69,11 @@ function formatElapsed(sec: number | null): string {
   return s > 0 ? `${m}min ${s}s` : `${m}min`;
 }
 
+function buildProofFileName(stationCode: string): string {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return `fire-proof-${stationCode.toLowerCase()}-${timestamp}.jpg`;
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export function FireScreen() {
@@ -113,10 +119,14 @@ export function FireScreen() {
   useEffect(() => {
     if (screenMode.mode === 'result') {
       queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+      if (screenMode.result.event === 'checkin') {
+        return undefined;
+      }
       const t = setTimeout(dismissResult, 8000);
       return () => clearTimeout(t);
     }
-  }, [screenMode.mode, dismissResult, queryClient]);
+    return undefined;
+  }, [screenMode, dismissResult, queryClient]);
 
   // ── Data ─────────────────────────────────────────────────────────────────
 
@@ -249,6 +259,23 @@ export function FireScreen() {
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o mensageiro.';
+      Alert.alert('Erro', msg);
+    },
+  });
+
+  const proofMutation = useMutation({
+    mutationFn: async ({ uri, stationCode }: { uri: string; stationCode: string }) => fireService.uploadProof({
+      uri,
+      name: buildProofFileName(stationCode),
+      mimeType: 'image/jpeg',
+    }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+      setScreenMode({ mode: 'result', result });
+      setScanPaused(false);
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar a foto de comprovação.';
       Alert.alert('Erro', msg);
     },
   });
@@ -460,6 +487,34 @@ export function FireScreen() {
     setScreenMode({ mode: 'scanning' });
   };
 
+  const captureAndUploadProof = useCallback(async () => {
+    if (!open_passage?.station_code || proofMutation.isPending) {
+      return;
+    }
+
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permissionResult.granted) {
+      Alert.alert('Câmera necessária', 'Permita o acesso à câmera para registrar a foto de comprovação.');
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      cameraType: ImagePicker.CameraType.back,
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsEditing: false,
+    });
+
+    if (result.canceled || !result.assets?.[0]?.uri) {
+      return;
+    }
+
+    proofMutation.mutate({
+      uri: result.assets[0].uri,
+      stationCode: open_passage.station_code,
+    });
+  }, [open_passage?.station_code, proofMutation]);
+
   const renderFireTabState = (
     iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'],
     title: string,
@@ -605,16 +660,19 @@ export function FireScreen() {
     const isFinished = result.squad_status === 'finalizado';
     const iconName =
       isFinished            ? 'trophy'          :
+      result.event === 'proof_uploaded' ? 'camera-check-outline' :
       result.event === 'checkin'     ? 'map-marker-check' :
       result.event === 'checkout'    ? 'map-marker-remove-outline' :
       'map-marker-path';
     const iconColor =
       isFinished            ? '#FFD700'              :
+      result.event === 'proof_uploaded' ? colors.status.active :
       result.event === 'checkin'     ? colors.status.active  :
       result.event === 'checkout'    ? colors.status.standby :
       '#4FC3F7';
     const eventLabel =
       isFinished            ? 'EXERCÍCIO CONCLUÍDO!'  :
+      result.event === 'proof_uploaded' ? 'PROVA ENVIADA' :
       result.event === 'checkin'     ? 'ENTRADA REGISTRADA'    :
       result.event === 'checkout'    ? 'SAÍDA REGISTRADA'      :
       'TRANSFERIDO';
@@ -641,6 +699,11 @@ export function FireScreen() {
         {!isFinished && (
           <Text style={styles.resultSquadStatus}>{SQUAD_STATUS_LABEL[result.squad_status]}</Text>
         )}
+        {result.event === 'checkin' && !isFinished && (
+          <Text style={styles.emptyText}>
+            Tire a foto da prova para concluir esta estação e liberar a próxima missão.
+          </Text>
+        )}
 
         {showNextStation && (
           <View style={styles.resultNextStation}>
@@ -652,10 +715,23 @@ export function FireScreen() {
           </View>
         )}
 
+        {result.event === 'checkin' && !isFinished && (
+          <Button
+            label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'TIRAR FOTO DA PROVA'}
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={captureAndUploadProof}
+            disabled={proofMutation.isPending}
+          />
+        )}
+
         <TouchableOpacity style={styles.resultContinueBtn} onPress={dismissResult} activeOpacity={0.8}>
           <Text style={styles.resultContinueBtnText}>CONTINUAR</Text>
         </TouchableOpacity>
-        <Text style={styles.resultDismiss}>Voltando automaticamente...</Text>
+        {result.event !== 'checkin' && (
+          <Text style={styles.resultDismiss}>Voltando automaticamente...</Text>
+        )}
       </ScrollView>
     );
   }
@@ -663,7 +739,12 @@ export function FireScreen() {
   // ── Overview mode ─────────────────────────────────────────────────────────
 
   const squadStatusColor = SQUAD_STATUS_COLOR[squadData.status] ?? colors.text.muted;
-  const canScan = exercicioData.status === 'ativo' && squadData.status !== 'finalizado' && nextStation !== null;
+  const hasPendingProof = open_passage !== null;
+  const canScan = exercicioData.status === 'ativo'
+    && squadData.status !== 'finalizado'
+    && nextStation !== null
+    && !hasPendingProof
+    && !proofMutation.isPending;
 
   return (
     <View style={styles.flex}>
@@ -775,6 +856,25 @@ export function FireScreen() {
           </View>
         </Card>
 
+        {hasPendingProof && (
+          <Card style={styles.proofCard}>
+            <View style={styles.proofHeader}>
+              <MaterialCommunityIcons name="camera-outline" size={20} color={colors.brand.primary} />
+              <Text style={styles.proofTitle}>Prova pendente</Text>
+            </View>
+            <Text style={styles.emptyText}>
+              Envie a foto da estação {open_passage?.station_nome ?? nextStation?.nome ?? ''} para concluir a missão atual.
+            </Text>
+            <Button
+              label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'ENVIAR FOTO DA PROVA'}
+              variant="primary"
+              fullWidth
+              onPress={captureAndUploadProof}
+              disabled={proofMutation.isPending}
+            />
+          </Card>
+        )}
+
         {!!fireNotifications.length && (
           <Card>
             <View style={styles.progressHeader}>
@@ -839,7 +939,9 @@ export function FireScreen() {
             <Text style={styles.finishedText}>
               {nextStation === null || squadData.status === 'finalizado'
                 ? 'Exercício concluído!'
-                : 'O exercício FIRE não está mais aceitando scans.'}
+                : hasPendingProof
+                  ? 'A próxima estação será liberada após o envio da foto da prova.'
+                  : 'O exercício FIRE não está mais aceitando scans.'}
             </Text>
           </View>
         )}
@@ -1045,6 +1147,9 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.primary,
     backgroundColor: 'rgba(226,59,67,0.10)',
   },
+  proofCard: { gap: spacing.md, borderColor: 'rgba(200,16,46,0.22)' },
+  proofHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  proofTitle: { fontSize: 16, fontWeight: '800', color: colors.text.primary },
   messengerOptionName: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
   messengerOptionNameActive: { color: colors.brand.primary },
   messengerOptionRole: { fontSize: 12, color: colors.text.muted, marginTop: 2 },

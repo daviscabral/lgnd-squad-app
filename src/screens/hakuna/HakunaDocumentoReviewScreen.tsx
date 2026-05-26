@@ -17,6 +17,7 @@ import {
 } from '@/services/hakuna.service';
 import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
 import { useHakunaStore } from '@/store/hakuna.store';
+import { canManageFireHealthRisk, useAuthStore } from '@/store/auth.store';
 
 type Props = NativeStackScreenProps<HakunaStackParamList, 'HakunaDocumentoReview'>;
 
@@ -154,6 +155,8 @@ function formatMetric(value: string | number | null | undefined, suffix: string)
 export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
   const { documentId } = route.params;
   const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const canEditRisk = canManageFireHealthRisk(user);
   const selectedEventoId = useHakunaStore((state) => state.selectedEventoId);
   const hasSelectedEvento = selectedEventoId > 0;
   const documentQuery = useQuery({
@@ -191,8 +194,8 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
       status,
       validade_ate: validadeAte.trim() || undefined,
       observacoes: observacoes.trim() || undefined,
-      risco_evento_nivel: riscoEventoNivel,
-      risco_evento_observacoes: riscoEventoObservacoes.trim() || undefined,
+      risco_evento_nivel: canEditRisk ? riscoEventoNivel : undefined,
+      risco_evento_observacoes: canEditRisk ? (riscoEventoObservacoes.trim() || undefined) : undefined,
     }),
     onSuccess: async (updated) => {
       queryClient.setQueryData(['hakuna', 'documento', documentId, selectedEventoId], updated);
@@ -388,35 +391,39 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
                 textAlignVertical="top"
                 style={styles.textArea}
               />
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Risco no Evento</Text>
-                <Text style={styles.sectionHint}>Substitui o risco automático apenas na missão FIRE selecionada</Text>
-              </View>
-              <View style={styles.riskOptionStack}>
-                {EVENT_RISK_OPTIONS.map((option) => {
-                  const active = riscoEventoNivel === option.value;
-                  return (
-                    <TouchableOpacity
-                      key={option.value || 'auto'}
-                      style={[styles.riskOption, active && styles.riskOptionActive]}
-                      onPress={() => setRiscoEventoNivel(option.value)}
-                    >
-                      <Text style={[styles.riskOptionText, active && styles.riskOptionTextActive]}>
-                        {option.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <Input
-                label="Observação clínica do evento"
-                value={riscoEventoObservacoes}
-                onChangeText={setRiscoEventoObservacoes}
-                placeholder="Sinalização do Hakuna para este FIRE"
-                multiline
-                textAlignVertical="top"
-                style={styles.textArea}
-              />
+              {canEditRisk ? (
+                <>
+                  <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>Risco no Evento</Text>
+                    <Text style={styles.sectionHint}>Substitui o risco automático apenas na missão FIRE selecionada</Text>
+                  </View>
+                  <View style={styles.riskOptionStack}>
+                    {EVENT_RISK_OPTIONS.map((option) => {
+                      const active = riscoEventoNivel === option.value;
+                      return (
+                        <TouchableOpacity
+                          key={option.value || 'auto'}
+                          style={[styles.riskOption, active && styles.riskOptionActive]}
+                          onPress={() => setRiscoEventoNivel(option.value)}
+                        >
+                          <Text style={[styles.riskOptionText, active && styles.riskOptionTextActive]}>
+                            {option.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Input
+                    label="Observação clínica do evento"
+                    value={riscoEventoObservacoes}
+                    onChangeText={setRiscoEventoObservacoes}
+                    placeholder="Sinalização do Hakuna para este FIRE"
+                    multiline
+                    textAlignVertical="top"
+                    style={styles.textArea}
+                  />
+                </>
+              ) : null}
               <Button
                 label={reviewMutation.isPending ? 'Salvando...' : 'Salvar validação'}
                 onPress={() => reviewMutation.mutate()}

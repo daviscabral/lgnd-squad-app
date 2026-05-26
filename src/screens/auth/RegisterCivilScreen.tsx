@@ -49,6 +49,10 @@ function cleanDigits(value: string) {
   return value.replace(/\D/g, '');
 }
 
+function normalizeNumericField(value: string) {
+  return cleanDigits(value);
+}
+
 function formatCpf(value: string) {
   const digits = cleanDigits(value).slice(0, 11);
   if (digits.length <= 3) return digits;
@@ -101,6 +105,13 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
       }
       if (!(data.numero_legendario ?? '').trim()) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_legendario'], message: 'register_civil.error_legendary_number_required' });
+      }
+      if (
+        (data.numero_legendario ?? '').trim() !== ''
+        && (data.numero_squad ?? '').trim() !== ''
+        && (data.numero_legendario ?? '').trim() === (data.numero_squad ?? '').trim()
+      ) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_squad'], message: 'register_civil.error_squad_number_must_differ' });
       }
     }
   });
@@ -415,9 +426,9 @@ export function RegisterCivilScreen({ route }: Props) {
                     icon="badge-account-outline"
                     value={value}
                     onBlur={onBlur}
-                    onChangeText={onChange}
+                    onChangeText={(text) => onChange(normalizeNumericField(text))}
                     error={errors.numero_legendario?.message ? t(errors.numero_legendario.message) : undefined}
-                    autoCapitalize="characters"
+                    keyboardType="number-pad"
                   />
                 )}
               />
@@ -431,9 +442,9 @@ export function RegisterCivilScreen({ route }: Props) {
                     icon="account-group-outline"
                     value={value}
                     onBlur={onBlur}
-                    onChangeText={onChange}
+                    onChangeText={(text) => onChange(normalizeNumericField(text))}
                     error={errors.numero_squad?.message}
-                    autoCapitalize="characters"
+                    keyboardType="number-pad"
                   />
                 )}
               />

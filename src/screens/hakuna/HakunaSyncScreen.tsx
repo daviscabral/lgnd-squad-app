@@ -16,6 +16,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useHakunaStore } from '@/store/hakuna.store';
 import { useNetworkStore } from '@/store/network.store';
+import { canAccessHakunaMedical, useAuthStore } from '@/store/auth.store';
 import { type Evento } from '@/store/evento.store';
 import { EventSelector } from '@/components/ui/EventSelector';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
@@ -39,6 +40,8 @@ function toSelectorEvento(ev: LocalEvento): Evento {
 }
 
 export function HakunaSyncScreen({ navigation }: Props) {
+  const user = useAuthStore((state) => state.user);
+  const hasHakunaMedical = canAccessHakunaMedical(user);
   const insets = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const isOffline = useNetworkStore((state) => state.isOffline);
@@ -130,23 +133,33 @@ export function HakunaSyncScreen({ navigation }: Props) {
         </View>
       )}
 
-      {/* Status cards */}
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{prontuariosCount}</Text>
-          <Text style={styles.statLabel}>Prontuários</Text>
+      {hasHakunaMedical ? (
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{prontuariosCount}</Text>
+            <Text style={styles.statLabel}>Prontuários</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={[styles.statNumber, pendingCount > 0 && styles.pendingNumber]}>
+              {pendingCount}
+            </Text>
+            <Text style={styles.statLabel}>Pendentes</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statSmall}>{lastSyncLabel}</Text>
+            <Text style={styles.statLabel}>Última sync</Text>
+          </View>
         </View>
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, pendingCount > 0 && styles.pendingNumber]}>
-            {pendingCount}
-          </Text>
-          <Text style={styles.statLabel}>Pendentes</Text>
+      ) : (
+        <View style={styles.section}>
+          <View style={styles.infoCard}>
+            <MaterialCommunityIcons name="file-check-outline" size={18} color={colors.brand.accent} />
+            <Text style={styles.infoCardText}>
+              Seu acesso está limitado à validação de documentos FIRE. Prontuários, pulseiras e sincronização médica ficam ocultos neste perfil.
+            </Text>
+          </View>
         </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statSmall}>{lastSyncLabel}</Text>
-          <Text style={styles.statLabel}>Última sync</Text>
-        </View>
-      </View>
+      )}
 
       {syncError && (
         <View style={styles.errorBox}>
@@ -167,46 +180,48 @@ export function HakunaSyncScreen({ navigation }: Props) {
       </View>
 
       {/* Actions */}
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.primaryButton, isLoading && styles.disabledButton]}
-          onPress={handleDownload}
-          disabled={isLoading}
-        >
-          {syncState === 'downloading' ? (
-            <ActivityIndicator color={colors.text.primary} size="small" />
-          ) : (
-            <MaterialCommunityIcons name="download" size={20} color={colors.text.primary} />
-          )}
-          <Text style={styles.actionButtonText}>
-            {syncState === 'downloading' ? 'Baixando...' : 'Baixar base de dados'}
-          </Text>
-        </TouchableOpacity>
+      {hasHakunaMedical ? (
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.primaryButton, isLoading && styles.disabledButton]}
+            onPress={handleDownload}
+            disabled={isLoading}
+          >
+            {syncState === 'downloading' ? (
+              <ActivityIndicator color={colors.text.primary} size="small" />
+            ) : (
+              <MaterialCommunityIcons name="download" size={20} color={colors.text.primary} />
+            )}
+            <Text style={styles.actionButtonText}>
+              {syncState === 'downloading' ? 'Baixando...' : 'Baixar base de dados'}
+            </Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.actionButton,
-            styles.secondaryButton,
-            (isLoading || pendingCount === 0) && styles.disabledButton,
-          ]}
-          onPress={handleUpload}
-          disabled={isLoading || pendingCount === 0}
-        >
-          {syncState === 'uploading' ? (
-            <ActivityIndicator color={colors.text.primary} size="small" />
-          ) : (
-            <MaterialCommunityIcons name="upload" size={20} color={colors.text.primary} />
-          )}
-          <Text style={styles.actionButtonText}>
-            {syncState === 'uploading'
-              ? 'Enviando...'
-              : `Enviar atendimentos (${pendingCount})`}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={[
+              styles.actionButton,
+              styles.secondaryButton,
+              (isLoading || pendingCount === 0) && styles.disabledButton,
+            ]}
+            onPress={handleUpload}
+            disabled={isLoading || pendingCount === 0}
+          >
+            {syncState === 'uploading' ? (
+              <ActivityIndicator color={colors.text.primary} size="small" />
+            ) : (
+              <MaterialCommunityIcons name="upload" size={20} color={colors.text.primary} />
+            )}
+            <Text style={styles.actionButtonText}>
+              {syncState === 'uploading'
+                ? 'Enviando...'
+                : `Enviar atendimentos (${pendingCount})`}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Navigation shortcuts */}
-      {prontuariosCount > 0 && (
+      {hasHakunaMedical && prontuariosCount > 0 && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Acesso rápido</Text>
           <TouchableOpacity
@@ -244,7 +259,7 @@ export function HakunaSyncScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       )}
-      {prontuariosCount === 0 && (
+      {(!hasHakunaMedical || prontuariosCount === 0) && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Acesso rápido</Text>
           <TouchableOpacity
@@ -306,6 +321,22 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   offlineInfoText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text.secondary,
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.background.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  infoCardText: {
     flex: 1,
     fontSize: 13,
     lineHeight: 18,

@@ -59,7 +59,7 @@ export function MissoesScreen() {
   const [managerMissionRecurringStartTime, setManagerMissionRecurringStartTime] = useState('08:00');
   const [managerMissionRecurringDeadlineTime, setManagerMissionRecurringDeadlineTime] = useState('');
   const [managerMissionType, setManagerMissionType] = useState<'TODOS' | 'QUALQUER'>('TODOS');
-  const [managerMissionTargetUsuarioId, setManagerMissionTargetUsuarioId] = useState<number | null>(null);
+  const [managerMissionTargetUsuarioIds, setManagerMissionTargetUsuarioIds] = useState<number[]>([]);
   const [editingMissionId, setEditingMissionId] = useState<number | null>(null);
   const [managerMessageTitle, setManagerMessageTitle] = useState('');
   const [managerMessageBody, setManagerMessageBody] = useState('');
@@ -221,7 +221,7 @@ export function MissoesScreen() {
     setManagerMissionRecurringDeadlineTime('');
     setManagerMissionMode('AVULSA');
     setManagerMissionType('TODOS');
-    setManagerMissionTargetUsuarioId(null);
+    setManagerMissionTargetUsuarioIds([]);
     setManagerMessageTargetUsuarioId(null);
   }, [selectedManagerEquipeId]);
 
@@ -335,7 +335,7 @@ export function MissoesScreen() {
     setManagerMissionRecurringDeadlineTime('');
     setManagerMissionMode('AVULSA');
     setManagerMissionType('TODOS');
-    setManagerMissionTargetUsuarioId(null);
+    setManagerMissionTargetUsuarioIds([]);
   }, []);
   const startEditingMission = React.useCallback((missao: MissionManagementState['missoes'][number]) => {
     setEditingMissionId(missao.id);
@@ -348,7 +348,7 @@ export function MissoesScreen() {
     setManagerMissionRecurringEndDate('');
     setManagerMissionRecurringStartTime('08:00');
     setManagerMissionRecurringDeadlineTime('');
-    setManagerMissionTargetUsuarioId(missao.usuario_id ?? null);
+    setManagerMissionTargetUsuarioIds(missao.usuario_ids ?? (missao.usuario_id ? [missao.usuario_id] : []));
     setManagerMissionType((missao.tipo_conclusao ?? 'TODOS') === 'QUALQUER' ? 'QUALQUER' : 'TODOS');
   }, []);
 
@@ -831,49 +831,49 @@ export function MissoesScreen() {
                   />
                 </>
               )}
-              {editingMissionId === null && (
-                <>
-                  <View style={styles.choiceList}>
+              <>
+                <View style={styles.choiceList}>
+                  <TouchableOpacity
+                    onPress={() => setManagerMissionTargetUsuarioIds([])}
+                    style={[styles.choiceChip, managerMissionTargetUsuarioIds.length === 0 && styles.choiceChipActive]}
+                  >
+                    <Text style={[styles.choiceChipText, managerMissionTargetUsuarioIds.length === 0 && styles.choiceChipTextActive]}>
+                      Equipe toda
+                    </Text>
+                  </TouchableOpacity>
+                  {(managementData?.alocacoes ?? []).map((a) => (
                     <TouchableOpacity
-                      onPress={() => setManagerMissionTargetUsuarioId(null)}
-                      style={[styles.choiceChip, managerMissionTargetUsuarioId === null && styles.choiceChipActive]}
+                      key={a.usuario_id}
+                      onPress={() => {
+                        setManagerMissionTargetUsuarioIds((current) => (
+                          current.includes(a.usuario_id)
+                            ? current.filter((id) => id !== a.usuario_id)
+                            : [...current, a.usuario_id]
+                        ));
+                      }}
+                      style={[styles.choiceChip, managerMissionTargetUsuarioIds.includes(a.usuario_id) && styles.choiceChipActive]}
                     >
-                      <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === null && styles.choiceChipTextActive]}>
-                        Equipe toda
+                      <Text style={[styles.choiceChipText, managerMissionTargetUsuarioIds.includes(a.usuario_id) && styles.choiceChipTextActive]} numberOfLines={1}>
+                        {a.nome.split(' ')[0]}
                       </Text>
                     </TouchableOpacity>
-                    {(managementData?.alocacoes ?? []).map((a) => (
-                      <TouchableOpacity
-                        key={a.usuario_id}
-                        onPress={() => setManagerMissionTargetUsuarioId(a.usuario_id)}
-                        style={[styles.choiceChip, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipActive]}
-                      >
-                        <Text style={[styles.choiceChipText, managerMissionTargetUsuarioId === a.usuario_id && styles.choiceChipTextActive]} numberOfLines={1}>
-                          {a.nome.split(' ')[0]}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  {managerMissionTargetUsuarioId === null && (
-                    <>
-                      <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CONCLUSÃO</Text>
-                      <View style={styles.choiceList}>
-                        {(['TODOS', 'QUALQUER'] as const).map((type) => (
-                          <TouchableOpacity
-                            key={type}
-                            onPress={() => setManagerMissionType(type)}
-                            style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
-                          >
-                            <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
-                              {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </>
-                  )}
-                </>
-              )}
+                  ))}
+                </View>
+                <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CONCLUSÃO</Text>
+                <View style={styles.choiceList}>
+                  {(['TODOS', 'QUALQUER'] as const).map((type) => (
+                    <TouchableOpacity
+                      key={type}
+                      onPress={() => setManagerMissionType(type)}
+                      style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
+                        {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
               <Button
                 label={editingMissionId !== null ? 'SALVAR EDIÇÃO' : 'CRIAR MISSÃO'}
                 onPress={() => {
@@ -889,8 +889,8 @@ export function MissoesScreen() {
                     missao_id: editingMissionId ?? undefined,
                     titulo: managerMissionTitle.trim(),
                     descricao: managerMissionDescription.trim(),
-                    usuario_id: editingMissionId === null ? (managerMissionTargetUsuarioId ?? undefined) : undefined,
-                    tipo_conclusao: editingMissionId === null ? (managerMissionTargetUsuarioId ? 'QUALQUER' : managerMissionType) : undefined,
+                    usuario_ids: managerMissionTargetUsuarioIds.length ? managerMissionTargetUsuarioIds : undefined,
+                    tipo_conclusao: managerMissionType,
                     inicio_at: managerMissionMode === 'AVULSA'
                       ? managerMissionStartAt.trim() || undefined
                       : undefined,
@@ -927,9 +927,13 @@ export function MissoesScreen() {
                 <View key={missao.id} style={styles.managerBlock}>
                   <Text style={styles.managerRowTitle}>{missao.titulo}</Text>
                   {!!missao.descricao && <Text style={styles.managerRowMeta}>{missao.descricao}</Text>}
-                  {!!missao.usuario_id && (
+                  {!!(missao.usuario_ids?.length || missao.usuario_id) && (
                     <Text style={styles.managerRowMeta}>
-                      Para: {managementData.alocacoes.find(a => a.usuario_id === missao.usuario_id)?.nome ?? `#${missao.usuario_id}`}
+                      Para: {missao.usuario_nomes?.length
+                        ? missao.usuario_nomes.join(', ')
+                        : (missao.usuario_id
+                          ? managementData.alocacoes.find(a => a.usuario_id === missao.usuario_id)?.nome ?? `#${missao.usuario_id}`
+                          : '')}
                     </Text>
                   )}
                   {!!missao.recorrente_id && (
@@ -1256,7 +1260,8 @@ function MissaoCard({
   const [membrosExpanded, setMembrosExpanded] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
 
-  const isIndividual = !!missao.usuario_id;
+  const targetUserIds = missao.usuario_ids?.length ? missao.usuario_ids : (missao.usuario_id ? [missao.usuario_id] : []);
+  const isIndividual = targetUserIds.length > 0;
   const isQualquer = missao.tipo_conclusao === 'QUALQUER';
   const missaoEncerrada = missao.status === 'CONCLUIDA';
   const emExecucao = missao.status === 'EM_EXECUCAO';
@@ -1281,7 +1286,7 @@ function MissaoCard({
       : (!concluida || canUndoAfterDeadline)
   );
   const visibleMembros = isIndividual
-    ? missao.membros.filter((m) => m.usuario_id === missao.usuario_id)
+    ? missao.membros.filter((m) => targetUserIds.includes(m.usuario_id))
     : missao.membros;
   const hasOtherPendingMembers = !isQualquer && visibleMembros.some(
     (m) => m.usuario_id !== currentUserId && m.status_membro !== 'CONCLUIDA',

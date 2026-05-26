@@ -56,10 +56,22 @@ test('validateFireScan accepts only the expected station code', () => {
   assert.equal(
     validateFireScan({
       exercicioStatus: 'ativo',
-      squadStatus: 'em_estacao',
+      squadStatus: 'em_deslocamento',
       expectedStation: station,
       scannedStationCode: 'ST-RB02',
     }),
     null,
+  );
+});
+
+test('validateFireScan blocks a new scan while the station proof is pending', () => {
+  assert.match(
+    validateFireScan({
+      exercicioStatus: 'ativo',
+      squadStatus: 'em_estacao',
+      expectedStation: station,
+      scannedStationCode: 'ST-RB02',
+    }) ?? '',
+    /foto de comprovação/i,
   );
 });

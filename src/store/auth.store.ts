@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { changeLocale } from '@/i18n';
-import { clearSessionArtifacts } from '@/services/sessionCleanup.service';
 
 export type UserRole =
   | 'superadmin'
@@ -13,7 +12,11 @@ export type UserRole =
   | 'legendario'
   | 'admin_fire'
   | 'fire'
-  | 'hakuna';
+  | 'hakuna'
+  | 'hakuna_atestado'
+  | 'hakuna_certificado';
+
+export type FireDocumentReviewType = 'atestado_medico' | 'certificado_curso_teorico_fire';
 
 export interface AuthUser {
   id: number;
@@ -88,7 +91,7 @@ export function resolveRoles(user: AuthUser | null): UserRole[] {
 export function canAccessPeopleArea(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
   return roles.some((role) =>
-    ['superadmin', 'admin', 'civil', 'legendario', 'fire', 'admin_fire', 'hakuna'].includes(role),
+    ['superadmin', 'admin', 'civil', 'legendario', 'fire', 'admin_fire', 'hakuna', 'hakuna_atestado', 'hakuna_certificado'].includes(role),
   );
 }
 
@@ -103,7 +106,34 @@ export function canAccessFire(user: AuthUser | null): boolean {
 
 export function canAccessHakuna(user: AuthUser | null): boolean {
   const roles = resolveRoles(user);
+  return roles.some((role) => ['superadmin', 'hakuna', 'hakuna_atestado', 'hakuna_certificado'].includes(role));
+}
+
+export function canAccessHakunaMedical(user: AuthUser | null): boolean {
+  const roles = resolveRoles(user);
   return roles.some((role) => ['superadmin', 'hakuna'].includes(role));
+}
+
+export function allowedFireDocumentReviewTypes(user: AuthUser | null): FireDocumentReviewType[] {
+  const roles = resolveRoles(user);
+
+  if (roles.some((role) => ['superadmin', 'hakuna'].includes(role))) {
+    return ['atestado_medico', 'certificado_curso_teorico_fire'];
+  }
+
+  const types: FireDocumentReviewType[] = [];
+  if (roles.includes('hakuna_atestado')) {
+    types.push('atestado_medico');
+  }
+  if (roles.includes('hakuna_certificado')) {
+    types.push('certificado_curso_teorico_fire');
+  }
+
+  return types;
+}
+
+export function canManageFireHealthRisk(user: AuthUser | null): boolean {
+  return allowedFireDocumentReviewTypes(user).includes('atestado_medico');
 }
 
 export function canAccessLoja(user: AuthUser | null): boolean {
@@ -158,6 +188,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: async () => {
     set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false });
+    const { clearSessionArtifacts } = await import('@/services/sessionCleanup.service');
     await clearSessionArtifacts();
   },
 

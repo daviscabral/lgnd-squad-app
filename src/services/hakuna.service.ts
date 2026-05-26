@@ -171,6 +171,7 @@ export type FireDocumentReviewListResponse = {
   eventos: FireDocumentReviewEvento[];
   tipos: FireDocumentReviewType[];
   rows: FireDocumentReviewRow[];
+  can_manage_risk?: boolean;
 };
 
 function unwrapApiData<T>(payload: unknown): T {
@@ -243,7 +244,7 @@ export async function fetchFireDocuments(params?: {
 }
 
 export async function fetchFireDocument(id: number, eventoId?: number): Promise<FireDocumentReviewRow> {
-  const { data } = await api.get<{ ok: boolean; data: { documento: FireDocumentReviewRow } }>(
+  const { data } = await api.get<{ ok: boolean; data: { documento: FireDocumentReviewRow; can_manage_risk?: boolean } }>(
     '/hakuna/documento',
     { params: { id, evento_id: eventoId } },
   );

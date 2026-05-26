@@ -15,10 +15,12 @@ import {
   fetchFireDocuments,
   type FireDocumentReviewRow,
   type FireDocumentReviewStatus,
+  type FireDocumentReviewType,
 } from '@/services/hakuna.service';
 import type { HakunaStackParamList } from '@/navigation/HakunaNavigator';
 import { useHakunaStore } from '@/store/hakuna.store';
 import { useNetworkStore } from '@/store/network.store';
+import { allowedFireDocumentReviewTypes, useAuthStore } from '@/store/auth.store';
 
 type Props = NativeStackScreenProps<HakunaStackParamList, 'HakunaDocumentos'>;
 
@@ -33,6 +35,11 @@ const STATUS_LABELS: Record<Exclude<FireDocumentReviewStatus, 'todos'>, string> 
   pendente: 'Pendente',
   valido: 'Válido',
   invalido: 'Inválido',
+};
+
+const TYPE_LABELS: Record<FireDocumentReviewType, string> = {
+  atestado_medico: 'Atestado médico',
+  certificado_curso_teorico_fire: 'Certificado do curso teórico',
 };
 
 function formatCpf(value?: string | null): string {
@@ -81,17 +88,29 @@ function formatMetric(value: string | number | null | undefined, suffix: string)
 }
 
 export function HakunaDocumentosScreen({ navigation }: Props) {
+  const user = useAuthStore((state) => state.user);
+  const allowedTypes = allowedFireDocumentReviewTypes(user);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<FireDocumentReviewStatus>('pendente');
+  const [selectedType, setSelectedType] = useState<FireDocumentReviewType | 'todos'>(
+    allowedTypes.length === 1 ? allowedTypes[0] : 'todos',
+  );
   const selectedEventoId = useHakunaStore((state) => state.selectedEventoId);
   const isOffline = useNetworkStore((state) => state.isOffline);
   const hasSelectedEvento = selectedEventoId > 0;
 
+  React.useEffect(() => {
+    if (allowedTypes.length === 1 && selectedType !== allowedTypes[0]) {
+      setSelectedType(allowedTypes[0]);
+    }
+  }, [allowedTypes, selectedType]);
+
   const documentsQuery = useQuery({
-    queryKey: ['hakuna', 'documentos', selectedEventoId, status, search],
+    queryKey: ['hakuna', 'documentos', selectedEventoId, status, selectedType, search],
     queryFn: () => fetchFireDocuments({
       evento_id: selectedEventoId,
       status,
+      tipo: selectedType,
       q: search.trim() || undefined,
     }),
     enabled: hasSelectedEvento,
@@ -146,6 +165,34 @@ export function HakunaDocumentosScreen({ navigation }: Props) {
               </TouchableOpacity>
             ))}
           </View>
+          {allowedTypes.length > 1 ? (
+            <View style={styles.typeSection}>
+              <Text style={styles.filterLabel}>Documento</Text>
+              <View style={styles.chipsRow}>
+                <TouchableOpacity
+                  style={[styles.chip, selectedType === 'todos' && styles.chipActive]}
+                  onPress={() => setSelectedType('todos')}
+                  disabled={!hasSelectedEvento}
+                >
+                  <Text style={[styles.chipText, selectedType === 'todos' && styles.chipTextActive]}>
+                    Todos
+                  </Text>
+                </TouchableOpacity>
+                {allowedTypes.map((type) => (
+                  <TouchableOpacity
+                    key={type}
+                    style={[styles.chip, selectedType === type && styles.chipActive]}
+                    onPress={() => setSelectedType(type)}
+                    disabled={!hasSelectedEvento}
+                  >
+                    <Text style={[styles.chipText, selectedType === type && styles.chipTextActive]}>
+                      {TYPE_LABELS[type]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </Card>
 
         {!hasSelectedEvento ? (
@@ -184,7 +231,7 @@ export function HakunaDocumentosScreen({ navigation }: Props) {
           const nome = row.nome?.trim() || 'Sem nome';
           const email = row.email?.trim() || 'Sem e-mail';
           const numeroLegendario = row.numero_legendario?.trim() || '';
-          const docTypeLabel = row.tipo === 'atestado_medico' ? 'Atestado médico' : 'Certificado do curso teórico';
+          const docTypeLabel = TYPE_LABELS[row.tipo];
           return (
             <TouchableOpacity
               key={row.id}
@@ -249,6 +296,8 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md },
   title: { color: colors.text.primary, fontSize: 22, fontWeight: '700', marginBottom: spacing.xs },
   subtitle: { color: colors.text.secondary, fontSize: 14, marginBottom: spacing.md },
+  filterLabel: { color: colors.text.secondary, fontSize: 12, fontWeight: '600', marginTop: spacing.md, marginBottom: spacing.xs },
+  typeSection: { marginTop: spacing.xs },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   chip: {
     borderRadius: 999,

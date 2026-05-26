@@ -24,6 +24,8 @@ const en_US = {
   'role.admin_fire': 'Admin FIRE',
   'role.gestor_pedidos': 'Order Manager',
   'role.hakuna': 'Hakuna',
+  'role.hakuna_atestado': 'Hakuna Medical',
+  'role.hakuna_certificado': 'Hakuna Certificate',
   'role.portaria': 'Gate',
   'role.fire': 'FIRE',
   'role.civil': 'Civil',
@@ -36,7 +38,7 @@ const en_US = {
 
   // ── Login ────────────────────────────────────────────────────────────────
   'login.cpf_email_label': 'CPF, email, legendary number or document',
-  'login.cpf_email_placeholder': '000.000.000-00, LG-123, you@email.com or document number',
+  'login.cpf_email_placeholder': '000.000.000-00, 123, you@email.com or document number',
   'login.password_label': 'Password',
   'login.submit': 'LOGIN',
   'login.forgot': 'Forgot my password',
@@ -104,6 +106,7 @@ const en_US = {
   'register_civil.error_document_type_required': 'Select the document type.',
   'register_civil.error_document_number_required': 'Enter the document number.',
   'register_civil.error_legendary_number_required': 'Enter your legendary number.',
+  'register_civil.error_squad_number_must_differ': 'The squad number cannot match the legendary number.',
 
   // ── Document types ───────────────────────────────────────────────────────
   'document_type.rg': 'RG',
@@ -204,6 +207,7 @@ const en_US = {
   'profile.saved_message': 'Your data has been saved.',
   'profile.error_save': 'Save error',
   'profile.error_save_generic': 'Could not save profile.',
+  'profile.legendary_squad_numbers_must_differ': 'The squad number cannot match the legendary number.',
   'profile.password_invalid': 'Invalid password',
   'profile.password_min_length': 'Password must be at least 6 characters.',
   'profile.passwords_mismatch': 'Passwords do not match.',

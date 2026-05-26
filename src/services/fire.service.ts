@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, postMultipart } from './api';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -24,6 +24,9 @@ export interface FirePassage {
   station_nome?: string;
   station_code?: string;
   gps_distance_m: string | null;
+  prova_path?: string | null;
+  prova_uploaded_at?: string | null;
+  prova_uploaded_by_usuario?: number | null;
 }
 
 export interface FireSquad {
@@ -67,7 +70,7 @@ export interface FireExercicioData {
 }
 
 export interface FireScanResult {
-  event:         'checkin' | 'checkout' | 'troca_estacao';
+  event:         'checkin' | 'checkout' | 'troca_estacao' | 'proof_uploaded';
   elapsed_sec:   number | null;
   squad_status:  FireSquad['status'];
   station_nome:  string;
@@ -170,6 +173,22 @@ export const fireService = {
       scan_lat:     lat,
       scan_lng:     lng,
     });
+    return data.data;
+  },
+
+  async uploadProof(params: { uri: string; name: string; mimeType?: string }): Promise<FireScanResult> {
+    const formData = new FormData();
+    formData.append('prova', {
+      uri: params.uri,
+      name: params.name,
+      type: params.mimeType ?? 'image/jpeg',
+    } as any);
+
+    const data = await postMultipart<{ ok: boolean; data: FireScanResult }>(
+      '/fire/prova',
+      formData,
+      { timeoutMs: 60_000 },
+    );
     return data.data;
   },
 

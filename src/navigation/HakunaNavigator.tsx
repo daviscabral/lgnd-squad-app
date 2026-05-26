@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { colors } from '@/theme/colors';
 import { initHakunaStore } from '@/store/hakuna.store';
+import { canAccessHakunaMedical, useAuthStore } from '@/store/auth.store';
 import { HakunaSyncScreen } from '@/screens/hakuna/HakunaSyncScreen';
 import { HakunaListScreen } from '@/screens/hakuna/HakunaListScreen';
 import { HakunaScanScreen } from '@/screens/hakuna/HakunaScanScreen';
@@ -35,26 +36,22 @@ const screenOptions = {
 };
 
 export function HakunaNavigator() {
+  const user = useAuthStore((state) => state.user);
+  const hasHakunaMedical = canAccessHakunaMedical(user);
+
   useEffect(() => {
     initHakunaStore();
   }, []);
 
   return (
-    <Stack.Navigator screenOptions={screenOptions}>
+    <Stack.Navigator
+      screenOptions={screenOptions}
+      initialRouteName="HakunaSync"
+    >
       <Stack.Screen
         name="HakunaSync"
         component={HakunaSyncScreen}
         options={{ title: 'Hakuna · FIRE', headerShown: false }}
-      />
-      <Stack.Screen
-        name="HakunaList"
-        component={HakunaListScreen}
-        options={{ title: 'Prontuários' }}
-      />
-      <Stack.Screen
-        name="HakunaScan"
-        component={HakunaScanScreen}
-        options={{ title: 'Escanear Pulseira', headerTransparent: true, headerTitle: '' }}
       />
       <Stack.Screen
         name="HakunaDocumentos"
@@ -66,21 +63,35 @@ export function HakunaNavigator() {
         component={HakunaDocumentoReviewScreen}
         options={{ title: 'Revisar documento' }}
       />
-      <Stack.Screen
-        name="HakunaProntuario"
-        component={HakunaProntuarioScreen}
-        options={{ title: 'Prontuário' }}
-      />
-      <Stack.Screen
-        name="HakunaAtendimento"
-        component={HakunaAtendimentoScreen}
-        options={{ title: 'Registrar Atendimento' }}
-      />
-      <Stack.Screen
-        name="HakunaCreateProntuario"
-        component={HakunaCreateProntuarioScreen}
-        options={{ title: 'Criar Prontuário' }}
-      />
+      {hasHakunaMedical ? (
+        <>
+          <Stack.Screen
+            name="HakunaList"
+            component={HakunaListScreen}
+            options={{ title: 'Prontuários' }}
+          />
+          <Stack.Screen
+            name="HakunaScan"
+            component={HakunaScanScreen}
+            options={{ title: 'Escanear Pulseira', headerTransparent: true, headerTitle: '' }}
+          />
+          <Stack.Screen
+            name="HakunaProntuario"
+            component={HakunaProntuarioScreen}
+            options={{ title: 'Prontuário' }}
+          />
+          <Stack.Screen
+            name="HakunaAtendimento"
+            component={HakunaAtendimentoScreen}
+            options={{ title: 'Registrar Atendimento' }}
+          />
+          <Stack.Screen
+            name="HakunaCreateProntuario"
+            component={HakunaCreateProntuarioScreen}
+            options={{ title: 'Criar Prontuário' }}
+          />
+        </>
+      ) : null}
     </Stack.Navigator>
   );
 }

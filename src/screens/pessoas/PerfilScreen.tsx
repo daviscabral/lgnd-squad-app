@@ -32,6 +32,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
 import { maskCpf } from '@/utils/maskCpf';
+import { composePhone, formatPhoneNumber, parsePhone, PHONE_COUNTRIES, PhoneCountryCode } from '@/utils/phone';
 import { requiresCpfForProfile } from '@/utils/profileRequirements';
 import { useNetworkStore } from '@/store/network.store';
 
@@ -41,18 +42,22 @@ const ROLE_KEYS: Record<string, string> = {
   admin_fire: 'role.admin_fire',
   gestor_pedidos: 'role.gestor_pedidos',
   hakuna: 'role.hakuna',
+  hakuna_atestado: 'role.hakuna_atestado',
+  hakuna_certificado: 'role.hakuna_certificado',
   portaria: 'role.portaria',
   fire: 'role.fire',
   civil: 'role.civil',
   legendario: 'role.legendario',
 };
 
-const ROLE_PRIORITY = ['admin', 'admin_coordenador', 'gestor_pedidos', 'admin_fire', 'hakuna', 'portaria', 'fire', 'legendario', 'civil'] as const;
+const ROLE_PRIORITY = ['admin', 'admin_coordenador', 'gestor_pedidos', 'admin_fire', 'hakuna', 'hakuna_atestado', 'hakuna_certificado', 'portaria', 'fire', 'legendario', 'civil'] as const;
 
 type EditableProfile = {
   nome: string;
   email: string;
   telefone: string;
+  telefone_country: PhoneCountryCode;
+  telefone_dial_code: string;
   data_nascimento: string;
   cpf: string;
   documento_tipo: string;
@@ -80,6 +85,8 @@ type EditableProfile = {
   medicacao_continua_detalhe: string;
   contato_emerg_nome: string;
   contato_emerg_tel: string;
+  contato_emerg_tel_country: PhoneCountryCode;
+  contato_emerg_tel_dial_code: string;
   contato_emerg_parentesco: string;
   idioma: string;
 };
@@ -103,10 +110,14 @@ function initials(nome: string): string {
 }
 
 function buildFormState(participant: NonNullable<ReturnType<typeof useParticipantProfile>['participant']>): EditableProfile {
+  const telefone = parsePhone(participant.telefone ?? '');
+  const emergencia = parsePhone(participant.contato_emerg_tel ?? '');
   return {
     nome: participant.nome ?? '',
     email: participant.email ?? '',
-    telefone: participant.telefone ?? '',
+    telefone: formatPhoneNumber(telefone.number, telefone.country),
+    telefone_country: telefone.country,
+    telefone_dial_code: telefone.dialCode,
     data_nascimento: participant.data_nascimento ?? '',
     cpf: participant.cpf ?? '',
     documento_tipo: participant.documento_tipo ?? '',
@@ -133,7 +144,9 @@ function buildFormState(participant: NonNullable<ReturnType<typeof useParticipan
     medicacao_continua: Boolean(participant.medicacao_continua),
     medicacao_continua_detalhe: participant.medicacao_continua_detalhe ?? '',
     contato_emerg_nome: participant.contato_emerg_nome ?? '',
-    contato_emerg_tel: participant.contato_emerg_tel ?? '',
+    contato_emerg_tel: formatPhoneNumber(emergencia.number, emergencia.country),
+    contato_emerg_tel_country: emergencia.country,
+    contato_emerg_tel_dial_code: emergencia.dialCode,
     contato_emerg_parentesco: participant.contato_emerg_parentesco ?? '',
     idioma: participant.idioma ?? '',
   };
@@ -276,7 +289,39 @@ export function PerfilScreen() {
     if (field === 'numero_legendario' || field === 'numero_squad') {
       value = value.replace(/\D+/g, '');
     }
+    if (field === 'telefone') {
+      setForm((current) => (current ? { ...current, telefone: formatPhoneNumber(value, current.telefone_country) } : current));
+      return;
+    }
+    if (field === 'contato_emerg_tel') {
+      setForm((current) => (current ? { ...current, contato_emerg_tel: formatPhoneNumber(value, current.contato_emerg_tel_country) } : current));
+      return;
+    }
     setForm((current) => (current ? { ...current, [field]: value } : current));
+  };
+
+  const handleSelectPhoneCountry = (field: 'telefone_country' | 'contato_emerg_tel_country', dialField: 'telefone_dial_code' | 'contato_emerg_tel_dial_code', numberField: 'telefone' | 'contato_emerg_tel') => {
+    Alert.alert(
+      'País',
+      undefined,
+      [
+        ...PHONE_COUNTRIES.map((option) => ({
+          text: option.label,
+          onPress: () =>
+            setForm((current) => {
+              if (!current) return current;
+              const currentValue = current[numberField] ?? '';
+              return {
+                ...current,
+                [field]: option.code,
+                [dialField]: option.dialCode,
+                [numberField]: formatPhoneNumber(currentValue, option.code),
+              };
+            }),
+        })),
+        { text: t('common.cancel'), style: 'cancel' as const },
+      ],
+    );
   };
 
   const handleToggle = (field: 'comorbidades' | 'cirurgias' | 'medicacao_continua') => {
@@ -333,7 +378,6 @@ export function PerfilScreen() {
           mediaTypes: ['images'],
           quality: 0.85,
           allowsEditing: false,
-          copyToCacheDirectory: true,
         });
         if (result.canceled || !result.assets?.[0]) return;
         const asset = result.assets[0];
@@ -374,11 +418,33 @@ export function PerfilScreen() {
       Alert.alert(t('profile.password_invalid'), t('profile.passwords_mismatch'));
       return;
     }
+    if (
+      isLegendario
+      && form.numero_legendario.trim() !== ''
+      && form.numero_squad.trim() !== ''
+      && form.numero_legendario.trim() === form.numero_squad.trim()
+    ) {
+      Alert.alert(t('profile.error_save'), t('profile.legendary_squad_numbers_must_differ'));
+      return;
+    }
 
     setSaving(true);
     try {
       const normalizedForm = shouldRequireCpf ? form : { ...form, cpf: '' };
-      const payload = senha !== '' ? { ...normalizedForm, senha, senha_confirmacao: senhaConfirmacao } : normalizedForm;
+      const payloadBase = {
+        ...normalizedForm,
+        telefone: composePhone({
+          country: normalizedForm.telefone_country,
+          dialCode: normalizedForm.telefone_dial_code,
+          number: normalizedForm.telefone,
+        }),
+        contato_emerg_tel: composePhone({
+          country: normalizedForm.contato_emerg_tel_country,
+          dialCode: normalizedForm.contato_emerg_tel_dial_code,
+          number: normalizedForm.contato_emerg_tel,
+        }),
+      };
+      const payload = senha !== '' ? { ...payloadBase, senha, senha_confirmacao: senhaConfirmacao } : payloadBase;
       const updated = await meService.saveProfile(payload);
       if (form.idioma) changeLocale(form.idioma);
       await syncUser(updated);
@@ -411,7 +477,6 @@ export function PerfilScreen() {
           mediaTypes: ['images'],
           quality: 0.9,
           allowsEditing: false,
-          copyToCacheDirectory: true,
         });
         if (result.canceled || !result.assets?.[0]) return;
         const asset = result.assets[0];
@@ -534,6 +599,13 @@ export function PerfilScreen() {
         <Text style={styles.sectionLabel}>{t('profile.section_basic')}</Text>
         <Input label={t('profile.field_name')} value={form.nome} onChangeText={(value) => handleChange('nome', value)} />
         <Input label={t('profile.field_email')} value={form.email} onChangeText={(value) => handleChange('email', value)} autoCapitalize="none" keyboardType="email-address" />
+        <View style={styles.inlineRow}>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => handleSelectPhoneCountry('telefone_country', 'telefone_dial_code', 'telefone')} style={[styles.selectField, styles.phoneCountryField]}>
+            <Text style={styles.selectLabel}>{t('profile.field_country')}</Text>
+            <Text style={styles.selectValue}>{PHONE_COUNTRIES.find((item) => item.code === form.telefone_country)?.label ?? form.telefone_country}</Text>
+          </TouchableOpacity>
+          <Input label="DDI" value={form.telefone_dial_code} onChangeText={(value) => handleChange('telefone_dial_code', value.replace(/\D+/g, ''))} containerStyle={styles.phoneDialField} keyboardType="number-pad" />
+        </View>
         <Input label={t('profile.field_phone')} value={form.telefone} onChangeText={(value) => handleChange('telefone', value)} keyboardType="phone-pad" />
         <Input label={t('profile.field_birthdate')} value={form.data_nascimento} onChangeText={(value) => handleChange('data_nascimento', value)} placeholder="AAAA-MM-DD" />
         <Input label={t('profile.field_profession')} value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
@@ -552,8 +624,8 @@ export function PerfilScreen() {
                 <Input label={t('profile.field_document_number')} value={form.documento_numero} onChangeText={(value) => handleChange('documento_numero', value)} />
               </>
             )}
-            <Input label={t('profile.field_legendary_number')} value={form.numero_legendario} onChangeText={(value) => handleChange('numero_legendario', value)} />
-            <Input label={t('profile.field_squad_number')} value={form.numero_squad} onChangeText={(value) => handleChange('numero_squad', value)} />
+            <Input label={t('profile.field_legendary_number')} value={form.numero_legendario} onChangeText={(value) => handleChange('numero_legendario', value)} keyboardType="number-pad" />
+            <Input label={t('profile.field_squad_number')} value={form.numero_squad} onChangeText={(value) => handleChange('numero_squad', value)} keyboardType="number-pad" />
           </>
         )}
       </Card>
@@ -578,6 +650,13 @@ export function PerfilScreen() {
       <Card style={styles.infoCard}>
         <Text style={styles.sectionLabel}>{t('profile.section_health')}</Text>
         <Input label={t('profile.field_emergency_contact')} value={form.contato_emerg_nome} onChangeText={(value) => handleChange('contato_emerg_nome', value)} />
+        <View style={styles.inlineRow}>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => handleSelectPhoneCountry('contato_emerg_tel_country', 'contato_emerg_tel_dial_code', 'contato_emerg_tel')} style={[styles.selectField, styles.phoneCountryField]}>
+            <Text style={styles.selectLabel}>{t('profile.field_country')}</Text>
+            <Text style={styles.selectValue}>{PHONE_COUNTRIES.find((item) => item.code === form.contato_emerg_tel_country)?.label ?? form.contato_emerg_tel_country}</Text>
+          </TouchableOpacity>
+          <Input label="DDI" value={form.contato_emerg_tel_dial_code} onChangeText={(value) => handleChange('contato_emerg_tel_dial_code', value.replace(/\D+/g, ''))} containerStyle={styles.phoneDialField} keyboardType="number-pad" />
+        </View>
         <Input label={t('profile.field_emergency_phone')} value={form.contato_emerg_tel} onChangeText={(value) => handleChange('contato_emerg_tel', value)} keyboardType="phone-pad" />
         <Input label={t('profile.field_relationship')} value={form.contato_emerg_parentesco} onChangeText={(value) => handleChange('contato_emerg_parentesco', value)} />
         <Input label={t('profile.field_allergies')} value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
@@ -795,6 +874,12 @@ const styles = StyleSheet.create({
   },
   inlineField: {
     flex: 1,
+  },
+  phoneCountryField: {
+    flex: 1.35,
+  },
+  phoneDialField: {
+    width: 104,
   },
   inlineFieldSmall: {
     width: 96,

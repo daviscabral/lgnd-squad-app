@@ -16,6 +16,16 @@ interface CheckinCache {
   eventoId: number;
   estado: 'IN' | 'OUT';
   funcao: CheckinFuncao | null;
+  savedAt: string;
+}
+
+function brasiliaDayStamp(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
 
 interface EventoState {
@@ -55,7 +65,12 @@ export const useEventoStore = create<EventoState>((set) => ({
   setEventosDisponiveis: (eventos) => set({ eventosDisponiveis: eventos }),
 
   setCheckinCache: async ({ eventoId, estado, funcao }) => {
-    await SecureStore.setItemAsync('checkin_cache', JSON.stringify({ eventoId, estado, funcao }));
+    await SecureStore.setItemAsync('checkin_cache', JSON.stringify({
+      eventoId,
+      estado,
+      funcao,
+      savedAt: brasiliaDayStamp(),
+    }));
     set({ checkinEstadoCache: estado, checkinFuncaoCache: funcao });
   },
 
@@ -75,9 +90,11 @@ export const useEventoStore = create<EventoState>((set) => ({
       if (cacheRaw) {
         try {
           const cache = JSON.parse(cacheRaw) as Partial<CheckinCache>;
-          if (cache.eventoId === preferredEventoId) {
+          if (cache.eventoId === preferredEventoId && cache.savedAt === brasiliaDayStamp()) {
             checkinEstadoCache = cache.estado === 'IN' || cache.estado === 'OUT' ? cache.estado : null;
             checkinFuncaoCache = cache.funcao === 'participante' || cache.funcao === 'servidor' ? cache.funcao : null;
+          } else {
+            await SecureStore.deleteItemAsync('checkin_cache');
           }
         } catch {}
       }
