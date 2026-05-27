@@ -104,6 +104,20 @@ export async function postMultipart<T>(
           const { data } = await axios.post(`${API_URL}/auth/refresh`, { refresh_token: refreshToken });
           const newToken: string = data.data.access_token;
           await SecureStore.setItemAsync('access_token', newToken);
+
+          if (data.data.roles) {
+            const currentUser = useAuthStore.getState().user;
+            if (currentUser) {
+              const updatedUser = {
+                ...currentUser,
+                role: data.data.role ?? currentUser.role,
+                roles: data.data.roles,
+              };
+              await SecureStore.setItemAsync('auth_user', JSON.stringify(updatedUser));
+              useAuthStore.setState({ user: updatedUser });
+            }
+          }
+
           token = newToken;
           ({ ok, status, parsed } = await doFetchMultipart(path, formData, token, controller.signal));
         } catch {
@@ -210,6 +224,22 @@ api.interceptors.response.use(
       const newAccessToken: string = data.data.access_token;
 
       await SecureStore.setItemAsync('access_token', newAccessToken);
+
+      // Sync user roles in store so role-gated UI (e.g. FIRE tab) updates
+      // without requiring a full re-login.
+      if (data.data.roles) {
+        const currentUser = useAuthStore.getState().user;
+        if (currentUser) {
+          const updatedUser = {
+            ...currentUser,
+            role: data.data.role ?? currentUser.role,
+            roles: data.data.roles,
+          };
+          await SecureStore.setItemAsync('auth_user', JSON.stringify(updatedUser));
+          useAuthStore.setState({ user: updatedUser });
+        }
+      }
+
       processQueue(null, newAccessToken);
 
       originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;

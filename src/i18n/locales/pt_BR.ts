@@ -283,6 +283,8 @@ const pt_BR = {
   'checkin.error.fire_funcao_required': 'Informe se você é participante ou servidor para registrar o check-in no evento FIRE.',
   'checkin.error.fire_assignment_required_title': 'Check-in FIRE bloqueado',
   'checkin.error.fire_assignment_required': 'Você não está inscrito no evento. Favor entrar em contato com a coordenação.',
+  'checkin.error.fire_fora_da_janela_title': 'Fora da janela de check-in',
+  'checkin.error.fire_fora_da_janela': 'O check-in de participantes é liberado 24h antes do início do evento.',
   'checkin.error.fire_servidor_sem_numero_title': 'Check-in como servidor bloqueado',
 
   // ── Check-in UI controls ─────────────────────────────────────────────────

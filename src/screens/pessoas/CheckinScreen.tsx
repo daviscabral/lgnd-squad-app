@@ -63,6 +63,7 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     CHECKIN_FIRE_NO_MANUAL_OUT: ['checkin.error.fire_no_manual_out_title', 'checkin.error.fire_no_manual_out'],
     CHECKIN_FIRE_FUNCAO_REQUIRED: ['checkin.error.fire_funcao_required_title', 'checkin.error.fire_funcao_required'],
     CHECKIN_FIRE_ASSIGNMENT_REQUIRED: ['checkin.error.fire_assignment_required_title', 'checkin.error.fire_assignment_required'],
+    CHECKIN_FIRE_FORA_DA_JANELA: ['checkin.error.fire_fora_da_janela_title', 'checkin.error.fire_fora_da_janela'],
   };
 
   if (code && codeMap[code]) {
@@ -141,10 +142,14 @@ export function CheckinScreen() {
       let gpsCidade: string | undefined;
       let gpsEstado: string | undefined;
 
+      // FIRE events: server skips location validation for participante in the 24h window
+      // and for servidor always — so client-side GPS errors must not block them.
+      const skipClientLocationErrors = isAdmin || isFire;
+
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
-          if (!isAdmin) {
+          if (!skipClientLocationErrors) {
             throw new Error(t('checkin.location_required'));
           }
 
@@ -168,11 +173,11 @@ export function CheckinScreen() {
         gpsCidade = geo?.city ?? geo?.district ?? geo?.subregion ?? undefined;
         gpsEstado = geo?.region ?? undefined;
 
-        if (!gpsCidade && !isAdmin) {
+        if (!gpsCidade && !skipClientLocationErrors) {
           throw new Error(t('checkin.city_unavailable'));
         }
       } catch (error: any) {
-        if (!isAdmin) {
+        if (!skipClientLocationErrors) {
           throw new Error(error?.message ?? t('checkin.location_error'));
         }
       }
@@ -284,7 +289,9 @@ export function CheckinScreen() {
           <Card>
             <Text style={styles.toggleLabel}>{t('checkin.fire_role_label')}</Text>
             <View style={styles.toggleRow}>
-              {fireAllowedFuncao === 'participante' ? (
+              {estadoLoading ? (
+                <Text style={styles.toggleHint}>{t('checkin.checking')}</Text>
+              ) : fireAllowedFuncao === 'participante' ? (
                 <Button
                   label={t('checkin.role_participant')}
                   variant="primary"

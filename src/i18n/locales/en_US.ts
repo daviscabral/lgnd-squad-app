@@ -283,6 +283,8 @@ const en_US = {
   'checkin.error.fire_funcao_required': 'Indicate whether you are a participant or server to register check-in for the FIRE event.',
   'checkin.error.fire_assignment_required_title': 'FIRE check-in blocked',
   'checkin.error.fire_assignment_required': 'Only assigned Legendarios can check in to this FIRE event.',
+  'checkin.error.fire_fora_da_janela_title': 'Outside check-in window',
+  'checkin.error.fire_fora_da_janela': 'Participant check-in opens 24 hours before the event starts.',
   'checkin.error.fire_servidor_sem_numero_title': 'Server check-in blocked',
 
   // ── Check-in UI controls ─────────────────────────────────────────────────
