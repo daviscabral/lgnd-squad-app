@@ -12,6 +12,7 @@ const station = {
   lat: null,
   lng: null,
   gps_radius_m: 0,
+  exige_foto_prova: 1,
   sort_order: 1,
   ex_order: 1,
 } satisfies FireStation;

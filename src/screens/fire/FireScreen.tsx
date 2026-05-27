@@ -120,6 +120,7 @@ export function FireScreen() {
     if (screenMode.mode === 'result') {
       queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
       if (screenMode.result.event === 'checkin') {
+        // Aguarda envio da foto antes de dispensar
         return undefined;
       }
       const t = setTimeout(dismissResult, 8000);
@@ -483,43 +484,90 @@ export function FireScreen() {
       return;
     }
 
-    const locationPermission = await Location.requestForegroundPermissionsAsync();
-    if (!locationPermission.granted) {
-      Alert.alert('Localização necessária', 'Permita o acesso à localização para enviar a foto de comprovação.');
-      return;
-    }
-
-    let location: Location.LocationObject;
     try {
-      location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    } catch {
-      Alert.alert('Localização indisponível', 'Não foi possível obter sua localização atual. Verifique o GPS e tente novamente.');
+      const locationPermission = await Location.requestForegroundPermissionsAsync();
+      if (!locationPermission.granted) {
+        Alert.alert('Localização necessária', 'Permita o acesso à localização para enviar a foto de comprovação.');
+        return;
+      }
+
+      let location: Location.LocationObject;
+      try {
+        location = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+          timeInterval: 10_000,
+        });
+      } catch {
+        Alert.alert('Localização indisponível', 'Não foi possível obter sua localização atual. Verifique o GPS e tente novamente.');
+        return;
+      }
+
+      const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Câmera necessária', 'Permita o acesso à câmera para registrar a foto de comprovação.');
+        return;
+      }
+
+      const pickerResult = await ImagePicker.launchCameraAsync({
+        cameraType: ImagePicker.CameraType.back,
+        mediaTypes: ['images'],
+        quality: 0.7,
+        allowsEditing: false,
+      });
+
+      if (pickerResult.canceled || !pickerResult.assets?.[0]?.uri) {
+        return;
+      }
+
+      proofMutation.mutate({
+        uri: pickerResult.assets[0].uri,
+        stationCode,
+        lat: location.coords.latitude,
+        lng: location.coords.longitude,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro desconhecido ao abrir câmera.';
+      Alert.alert('Erro', msg);
+    }
+  }, [proofMutation]);
+
+  // Simulador: seleciona da galeria em vez de abrir câmera; GPS cai para 0,0 se indisponível
+  const simulateProof = useCallback(async (stationCode: string) => {
+    if (!stationCode || proofMutation.isPending) {
       return;
     }
 
-    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permissionResult.granted) {
-      Alert.alert('Câmera necessária', 'Permita o acesso à câmera para registrar a foto de comprovação.');
-      return;
+    try {
+      let lat = 0;
+      let lng = 0;
+      try {
+        await Location.requestForegroundPermissionsAsync();
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        lat = loc.coords.latitude;
+        lng = loc.coords.longitude;
+      } catch {
+        // GPS indisponível no simulador — usa coordenadas neutras
+      }
+
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.5,
+      });
+
+      if (pickerResult.canceled || !pickerResult.assets?.[0]?.uri) {
+        return;
+      }
+
+      proofMutation.mutate({
+        uri: pickerResult.assets[0].uri,
+        stationCode,
+        lat,
+        lng,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro na simulação de prova.';
+      Alert.alert('Simulação', msg);
     }
-
-    const pickerResult = await ImagePicker.launchCameraAsync({
-      cameraType: ImagePicker.CameraType.back,
-      mediaTypes: ['images'],
-      quality: 0.7,
-      allowsEditing: false,
-    });
-
-    if (pickerResult.canceled || !pickerResult.assets?.[0]?.uri) {
-      return;
-    }
-
-    proofMutation.mutate({
-      uri: pickerResult.assets[0].uri,
-      stationCode,
-      lat: location.coords.latitude,
-      lng: location.coords.longitude,
-    });
   }, [proofMutation]);
 
   const renderFireTabState = (
@@ -641,11 +689,11 @@ export function FireScreen() {
               <View style={styles.scanFrame} />
               <TouchableOpacity
                 onLongPress={() => nextStation && handleBarCode({ data: nextStation.code })}
-                delayLongPress={1500}
+                delayLongPress={5000}
               >
                 <Text style={styles.scanHint}>Aponte para o QR code da estação</Text>
               </TouchableOpacity>
-              {nextStation && (
+              {(open_passage ?? nextStation) && (
                 <View style={styles.currentStationBadge}>
                   <MaterialCommunityIcons
                     name={open_passage ? 'map-marker' : 'flag-checkered'}
@@ -653,7 +701,9 @@ export function FireScreen() {
                     color={open_passage ? colors.status.standby : colors.brand.primary}
                   />
                   <Text style={styles.currentStationText}>
-                    {open_passage ? 'Em:' : 'Próxima:'} {nextStation.nome}
+                    {open_passage
+                      ? `Em: ${open_passage.station_nome ?? `#${open_passage.station_id}`}`
+                      : `Próxima: ${nextStation!.nome}`}
                   </Text>
                 </View>
               )}
@@ -670,27 +720,30 @@ export function FireScreen() {
     const { result } = screenMode;
     const isFinished = result.squad_status === 'finalizado';
     const iconName =
-      isFinished            ? 'trophy'          :
-      result.event === 'proof_uploaded' ? 'camera-check-outline' :
-      result.event === 'checkin'     ? 'map-marker-check' :
-      result.event === 'checkout'    ? 'map-marker-remove-outline' :
+      isFinished                           ? 'trophy'                  :
+      result.event === 'proof_uploaded'    ? 'file-check-outline'      :
+      result.event === 'checkin'           ? 'map-marker-check'        :
+      result.event === 'checkin_sem_prova' ? 'map-marker-check'        :
+      result.event === 'checkout'          ? 'map-marker-remove-outline' :
       'map-marker-path';
     const iconColor =
-      isFinished            ? '#FFD700'              :
-      result.event === 'proof_uploaded' ? colors.status.active :
-      result.event === 'checkin'     ? colors.status.active  :
-      result.event === 'checkout'    ? colors.status.standby :
+      isFinished                           ? '#FFD700'              :
+      result.event === 'proof_uploaded'    ? colors.status.active  :
+      result.event === 'checkin'           ? colors.status.active  :
+      result.event === 'checkin_sem_prova' ? colors.status.active  :
+      result.event === 'checkout'          ? colors.status.standby :
       '#4FC3F7';
     const eventLabel =
-      isFinished            ? 'EXERCÍCIO CONCLUÍDO!'  :
-      result.event === 'proof_uploaded' ? 'PROVA ENVIADA' :
-      result.event === 'checkin'     ? 'ENTRADA REGISTRADA'    :
-      result.event === 'checkout'    ? 'SAÍDA REGISTRADA'      :
+      isFinished                           ? 'EXERCÍCIO CONCLUÍDO!'  :
+      result.event === 'proof_uploaded'    ? 'PROVA ENVIADA'         :
+      result.event === 'checkin'           ? 'ENTRADA REGISTRADA'    :
+      result.event === 'checkin_sem_prova' ? 'ENTRADA REGISTRADA'    :
+      result.event === 'checkout'          ? 'SAÍDA REGISTRADA'      :
       'TRANSFERIDO';
 
-    // After checkout/troca, show next station so the squad knows where to go
+    // After checkout/troca/checkin_sem_prova, show next station so the squad knows where to go
     const showNextStation = !isFinished &&
-      (result.event === 'checkout' || result.event === 'troca_estacao') &&
+      (result.event === 'checkout' || result.event === 'troca_estacao' || result.event === 'checkin_sem_prova') &&
       nextStation !== null;
 
     return (
@@ -733,8 +786,16 @@ export function FireScreen() {
             size="lg"
             fullWidth
             onPress={() => captureAndUploadProof(result.station_code)}
+            onLongPress={() => simulateProof(result.station_code)}
+            delayLongPress={5000}
             disabled={proofMutation.isPending}
           />
+        )}
+
+        {result.event === 'checkin_sem_prova' && !isFinished && (
+          <Text style={styles.emptyText}>
+            Estação concluída. Siga para a próxima missão.
+          </Text>
         )}
 
         <TouchableOpacity style={styles.resultContinueBtn} onPress={dismissResult} activeOpacity={0.8}>
@@ -881,12 +942,14 @@ export function FireScreen() {
               variant="primary"
               fullWidth
               onPress={() => open_passage?.station_code && captureAndUploadProof(open_passage.station_code)}
+              onLongPress={() => open_passage?.station_code && simulateProof(open_passage.station_code)}
+              delayLongPress={5000}
               disabled={proofMutation.isPending}
             />
           </Card>
         )}
 
-        {nextStation && (
+        {nextStation && !hasPendingProof && (
           <NextStationMapCard
             station={nextStation}
             userLat={userLocation?.lat}
@@ -913,11 +976,13 @@ export function FireScreen() {
               color={nextStation === null || squadData.status === 'finalizado' ? '#FFD700' : colors.text.muted}
             />
             <Text style={styles.finishedText}>
-              {nextStation === null || squadData.status === 'finalizado'
+              {squadData.status === 'finalizado'
                 ? 'Exercício concluído!'
                 : hasPendingProof
                   ? 'A próxima estação será liberada após o envio da foto da prova.'
-                  : 'O exercício FIRE não está mais aceitando scans.'}
+                  : nextStation === null
+                    ? 'Exercício concluído!'
+                    : 'O exercício FIRE não está mais aceitando scans.'}
             </Text>
           </View>
         )}

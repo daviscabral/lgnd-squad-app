@@ -10,6 +10,7 @@ export interface FireStation {
   lat: string | null;
   lng: string | null;
   gps_radius_m: number;
+  exige_foto_prova: number;
   sort_order: number;
   ex_order: number;
 }
@@ -70,7 +71,7 @@ export interface FireExercicioData {
 }
 
 export interface FireScanResult {
-  event:         'checkin' | 'checkout' | 'troca_estacao' | 'proof_uploaded';
+  event:         'checkin' | 'checkin_sem_prova' | 'checkout' | 'troca_estacao' | 'proof_uploaded';
   elapsed_sec:   number | null;
   squad_status:  FireSquad['status'];
   station_nome:  string;

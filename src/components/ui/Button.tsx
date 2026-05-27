@@ -16,6 +16,8 @@ type Size = 'sm' | 'md' | 'lg';
 interface ButtonProps {
   label: string;
   onPress: () => void;
+  onLongPress?: () => void;
+  delayLongPress?: number;
   variant?: Variant;
   size?: Size;
   loading?: boolean;
@@ -27,6 +29,8 @@ interface ButtonProps {
 export function Button({
   label,
   onPress,
+  onLongPress,
+  delayLongPress,
   variant = 'primary',
   size = 'md',
   loading = false,
@@ -39,6 +43,8 @@ export function Button({
   return (
     <TouchableOpacity
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
       disabled={isDisabled}
       activeOpacity={0.75}
       style={[
