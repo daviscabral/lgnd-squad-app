@@ -4,6 +4,7 @@
   "main": "expo/AppEntry",
   "scripts": {
     "start": "expo start",
+    "start:dev-client": "expo start --dev-client",
     "start:tunnel": "expo start --tunnel",
     "android": "EXPO_PUBLIC_API_URL_ANDROID=http://10.0.2.2:8080/api/v1 expo run:android",
     "ios": "EXPO_PUBLIC_API_URL_IOS=http://localhost:8080/api/v1 expo run:ios",
@@ -25,6 +26,7 @@
     "expo-build-properties": "~55.0.13",
     "expo-camera": "~55.0.18",
     "expo-clipboard": "~55.0.13",
+    "expo-dev-client": "~55.0.32",
     "expo-device": "~55.0.16",
     "expo-document-picker": "~55.0.13",
     "expo-font": "~55.0.6",

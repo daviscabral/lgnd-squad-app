@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking, Image, Platform, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Image, Platform, Modal, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WebView } from 'react-native-webview';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { API_URL } from '@/config/api';
 import { colors } from '@/theme/colors';
@@ -155,6 +157,7 @@ function formatMetric(value: string | number | null | undefined, suffix: string)
 export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
   const { documentId } = route.params;
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
   const canEditRisk = canManageFireHealthRisk(user);
   const selectedEventoId = useHakunaStore((state) => state.selectedEventoId);
@@ -173,6 +176,7 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [draftDate, setDraftDate] = useState<Date>(new Date());
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
+  const [showFileModal, setShowFileModal] = useState(false);
 
   useEffect(() => {
     const documento = documentQuery.data;
@@ -221,6 +225,14 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
     () => buildCalendarDays(calendarMonth),
     [calendarMonth],
   );
+
+  const pdfViewerUrl = useMemo((): string | null => {
+    if (!arquivoUrl || arquivoIsImage) return null;
+    if (Platform.OS === 'android') {
+      return `https://docs.google.com/gviewer?embedded=true&url=${encodeURIComponent(arquivoUrl)}`;
+    }
+    return arquivoUrl;
+  }, [arquivoUrl, arquivoIsImage]);
 
   const handleOpenDatePicker = () => {
     const parsedDate = parseDate(validadeAte);
@@ -315,9 +327,9 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
                 <Text style={styles.metaReview}>Última revisão: {documento.validado_por_nome}</Text>
               )}
               {!!arquivoUrl && arquivoIsImage ? (
-                <View style={styles.previewWrap}>
+                <Pressable style={styles.previewWrap} onPress={() => setShowFileModal(true)}>
                   <Image source={{ uri: arquivoUrl }} style={styles.previewImage} resizeMode="contain" />
-                </View>
+                </Pressable>
               ) : null}
               {!arquivoUrl ? (
                 <Text style={styles.fileUnavailable}>Arquivo não enviado ou indisponível para este documento.</Text>
@@ -326,13 +338,7 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
                 <Button
                   label={arquivoIsImage ? 'Abrir imagem' : 'Abrir arquivo'}
                   variant="secondary"
-                  onPress={async () => {
-                    try {
-                      await Linking.openURL(arquivoUrl);
-                    } catch {
-                      Alert.alert('Erro', 'Não foi possível abrir o arquivo enviado.');
-                    }
-                  }}
+                  onPress={() => setShowFileModal(true)}
                   style={styles.fileButton}
                 />
               )}
@@ -502,6 +508,45 @@ export function HakunaDocumentoReviewScreen({ route, navigation }: Props) {
             </View>
           </Pressable>
         </Pressable>
+      </Modal>
+
+      <Modal
+        visible={showFileModal}
+        animationType="slide"
+        onRequestClose={() => setShowFileModal(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.fileModalScreen}>
+          <TouchableOpacity
+            style={[styles.fileModalClose, { top: insets.top + 8, right: spacing.md }]}
+            onPress={() => setShowFileModal(false)}
+          >
+            <MaterialCommunityIcons name="close" size={22} color="#fff" />
+          </TouchableOpacity>
+
+          {arquivoIsImage && !!arquivoUrl ? (
+            <Image
+              source={{ uri: arquivoUrl }}
+              style={styles.fileModalImage}
+              resizeMode="contain"
+            />
+          ) : null}
+
+          {!arquivoIsImage && !!pdfViewerUrl ? (
+            <WebView
+              source={{ uri: pdfViewerUrl }}
+              style={styles.fileModalWebView}
+              startInLoadingState
+              renderLoading={() => (
+                <ActivityIndicator
+                  style={StyleSheet.absoluteFill}
+                  color={colors.brand.primary}
+                  size="large"
+                />
+              )}
+            />
+          ) : null}
+        </View>
       </Modal>
     </View>
   );
@@ -750,4 +795,26 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   textArea: { minHeight: 96, paddingTop: spacing.sm },
+  fileModalScreen: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  fileModalClose: {
+    position: 'absolute',
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fileModalImage: {
+    flex: 1,
+    width: '100%',
+  },
+  fileModalWebView: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
 });
