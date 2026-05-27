@@ -203,16 +203,11 @@ export function FireScreen() {
     refetchInterval: !isFireManager && screenMode.mode === 'overview' ? 30_000 : false,
   });
 
-  const fireNotificationsQuery = useQuery({
-    queryKey: ['fire', 'notificacoes'],
-    queryFn: fireService.notificacoes,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-  });
   const scrollRefresh = useScrollEndRefresh({
     enabled: !isOffline,
     onRefresh: async () => {
-      const tasks: Array<Promise<unknown>> = [fireNotificationsQuery.refetch()];
+      const tasks: Array<Promise<unknown>> = [];
+
       if (isFireManager) {
         tasks.push(fireExercisesQuery.refetch());
         if (selectedExercicioId !== null) {
@@ -221,6 +216,7 @@ export function FireScreen() {
       } else {
         tasks.push(refetch());
       }
+
       await Promise.all(tasks);
     },
   });
@@ -264,10 +260,12 @@ export function FireScreen() {
   });
 
   const proofMutation = useMutation({
-    mutationFn: async ({ uri, stationCode }: { uri: string; stationCode: string }) => fireService.uploadProof({
+    mutationFn: async ({ uri, stationCode, lat, lng }: { uri: string; stationCode: string; lat: number; lng: number }) => fireService.uploadProof({
       uri,
       name: buildProofFileName(stationCode),
       mimeType: 'image/jpeg',
+      lat,
+      lng,
     }),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
@@ -277,13 +275,6 @@ export function FireScreen() {
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar a foto de comprovação.';
       Alert.alert('Erro', msg);
-    },
-  });
-
-  const markFireNotificationRead = useMutation({
-    mutationFn: (id: number) => fireService.marcarNotificacaoLida(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['fire', 'notificacoes'] });
     },
   });
 
@@ -487,8 +478,22 @@ export function FireScreen() {
     setScreenMode({ mode: 'scanning' });
   };
 
-  const captureAndUploadProof = useCallback(async () => {
-    if (!open_passage?.station_code || proofMutation.isPending) {
+  const captureAndUploadProof = useCallback(async (stationCode: string) => {
+    if (!stationCode || proofMutation.isPending) {
+      return;
+    }
+
+    const locationPermission = await Location.requestForegroundPermissionsAsync();
+    if (!locationPermission.granted) {
+      Alert.alert('Localização necessária', 'Permita o acesso à localização para enviar a foto de comprovação.');
+      return;
+    }
+
+    let location: Location.LocationObject;
+    try {
+      location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    } catch {
+      Alert.alert('Localização indisponível', 'Não foi possível obter sua localização atual. Verifique o GPS e tente novamente.');
       return;
     }
 
@@ -498,22 +503,24 @@ export function FireScreen() {
       return;
     }
 
-    const result = await ImagePicker.launchCameraAsync({
+    const pickerResult = await ImagePicker.launchCameraAsync({
       cameraType: ImagePicker.CameraType.back,
       mediaTypes: ['images'],
       quality: 0.7,
       allowsEditing: false,
     });
 
-    if (result.canceled || !result.assets?.[0]?.uri) {
+    if (pickerResult.canceled || !pickerResult.assets?.[0]?.uri) {
       return;
     }
 
     proofMutation.mutate({
-      uri: result.assets[0].uri,
-      stationCode: open_passage.station_code,
+      uri: pickerResult.assets[0].uri,
+      stationCode,
+      lat: location.coords.latitude,
+      lng: location.coords.longitude,
     });
-  }, [open_passage?.station_code, proofMutation]);
+  }, [proofMutation]);
 
   const renderFireTabState = (
     iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'],
@@ -588,7 +595,6 @@ export function FireScreen() {
 
   const exercicioData = exercicio!;
   const squadData = squad!;
-  const fireNotifications = fireNotificationsQuery.data?.notificacoes ?? [];
   const visitedIds = new Set(passages.filter((p: FirePassage) => p.closed_at !== null).map((p: FirePassage) => p.station_id));
   const visitedCount = visitedIds.size;
   const totalCount   = stations.length;
@@ -633,7 +639,12 @@ export function FireScreen() {
           >
             <View style={styles.cameraOverlay}>
               <View style={styles.scanFrame} />
-              <Text style={styles.scanHint}>Aponte para o QR code da estação</Text>
+              <TouchableOpacity
+                onLongPress={() => nextStation && handleBarCode({ data: nextStation.code })}
+                delayLongPress={1500}
+              >
+                <Text style={styles.scanHint}>Aponte para o QR code da estação</Text>
+              </TouchableOpacity>
               {nextStation && (
                 <View style={styles.currentStationBadge}>
                   <MaterialCommunityIcons
@@ -721,7 +732,7 @@ export function FireScreen() {
             variant="primary"
             size="lg"
             fullWidth
-            onPress={captureAndUploadProof}
+            onPress={() => captureAndUploadProof(result.station_code)}
             disabled={proofMutation.isPending}
           />
         )}
@@ -869,44 +880,9 @@ export function FireScreen() {
               label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'ENVIAR FOTO DA PROVA'}
               variant="primary"
               fullWidth
-              onPress={captureAndUploadProof}
+              onPress={() => open_passage?.station_code && captureAndUploadProof(open_passage.station_code)}
               disabled={proofMutation.isPending}
             />
-          </Card>
-        )}
-
-        {!!fireNotifications.length && (
-          <Card>
-            <View style={styles.progressHeader}>
-              <Text style={styles.progressLabel}>MENSAGENS DO FIRE</Text>
-              <Text style={styles.progressCount}>{fireNotificationsQuery.data?.unread_count ?? 0} novas</Text>
-            </View>
-            <View style={styles.notificationsList}>
-              {fireNotifications.map((notification) => {
-                const unread = !notification.lido_em;
-                return (
-                  <TouchableOpacity
-                    key={notification.id}
-                    activeOpacity={0.9}
-                    onPress={() => {
-                      if (unread) {
-                        markFireNotificationRead.mutate(notification.id);
-                      }
-                    }}
-                    style={[styles.fireNotificationItem, unread && styles.fireNotificationItemUnread]}
-                  >
-                    <View style={styles.fireNotificationTop}>
-                      <Text style={styles.fireNotificationTitle}>{notification.titulo}</Text>
-                      <Text style={styles.fireNotificationStatus}>{unread ? 'NOVA' : 'LIDA'}</Text>
-                    </View>
-                    {!!notification.squad_nome && (
-                      <Text style={styles.infoLabel}>Squad: {notification.squad_nome}</Text>
-                    )}
-                    <Text style={styles.fireNotificationBody}>{notification.mensagem}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
           </Card>
         )}
 

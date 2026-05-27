@@ -2,7 +2,6 @@ import React from 'react';
 import { Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -17,7 +16,6 @@ import {
 } from '@/store/auth.store';
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
-import { fireService } from '@/services/fire.service';
 import { colors } from '@/theme/colors';
 
 // People screens
@@ -99,17 +97,6 @@ export function AppNavigator() {
     enabled: hasPeopleArea && eventosDisponiveis.length > 0,
   });
   const notifBadge = hasPeopleArea ? missionEventAlerts.badge : undefined;
-  const fireNotificationsQuery = useQuery({
-    queryKey: ['fire', 'notificacoes', 'badge'],
-    queryFn: fireService.notificacoes,
-    enabled: hasFire && showFire,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-  });
-  const fireBadge = hasFire && (fireNotificationsQuery.data?.unread_count ?? 0) > 0
-    ? String(fireNotificationsQuery.data?.unread_count ?? 0)
-    : undefined;
-
   if (isPortariaOnly) {
     return (
       <Tab.Navigator screenOptions={sharedScreenOptions}>
@@ -201,7 +188,6 @@ export function AppNavigator() {
           component={FireScreen}
           options={{
             tabBarLabel: t('nav.fire'),
-            tabBarBadge: fireBadge,
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="fire" color={color} size={size} />
             ),

@@ -79,23 +79,6 @@ export interface FireScanResult {
   gps_distance_m: number | null;
 }
 
-export interface FireNotification {
-  id: number;
-  equipe_id?: number | null;
-  squad_id?: number | null;
-  titulo: string;
-  mensagem: string;
-  prioridade: 'normal' | 'importante' | 'urgente';
-  squad_nome: string;
-  created_at: string;
-  lido_em: string | null;
-}
-
-export interface FireNotificationsResponse {
-  notificacoes: FireNotification[];
-  unread_count: number;
-}
-
 export interface FireLiveResponse {
   exercicio: FireExercicio;
   squads: FireSquad[];
@@ -176,13 +159,15 @@ export const fireService = {
     return data.data;
   },
 
-  async uploadProof(params: { uri: string; name: string; mimeType?: string }): Promise<FireScanResult> {
+  async uploadProof(params: { uri: string; name: string; mimeType?: string; lat: number; lng: number }): Promise<FireScanResult> {
     const formData = new FormData();
     formData.append('prova', {
       uri: params.uri,
       name: params.name,
       type: params.mimeType ?? 'image/jpeg',
     } as any);
+    formData.append('prova_lat', String(params.lat));
+    formData.append('prova_lng', String(params.lng));
 
     const data = await postMultipart<{ ok: boolean; data: FireScanResult }>(
       '/fire/prova',
@@ -201,12 +186,4 @@ export const fireService = {
     };
   },
 
-  async notificacoes(): Promise<FireNotificationsResponse> {
-    const { data } = await api.get<{ ok: boolean; data: FireNotificationsResponse }>('/fire/notificacoes');
-    return data.data;
-  },
-
-  async marcarNotificacaoLida(id: number): Promise<void> {
-    await api.post('/fire/notificacoes/read', { id });
-  },
 };
