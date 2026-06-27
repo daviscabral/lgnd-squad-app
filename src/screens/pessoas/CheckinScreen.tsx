@@ -84,6 +84,22 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
   return fallback;
 }
 
+function missingRequirementLabel(requirement: string, t: TFunc): string {
+  const labels: Record<string, string> = {
+    passaporte_numero: 'checkin.missing.passport_number',
+    passaporte_validade: 'checkin.missing.passport_expiry',
+    civp_numero: 'checkin.missing.civp',
+    vacina_febre_amarela: 'checkin.missing.yellow_fever',
+    tem_seguro_viagem: 'checkin.missing.travel_insurance',
+    seguro_viagem_operadora: 'checkin.missing.insurance_provider',
+    seguro_viagem_numero: 'checkin.missing.insurance_policy',
+    seguro_viagem_validade: 'checkin.missing.insurance_expiry',
+  };
+
+  const key = labels[requirement];
+  return key ? t(key) : requirement;
+}
+
 function faseLabelKey(fase: string): string {
   if (fase === 'em_andamento') return 'event.phase.in_progress';
   if (fase === 'encerrado')    return 'event.phase.closed';
@@ -321,15 +337,16 @@ export function CheckinScreen() {
             </View>
 
             <Text style={styles.blockedMessage}>
-              {elegibilidade.reason === 'CHECKIN_NO_APPLICATION' && t('prontidao.checkin.blocked_no_application')}
-              {elegibilidade.reason === 'CHECKIN_APPLICATION_NOT_APPROVED' && t('prontidao.checkin.blocked_not_approved')}
-              {elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && t('prontidao.checkin.blocked_documents')}
+              {elegibilidade.message
+                || (elegibilidade.reason === 'CHECKIN_NO_APPLICATION' && t('prontidao.checkin.blocked_no_application'))
+                || (elegibilidade.reason === 'CHECKIN_APPLICATION_NOT_APPROVED' && t('prontidao.checkin.blocked_not_approved'))
+                || (elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && t('prontidao.checkin.blocked_documents'))}
             </Text>
 
             {elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && elegibilidade.missingRequirements && elegibilidade.missingRequirements.length > 0 && (
               <View style={styles.missingList}>
                 {elegibilidade.missingRequirements.map((req) => (
-                  <Text key={req} style={styles.missingItem}>{`• ${req}`}</Text>
+                  <Text key={req} style={styles.missingItem}>{`• ${missingRequirementLabel(req, t)}`}</Text>
                 ))}
               </View>
             )}
@@ -347,11 +364,17 @@ export function CheckinScreen() {
               fullWidth
               onPress={() => {
                 if (elegibilidade.nextAction === 'VIEW_APPLICATION') {
-                  navigation.navigate('Prontidao', { screen: 'MissaoStatus' });
+                  navigation.navigate('ProntidaoFlow', {
+                    screen: 'MissaoStatus',
+                    params: { eventoId: eventoAtivo.id },
+                  });
                 } else if (elegibilidade.nextAction === 'COMPLETE_APPLICATION') {
-                  navigation.navigate('Prontidao', { screen: 'MissaoForm' });
+                  navigation.navigate('ProntidaoFlow', {
+                    screen: 'MissaoForm',
+                    params: { eventoId: eventoAtivo.id },
+                  });
                 } else {
-                  navigation.navigate('Prontidao');
+                  navigation.navigate('ProntidaoFlow', { screen: 'ProntidaoMissoes' });
                 }
               }}
             />

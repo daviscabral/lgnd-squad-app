@@ -8,7 +8,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/auth.store';
-import { useMissaoVagas } from '@/hooks/useProntidao';
+import { useMinhaCandidatura, useMissaoVagas } from '@/hooks/useProntidao';
 import { type ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -34,6 +34,9 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
   const internacional = route.params?.internacional ?? true;
 
   const { data: vagas, isLoading } = useMissaoVagas(eventoId);
+  const { data: candidatura } = useMinhaCandidatura(eventoId);
+
+  const hasCandidatura = isLoggedIn && candidatura != null;
 
   // MissaoVaga exposes capacidade and ocupacao; derive available slots inline.
   const totalVagas = vagas?.reduce((sum, v) => sum + Math.max(0, v.capacidade - v.ocupacao), 0) ?? 0;
@@ -71,11 +74,17 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
         </View>
 
         <View style={styles.actions}>
-          {isLoggedIn ? (
+          {hasCandidatura ? (
             <>
               <Button
                 label={t('prontidao.status.title')}
-                onPress={() => navigation.navigate('MissaoStatus')}
+                onPress={() =>
+                  navigation.navigate('MissaoStatus', {
+                    eventoId,
+                    internacional,
+                    missaoNome,
+                  })
+                }
                 variant="primary"
                 fullWidth
               />
@@ -92,6 +101,19 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
                 fullWidth
               />
             </>
+          ) : isLoggedIn ? (
+            <Button
+              label={t('prontidao.status.start_cta')}
+              onPress={() =>
+                navigation.navigate('MissaoForm', {
+                  step: 1,
+                  eventoId,
+                  internacional,
+                })
+              }
+              variant="primary"
+              fullWidth
+            />
           ) : (
             <Button
               label={t('prontidao.status.start_cta')}

@@ -19,7 +19,7 @@ export type ProntidaoStackParamList = {
     internacional?: boolean;
     prefillUsuario?: Record<string, unknown>;
   } | undefined;
-  MissaoStatus: undefined;
+  MissaoStatus: { eventoId?: number; internacional?: boolean; missaoNome?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<ProntidaoStackParamList>();

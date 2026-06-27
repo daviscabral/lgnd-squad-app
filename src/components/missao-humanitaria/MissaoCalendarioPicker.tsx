@@ -8,11 +8,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { missaoHumanitariaService, VagaCalendario } from '@/services/missaoHumanitaria.service';
+import { MissaoVaga, prontidaoService } from '@/services/prontidao.service';
 
 interface Props {
+  eventoId: number;
   selectedStart: string | null;
   selectedEnd: string | null;
   onRangeChange: (start: string, end: string) => void;
@@ -20,7 +22,7 @@ interface Props {
 
 type SlotStatus = 'disponivel' | 'limitado' | 'lotado' | 'indisponivel';
 
-function slotStatus(vaga: VagaCalendario): SlotStatus {
+function slotStatus(vaga: MissaoVaga): SlotStatus {
   if (vaga.capacidade === 0) return 'indisponivel';
   if (vaga.disponivel <= 0) return 'lotado';
   if (vaga.disponivel <= 2) return 'limitado';
@@ -36,11 +38,7 @@ function slotColor(status: SlotStatus): string {
   }
 }
 
-function slotLabel(status: SlotStatus, disponivel: number): string {
-  if (status === 'indisponivel') return 'Indisponível';
-  if (status === 'lotado') return 'Esgotado';
-  return `${disponivel} vaga${disponivel !== 1 ? 's' : ''}`;
-}
+// slotLabel is resolved inside the component via t() — this function is removed in favour of inline t() calls.
 
 function parseDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
@@ -62,7 +60,7 @@ function isBetween(dateIso: string, startIso: string, endIso: string): boolean {
 function rangeIsValid(
   startIso: string,
   endIso: string,
-  slotMap: Map<string, VagaCalendario>,
+  slotMap: Map<string, MissaoVaga>,
 ): boolean {
   let current = parseDate(startIso);
   const end   = parseDate(endIso);
@@ -82,16 +80,18 @@ function rangeIsValid(
   return true;
 }
 
-export function MissaoCalendarioPicker({ selectedStart, selectedEnd, onRangeChange }: Props): React.JSX.Element {
+export function MissaoCalendarioPicker({ eventoId, selectedStart, selectedEnd, onRangeChange }: Props): React.JSX.Element {
+  const { t } = useTranslation();
   const [pendingStart, setPendingStart] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['missao-humanitaria-vagas'],
-    queryFn: () => missaoHumanitariaService.vagasCalendario(),
+    queryKey: ['prontidao', 'vagas', eventoId],
+    queryFn: () => prontidaoService.getMissaoVagas(eventoId),
+    enabled: eventoId > 0,
     staleTime: 5 * 60 * 1000,
   });
 
-  const vagas   = data?.vagas ?? [];
+  const vagas   = data ?? [];
   const slotMap = useMemo(
     () => new Map(vagas.map(v => [v.data, v])),
     [vagas],
@@ -122,11 +122,18 @@ export function MissaoCalendarioPicker({ selectedStart, selectedEnd, onRangeChan
     onRangeChange(start, end);
   };
 
+  const legendLabels: Record<SlotStatus, string> = {
+    disponivel:   t('prontidao.calendar.slot_available'),
+    limitado:     t('prontidao.calendar.slot_limited'),
+    lotado:       t('prontidao.calendar.slot_full'),
+    indisponivel: t('prontidao.calendar.slot_unavailable'),
+  };
+
   if (isLoading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.brand.primary} />
-        <Text style={styles.loadingText}>Carregando disponibilidade...</Text>
+        <Text style={styles.loadingText}>{t('prontidao.calendar.loading')}</Text>
       </View>
     );
   }
@@ -134,7 +141,7 @@ export function MissaoCalendarioPicker({ selectedStart, selectedEnd, onRangeChan
   if (error || vagas.length === 0) {
     return (
       <View style={styles.center}>
-        <Text style={styles.emptyText}>Datas de disponibilidade ainda não configuradas.</Text>
+        <Text style={styles.emptyText}>{t('prontidao.calendar.no_slots')}</Text>
       </View>
     );
   }
@@ -145,24 +152,18 @@ export function MissaoCalendarioPicker({ selectedStart, selectedEnd, onRangeChan
         {(['disponivel', 'limitado', 'lotado', 'indisponivel'] as SlotStatus[]).map(s => (
           <View key={s} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: slotColor(s) }]} />
-            <Text style={styles.legendText}>
-              {s === 'disponivel' ? 'Disponível' :
-               s === 'limitado'  ? 'Limitado'  :
-               s === 'lotado'    ? 'Lotado'    : 'Indisponível'}
-            </Text>
+            <Text style={styles.legendText}>{legendLabels[s]}</Text>
           </View>
         ))}
       </View>
 
       {pendingStart && (
-        <Text style={styles.hint}>
-          Toque em outra data para selecionar o período até lá.
-        </Text>
+        <Text style={styles.hint}>{t('prontidao.calendar.hint_pick_end')}</Text>
       )}
 
       {selectedStart && selectedEnd && (
         <Text style={styles.rangeLabel}>
-          Período selecionado: {selectedStart} → {selectedEnd}
+          {t('prontidao.calendar.range_selected', { start: selectedStart, end: selectedEnd })}
         </Text>
       )}
 
@@ -198,7 +199,12 @@ export function MissaoCalendarioPicker({ selectedStart, selectedEnd, onRangeChan
                   {dayLabel}
                 </Text>
                 <Text style={[styles.daySlots, { color: slotColor(status) }]}>
-                  {slotLabel(status, vaga.disponivel)}
+                  {status === 'indisponivel' || status === 'lotado'
+                    ? legendLabels[status]
+                    : t(vaga.disponivel === 1
+                        ? 'prontidao.calendar.slot_count_one'
+                        : 'prontidao.calendar.slot_count_other',
+                      { count: vaga.disponivel })}
                 </Text>
               </TouchableOpacity>
             );

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { missaoHumanitariaService, LookupLegendarioResult } from '@/services/missaoHumanitaria.service';
+import { prontidaoService } from '@/services/prontidao.service';
 import { useAuthStore } from '@/store/auth.store';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -22,13 +22,12 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
   const navigation   = useNavigation<any>();
   const route        = useRoute<RouteProp<ProntidaoStackParamList, 'MissaoIdentificacao'>>();
   const { t }        = useTranslation();
-  const { user }     = useAuthStore();
+  const { user, login }     = useAuthStore();
 
   const eventoId     = route.params?.eventoId;
   const internacional = route.params?.internacional ?? true;
   const [numero, setNumero]       = useState('');
   const [loading, setLoading]     = useState(false);
-  const [result, setResult]       = useState<LookupLegendarioResult | null>(null);
 
   const isLoggedIn = !!user;
   const userNumeroLeg = user?.numero_legendario ?? '';
@@ -41,11 +40,8 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
     }
 
     setLoading(true);
-    setResult(null);
-
     try {
-      const res = await missaoHumanitariaService.lookupLegendario(query);
-      setResult(res);
+      const res = await prontidaoService.lookupLegendario(eventoId ?? 0, query);
 
       if (!res.found) {
         Alert.alert(
@@ -55,8 +51,12 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
         return;
       }
 
+      if (res.access_token && res.refresh_token && res.auth_user) {
+        await login(res.auth_user, res.access_token, res.refresh_token);
+      }
+
       if (res.candidatura_status && res.candidatura_status !== 'rascunho') {
-        navigation.navigate('MissaoStatus');
+        navigation.navigate('MissaoStatus', { eventoId, internacional });
         return;
       }
 

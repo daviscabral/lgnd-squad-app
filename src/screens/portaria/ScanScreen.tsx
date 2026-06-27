@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Alert,
-  TouchableOpacity,
   ScrollView,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';

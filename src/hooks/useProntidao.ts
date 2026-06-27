@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { MissaoCandidatura, prontidaoService } from '@/services/prontidao.service';
+import { DocumentoTipo, MissaoCandidatura, prontidaoService } from '@/services/prontidao.service';
 
 // Payload type that carries eventoId alongside the candidatura fields so
 // the mutation caller does not need to thread eventoId separately.
@@ -29,6 +29,18 @@ export function useMissaoVagas(eventoId: number) {
 export function useMinhaCandidatura(eventoId: number) {
   return useQuery({
     queryKey: ['prontidao', 'candidatura', eventoId],
+    queryFn: async () => {
+      const state = await prontidaoService.getMinhaCandidatura(eventoId);
+      return state.candidatura;
+    },
+    enabled: eventoId > 0,
+    staleTime: 60_000,
+  });
+}
+
+export function useMinhaCandidaturaState(eventoId: number) {
+  return useQuery({
+    queryKey: ['prontidao', 'candidatura-state', eventoId],
     queryFn: () => prontidaoService.getMinhaCandidatura(eventoId),
     enabled: eventoId > 0,
     staleTime: 60_000,
@@ -43,6 +55,25 @@ export function useSalvarCandidatura() {
       prontidaoService.salvarCandidatura(eventoId, payload),
     onSuccess: (_, { eventoId }) => {
       void queryClient.invalidateQueries({ queryKey: ['prontidao', 'candidatura', eventoId] });
+      void queryClient.invalidateQueries({ queryKey: ['prontidao', 'candidatura-state', eventoId] });
+    },
+  });
+}
+
+interface UploadDocumentoPayload {
+  eventoId: number;
+  tipo: DocumentoTipo;
+  file: { uri: string; name: string; mimeType?: string };
+}
+
+export function useUploadDocumento() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ eventoId, tipo, file }: UploadDocumentoPayload) =>
+      prontidaoService.uploadDocumento(eventoId, tipo, file),
+    onSuccess: (_, { eventoId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['prontidao', 'candidatura-state', eventoId] });
     },
   });
 }

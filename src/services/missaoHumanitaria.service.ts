@@ -6,9 +6,9 @@ export interface Profissao {
 }
 
 export async function listProfissoes(): Promise<Profissao[]> {
-  const { data } = await api.get<{ profissoes: Profissao[] }>('/public/profissoes');
+  const { data } = await api.get<{ ok?: boolean; data?: { profissoes?: Profissao[] }; profissoes?: Profissao[] }>('/public/profissoes');
 
-  return data.profissoes;
+  return data.data?.profissoes ?? data.profissoes ?? [];
 }
 
 export type CandidaturaStatus =

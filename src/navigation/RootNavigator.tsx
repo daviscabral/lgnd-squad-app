@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { AuthNavigator } from './AuthNavigator';
 import { AppNavigator } from './AppNavigator';
 import { ConfiguracoesScreen } from '@/screens/configuracoes/ConfiguracoesScreen';
+import { ProntidaoNavigator } from './ProntidaoNavigator';
 import { colors } from '@/theme/colors';
 
 const Stack = createNativeStackNavigator();
@@ -47,6 +48,7 @@ export function RootNavigator() {
         {isAuthenticated ? (
           <>
             <Stack.Screen name="App" component={AppNavigator} />
+            <Stack.Screen name="ProntidaoFlow" component={ProntidaoNavigator} />
             <Stack.Screen
               name="Configuracoes"
               component={ConfiguracoesScreen}

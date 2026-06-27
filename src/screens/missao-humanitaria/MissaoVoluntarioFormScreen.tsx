@@ -82,6 +82,76 @@ const EMPTY_FORM: FormState = {
 
 type StepKey = 'identidade' | 'saude' | 'vacinas' | 'disponibilidade' | 'motivacao' | 'revisao';
 
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function getInternationalValidationErrorKey(form: FormState): string | null {
+  if (!form.passaporte_numero.trim()) {
+    return 'prontidao.form.error.passport_number_required';
+  }
+
+  if (!isIsoDate(form.passaporte_validade.trim())) {
+    return 'prontidao.form.error.passport_expiry_required';
+  }
+
+  if (!form.civp_numero.trim()) {
+    return 'prontidao.form.error.civp_required';
+  }
+
+  if (!form.vacina_febre_amarela) {
+    return 'prontidao.form.error.yellow_fever_required';
+  }
+
+  if (!form.tem_seguro_viagem) {
+    return 'prontidao.form.error.travel_insurance_required';
+  }
+
+  if (!form.seguro_viagem_operadora.trim()) {
+    return 'prontidao.form.error.insurance_provider_required';
+  }
+
+  if (!form.seguro_viagem_numero.trim()) {
+    return 'prontidao.form.error.insurance_number_required';
+  }
+
+  if (!isIsoDate(form.seguro_viagem_validade.trim())) {
+    return 'prontidao.form.error.insurance_expiry_required';
+  }
+
+  return null;
+}
+
+function getApiErrorMessage(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
+
+  const response = (error as {
+    response?: {
+      data?: {
+        error?: { message?: unknown };
+        message?: unknown;
+      };
+    };
+  }).response;
+
+  const message = response?.data?.error?.message ?? response?.data?.message;
+
+  return typeof message === 'string' && message.trim() ? message.trim() : null;
+}
+
 // ── Reusable field primitives ─────────────────────────────────
 
 function TextFieldSimple({
@@ -97,7 +167,6 @@ function TextFieldSimple({
   placeholder?: string;
   multiline?: boolean;
 }): React.JSX.Element {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Input } = require('@/components/ui/Input') as { Input: React.ComponentType<any> };
 
   return (
@@ -314,9 +383,11 @@ function StepVacinas({
 function StepDisponibilidade({
   form,
   update,
+  eventoId,
 }: {
   form: FormState;
   update: (partial: Partial<FormState>) => void;
+  eventoId: number;
 }): React.JSX.Element {
   const { t } = useTranslation();
 
@@ -325,6 +396,7 @@ function StepDisponibilidade({
       <Text style={styles.stepInfo}>{t('prontidao.form.availability_info')}</Text>
 
       <MissaoCalendarioPicker
+        eventoId={eventoId}
         selectedStart={form.disponibilidade_inicio || null}
         selectedEnd={form.disponibilidade_fim || null}
         onRangeChange={(start, end) =>
@@ -538,8 +610,8 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
 
     setForm(prev => ({
       ...prev,
-      profissao: (prefillUsuario?.profissao as string | undefined)
-        ?? candidatura?.profissao
+      profissao: candidatura?.profissao
+        ?? (prefillUsuario?.profissao as string | undefined)
         ?? prev.profissao,
       passaporte_numero:         candidatura?.passaporte_numero         ?? prev.passaporte_numero,
       passaporte_validade:       candidatura?.passaporte_validade       ?? prev.passaporte_validade,
@@ -566,8 +638,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
     }));
 
     setPrefillApplied(true);
-  // Intentional: run once when data first arrives, not on every render
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Intentional: run once when data first arrives, not on every render.
   }, [existingCandidatura]);
 
   // ── Save mutation (generic by eventoId) ──────────────────────
@@ -648,13 +719,44 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       return;
     }
 
+    if (!isIsoDate(form.disponibilidade_inicio) || !isIsoDate(form.disponibilidade_fim)) {
+      Alert.alert(
+        t('prontidao.form.error.dates_required'),
+        t('prontidao.form.error.dates_invalid_body'),
+      );
+      return;
+    }
+
+    if (form.disponibilidade_inicio > form.disponibilidade_fim) {
+      Alert.alert(
+        t('prontidao.form.error.dates_required'),
+        t('prontidao.form.error.dates_order_body'),
+      );
+      return;
+    }
+
+    if (internacional) {
+      const internationalErrorKey = getInternationalValidationErrorKey(form);
+
+      if (internationalErrorKey) {
+        Alert.alert(
+          t('prontidao.form.error.international_required'),
+          t(internationalErrorKey),
+        );
+        return;
+      }
+    }
+
     setIsSaving(true);
     try {
       await saveMutation.mutateAsync(buildPayload('enviar'));
       void queryClient.invalidateQueries({ queryKey: ['prontidao', 'candidatura', eventoId] });
-      navigation.replace('MissaoStatus');
-    } catch {
-      Alert.alert(t('common.error'), t('prontidao.form.error.submit_failed'));
+      navigation.replace('MissaoStatus', { eventoId, internacional });
+    } catch (error) {
+      Alert.alert(
+        t('common.error'),
+        getApiErrorMessage(error) ?? t('prontidao.form.error.submit_failed'),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -686,7 +788,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       case 'vacinas':
         return <StepVacinas form={form} update={update} />;
       case 'disponibilidade':
-        return <StepDisponibilidade form={form} update={update} />;
+        return <StepDisponibilidade form={form} update={update} eventoId={eventoId} />;
       case 'motivacao':
         return <StepMotivacao form={form} update={update} />;
       case 'revisao':

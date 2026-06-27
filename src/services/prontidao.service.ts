@@ -1,4 +1,6 @@
-import { api } from './api';
+import { api, postMultipart } from './api';
+
+export type DocumentoTipo = 'passaporte' | 'civp' | 'seguro_viagem' | 'atestado_medico_missao';
 
 export type MissaoStatus =
   | 'rascunho'
@@ -15,21 +17,27 @@ export interface Missao {
   // true means the mission requires passport, CIVP, travel insurance and vaccines
   internacional: boolean;
   fase: string;
+  data_inicio?: string;
+  data_fim?: string;
+  end_cidade?: string;
+  end_estado?: string;
   vagas_disponiveis: number;
 }
 
 export interface MissaoVaga {
-  id: number;
   data: string;              // 'YYYY-MM-DD'
   capacidade: number;
   ocupacao: number;
+  disponivel: number;
   observacoes?: string;
 }
 
 export interface MissaoCandidatura {
   id: number;
-  evento_id: number;
+  evento_id?: number;
   status: MissaoStatus;
+  updated_at?: string;
+  observacoes_admin?: string;
   disponibilidade_inicio?: string;
   disponibilidade_fim?: string;
   profissao?: string;
@@ -56,42 +64,58 @@ export interface MissaoCandidatura {
 }
 
 export interface LookupResult {
-  encontrado: boolean;
-  numero_legendario?: number;
-  nome?: string;
-  numero_squad?: string;
-  manada?: string;
+  found: boolean;
+  usuario?: Record<string, unknown>;
+  auth_user?: import('@/store/auth.store').AuthUser;
+  candidatura_status: MissaoStatus | null;
+  access_token?: string;
+  refresh_token?: string;
+  token_type?: string;
+  expires_in?: number;
+}
+
+export interface DocumentoCandidatura {
+  tipo: string;
+  status: 'pendente' | 'valido' | 'invalido' | string;
+  arquivo_path: string;
+  updated_at: string;
+}
+
+export interface MinhaCandidaturaState {
+  evento: Missao | null;
+  candidatura: MissaoCandidatura | null;
+  documentos: DocumentoCandidatura[];
 }
 
 export const prontidaoService = {
   async getMissoes(): Promise<Missao[]> {
-    const { data } = await api.get<{ ok: boolean; data: Missao[] }>(
+    const { data } = await api.get<{ ok: boolean; data: { missoes: Missao[] } }>(
       '/public/prontidao/missoes',
     );
 
-    return data.data;
+    return data.data.missoes;
   },
 
   async lookupLegendario(eventoId: number, numero: string): Promise<LookupResult> {
     const { data } = await api.get<{ ok: boolean; data: LookupResult }>(
       '/public/prontidao/lookup',
-      { params: { evento_id: eventoId, numero } },
+      { params: { evento_id: eventoId, numero_legendario: numero } },
     );
 
     return data.data;
   },
 
   async getMissaoVagas(eventoId: number): Promise<MissaoVaga[]> {
-    const { data } = await api.get<{ ok: boolean; data: MissaoVaga[] }>(
+    const { data } = await api.get<{ ok: boolean; data: { vagas: MissaoVaga[] } }>(
       '/public/prontidao/vagas',
       { params: { evento_id: eventoId } },
     );
 
-    return data.data;
+    return data.data.vagas;
   },
 
-  async getMinhaCandidatura(eventoId: number): Promise<MissaoCandidatura | null> {
-    const { data } = await api.get<{ ok: boolean; data: MissaoCandidatura | null }>(
+  async getMinhaCandidatura(eventoId: number): Promise<MinhaCandidaturaState> {
+    const { data } = await api.get<{ ok: boolean; data: MinhaCandidaturaState }>(
       '/me/prontidao',
       { params: { evento_id: eventoId } },
     );
@@ -102,12 +126,38 @@ export const prontidaoService = {
   async salvarCandidatura(
     eventoId: number,
     payload: Partial<MissaoCandidatura> & { action?: 'salvar' | 'enviar' },
-  ): Promise<MissaoCandidatura> {
-    const { data } = await api.post<{ ok: boolean; data: MissaoCandidatura }>(
+  ): Promise<MinhaCandidaturaState> {
+    const { data } = await api.post<{ ok: boolean; data: MinhaCandidaturaState }>(
       '/me/prontidao',
-      { evento_id: eventoId, ...payload },
+      payload,
+      { params: { evento_id: eventoId } },
     );
 
     return data.data;
+  },
+
+  async uploadDocumento(
+    eventoId: number,
+    tipo: DocumentoTipo,
+    file: { uri: string; name: string; mimeType?: string },
+  ): Promise<{ documentos: DocumentoCandidatura[] }> {
+    const formData = new FormData();
+    formData.append('tipo', tipo);
+
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    const fallbackMime = ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
+    formData.append('arquivo', {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType ?? fallbackMime,
+    } as unknown as Blob);
+
+    const result = await postMultipart<{ ok: boolean; data: { documentos: DocumentoCandidatura[] } }>(
+      `/me/prontidao/documentos?evento_id=${eventoId}`,
+      formData,
+      { timeoutMs: 60_000 },
+    );
+
+    return result.data;
   },
 };

@@ -14,8 +14,6 @@ import {
   clearEventos,
   getAllProntuarios,
   getProntuarioById,
-  getAllExercicios,
-  getAllEventos,
   getPendingAtendimentos,
   getPendingProntuarios,
   markAtendimentoSynced,
@@ -28,8 +26,6 @@ import {
   markHakunaUserHasProntuario,
   type LocalProntuario,
   type LocalHakunaUser,
-  type LocalExercicio,
-  type LocalEvento,
   type QueuedAtendimento,
   type MedicalData,
 } from '../db/hakunaDb';

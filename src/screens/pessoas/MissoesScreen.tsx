@@ -19,6 +19,7 @@ import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { useAuthStore } from '@/store/auth.store';
+import { parseApiDate } from '@/utils/date';
 import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification, MissionManagementState } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -44,39 +45,24 @@ type MissionPanel =
 type MissionUrgencyLevel = 'overdue' | 'critical' | 'warning' | 'normal';
 
 function parseMissionDate(value?: string | null): Date | null {
-  if (!value) return null;
-
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-
-  const dateTimeMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
-  if (dateTimeMatch) {
-    const [, year, month, day, hour = '00', minute = '00', second = '00'] = dateTimeMatch;
-    const parsed = new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hour),
-      Number(minute),
-      Number(second),
-    );
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-
-  const parsed = new Date(trimmed);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  return parseApiDate(value);
 }
 
 function formatMissionDate(value?: string | null, options?: Intl.DateTimeFormatOptions): string {
   const parsed = parseMissionDate(value);
-  if (!parsed) return '';
-  return parsed.toLocaleDateString('pt-BR', options ?? {
+  if (!parsed) {
+    return '';
+  }
+
+  const retval = parsed.toLocaleDateString('pt-BR', options ?? {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+
+  return retval;
 }
 
 function missionCreatedAtTimestamp(missao: Pick<Missao, 'created_at' | 'inicio_at' | 'prazo_at' | 'id'>): number {
@@ -702,6 +688,8 @@ export function MissoesScreen() {
             selectedTurnoId={selectedTurnoId}
             observacoes={observacoes}
             loading={missionJoinQuery.isLoading || requestMutation.isPending}
+            isMissaoEvent={missionJoin?.tipo === 'missao'}
+            candidaturaStatus={missionJoin?.candidatura_status ?? null}
             onEquipeSelect={setSelectedEquipeId}
             onTurnoSelect={setSelectedTurnoId}
             onObservacoesChange={setObservacoes}
@@ -2383,6 +2371,8 @@ function MissionJoinCard({
   selectedTurnoId,
   observacoes,
   loading,
+  isMissaoEvent,
+  candidaturaStatus,
   onEquipeSelect,
   onTurnoSelect,
   onObservacoesChange,
@@ -2395,12 +2385,16 @@ function MissionJoinCard({
   selectedTurnoId: number | null;
   observacoes: string;
   loading: boolean;
+  isMissaoEvent?: boolean;
+  candidaturaStatus?: string | null;
   onEquipeSelect: (id: number | null) => void;
   onTurnoSelect: (id: number | null) => void;
   onObservacoesChange: (value: string) => void;
   onSubmit: () => void;
 }) {
   const hasPendingRequest = request?.status === 'PENDENTE';
+  const candidaturaAprovada = candidaturaStatus === 'aprovado';
+  const blockedByCandidatura = isMissaoEvent && !candidaturaAprovada;
 
   return (
     <Card style={styles.joinCard}>
@@ -2409,7 +2403,22 @@ function MissionJoinCard({
         <Text style={styles.sectionTitle}>INGRESSO NA MISSÃO</Text>
       </View>
 
-      {request && (
+      {blockedByCandidatura && (
+        <View style={styles.requestStatusBox}>
+          <Text style={styles.requestStatusTitle}>
+            {candidaturaStatus === null
+              ? 'Candidatura necessária'
+              : 'Candidatura em análise'}
+          </Text>
+          <Text style={styles.requestStatusText}>
+            {candidaturaStatus === null
+              ? 'Para solicitar ingresso nesta missão, você precisa enviar sua candidatura na aba Prontidão.'
+              : 'Sua candidatura ainda não foi aprovada. O ingresso será liberado após a aprovação pela coordenação.'}
+          </Text>
+        </View>
+      )}
+
+      {!blockedByCandidatura && request && (
         <View style={styles.requestStatusBox}>
           <Text style={styles.requestStatusTitle}>Status atual: {request.status}</Text>
           {!!request.equipe_nome && (
@@ -2424,70 +2433,74 @@ function MissionJoinCard({
         </View>
       )}
 
-      <Text style={styles.joinLabel}>Equipe desejada</Text>
-      <View style={styles.choiceList}>
-        {equipes.map((equipe) => (
-          <TouchableOpacity
-            key={equipe.id}
-            onPress={() => onEquipeSelect(selectedEquipeId === equipe.id ? null : equipe.id)}
-            style={[
-              styles.choiceChip,
-              selectedEquipeId === equipe.id && styles.choiceChipActive,
-            ]}
-            activeOpacity={0.8}
-          >
-            <Text style={[
-              styles.choiceChipText,
-              selectedEquipeId === equipe.id && styles.choiceChipTextActive,
-            ]}>
-              {equipe.nome}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {!!turnos.length && (
+      {!blockedByCandidatura && (
         <>
-          <Text style={styles.joinLabel}>Turno desejado</Text>
+          <Text style={styles.joinLabel}>Equipe desejada</Text>
           <View style={styles.choiceList}>
-            {turnos.map((turno) => (
+            {equipes.map((equipe) => (
               <TouchableOpacity
-                key={turno.id}
-                onPress={() => onTurnoSelect(selectedTurnoId === turno.id ? null : turno.id)}
+                key={equipe.id}
+                onPress={() => onEquipeSelect(selectedEquipeId === equipe.id ? null : equipe.id)}
                 style={[
                   styles.choiceChip,
-                  selectedTurnoId === turno.id && styles.choiceChipActive,
+                  selectedEquipeId === equipe.id && styles.choiceChipActive,
                 ]}
                 activeOpacity={0.8}
               >
                 <Text style={[
                   styles.choiceChipText,
-                  selectedTurnoId === turno.id && styles.choiceChipTextActive,
+                  selectedEquipeId === equipe.id && styles.choiceChipTextActive,
                 ]}>
-                  {turno.nome}
+                  {equipe.nome}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
+
+          {!!turnos.length && (
+            <>
+              <Text style={styles.joinLabel}>Turno desejado</Text>
+              <View style={styles.choiceList}>
+                {turnos.map((turno) => (
+                  <TouchableOpacity
+                    key={turno.id}
+                    onPress={() => onTurnoSelect(selectedTurnoId === turno.id ? null : turno.id)}
+                    style={[
+                      styles.choiceChip,
+                      selectedTurnoId === turno.id && styles.choiceChipActive,
+                    ]}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[
+                      styles.choiceChipText,
+                      selectedTurnoId === turno.id && styles.choiceChipTextActive,
+                    ]}>
+                      {turno.nome}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </>
+          )}
+
+          <Input
+            label="Observações"
+            placeholder="Ex.: posso apoiar à noite, tenho veículo, experiência em apoio..."
+            value={observacoes}
+            onChangeText={onObservacoesChange}
+            multiline
+            numberOfLines={3}
+            containerStyle={styles.noteInput}
+          />
+
+          <Button
+            label={hasPendingRequest ? 'ATUALIZAR SOLICITAÇÃO' : 'SOLICITAR INGRESSO'}
+            onPress={onSubmit}
+            loading={loading}
+            fullWidth
+          />
         </>
       )}
-
-      <Input
-        label="Observações"
-        placeholder="Ex.: posso apoiar à noite, tenho veículo, experiência em apoio..."
-        value={observacoes}
-        onChangeText={onObservacoesChange}
-        multiline
-        numberOfLines={3}
-        containerStyle={styles.noteInput}
-      />
-
-      <Button
-        label={hasPendingRequest ? 'ATUALIZAR SOLICITAÇÃO' : 'SOLICITAR INGRESSO'}
-        onPress={onSubmit}
-        loading={loading}
-        fullWidth
-      />
     </Card>
   );
 }

@@ -75,6 +75,8 @@ export interface MissionJoinRequest {
 
 export interface MissionJoinState {
   evento: EventoOption | null;
+  tipo?: string;
+  candidatura_status?: string | null;
   alocado: boolean;
   alocacao: {
     equipe: string;

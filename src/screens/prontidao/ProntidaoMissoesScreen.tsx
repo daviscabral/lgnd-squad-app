@@ -42,7 +42,6 @@ type MissaoCardProps = {
 
 function MissaoCard({ missao, onPress }: MissaoCardProps): React.JSX.Element {
   const { t } = useTranslation();
-  const canApply = missao.vagas_disponiveis > 0;
   const badgeColor = vagasBadgeColor(missao.vagas_disponiveis);
 
   return (
@@ -51,10 +50,16 @@ function MissaoCard({ missao, onPress }: MissaoCardProps): React.JSX.Element {
         <Text style={styles.cardTitle}>{missao.nome}</Text>
 
         <View style={styles.badges}>
-          {missao.internacional && (
+          {missao.internacional ? (
             <View style={styles.badgeInternacional}>
               <Text style={styles.badgeText}>
                 {t('prontidao.missoes.international_badge')}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.badgeNacional}>
+              <Text style={styles.badgeText}>
+                {t('prontidao.missoes.national_badge')}
               </Text>
             </View>
           )}
@@ -69,14 +74,12 @@ function MissaoCard({ missao, onPress }: MissaoCardProps): React.JSX.Element {
         </View>
       </View>
 
-      {canApply && (
-        <Button
-          label={t('prontidao.status.start_cta')}
-          onPress={onPress}
-          variant="primary"
-          fullWidth
-        />
-      )}
+      <Button
+        label={t('prontidao.missoes.view_cta')}
+        onPress={onPress}
+        variant="primary"
+        fullWidth
+      />
     </View>
   );
 }
@@ -87,7 +90,11 @@ export function ProntidaoMissoesScreen(): React.JSX.Element {
   const { data: missoes, isLoading, isError, refetch } = useMissoes();
 
   const handlePressMissao = (missao: Missao): void => {
-    navigation.navigate('MissaoEntry', { eventoId: missao.id, missaoNome: missao.nome });
+    navigation.navigate('MissaoEntry', {
+      eventoId: missao.id,
+      internacional: missao.internacional,
+      missaoNome: missao.nome,
+    });
   };
 
   const renderContent = (): React.JSX.Element => {
@@ -211,6 +218,14 @@ const styles = StyleSheet.create({
   },
   badgeInternacional: {
     backgroundColor: colors.brand.secondary,
+    borderRadius: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  badgeNacional: {
+    backgroundColor: colors.background.elevated,
     borderRadius: 6,
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,

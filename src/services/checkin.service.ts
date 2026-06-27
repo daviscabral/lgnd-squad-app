@@ -45,6 +45,7 @@ export interface CheckinElegibilidadeResponse {
   canCheckIn: boolean;
   reason?: CheckinBlockedReason;
   nextAction?: CheckinNextAction;
+  message?: string;
   missingRequirements?: string[];
 }
 

@@ -5,11 +5,16 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { missaoHumanitariaService, CandidaturaStatus } from '@/services/missaoHumanitaria.service';
+import * as DocumentPicker from 'expo-document-picker';
+import { useMinhaCandidaturaState, useUploadDocumento } from '@/hooks/useProntidao';
+import { useUserTimezone } from '@/hooks/useUserTimezone';
+import { formatDate, formatDateTime } from '@/utils/date';
+import { type DocumentoTipo, MissaoStatus } from '@/services/prontidao.service';
+import { type ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { Button } from '@/components/ui/Button';
@@ -17,10 +22,15 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 
 export function MissaoStatusScreen(): React.JSX.Element {
   const navigation = useNavigation<any>();
+  const route = useRoute<RouteProp<ProntidaoStackParamList, 'MissaoStatus'>>();
   const { t } = useTranslation();
+  const tz = useUserTimezone();
+  const eventoId = route.params?.eventoId ?? 0;
+  const internacional = route.params?.internacional;
+  const missaoNome = route.params?.missaoNome;
 
   const statusConfig: Record<
-    CandidaturaStatus,
+    MissaoStatus,
     { label: string; color: string; icon: string; message: string }
   > = {
     rascunho:   { label: t('prontidao.status.rascunho.label'),   color: colors.text.muted,      icon: '✏️', message: t('prontidao.status.rascunho.message') },
@@ -31,17 +41,42 @@ export function MissaoStatusScreen(): React.JSX.Element {
     cancelado:  { label: t('prontidao.status.cancelado.label'),  color: colors.text.muted,      icon: '🚫', message: t('prontidao.status.cancelado.message') },
   };
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['missao-humanitaria-candidatura'],
-    queryFn:  () => missaoHumanitariaService.getCandidatura(),
-    staleTime: 60_000,
-  });
+  const { data, isLoading, error, refetch } = useMinhaCandidaturaState(eventoId);
+  const uploadMutation = useUploadDocumento();
 
   const candidatura = data?.candidatura;
   const status      = candidatura?.status ?? 'rascunho';
   const config      = statusConfig[status];
 
   const canEdit = status === 'rascunho' || status === 'enviado';
+  const isInternacional = data?.evento?.internacional ?? (internacional ?? false);
+
+  const UPLOAD_TYPES: DocumentoTipo[] = isInternacional
+    ? ['passaporte', 'civp', 'seguro_viagem', 'atestado_medico_missao']
+    : ['atestado_medico_missao'];
+
+  const handleUpload = async (tipo: DocumentoTipo): Promise<void> => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      copyToCacheDirectory: true,
+    });
+
+    if (result.canceled || !result.assets?.[0]) {
+      return;
+    }
+
+    const asset = result.assets[0];
+    try {
+      await uploadMutation.mutateAsync({
+        eventoId,
+        tipo,
+        file: { uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? undefined },
+      });
+      Alert.alert(t('common.success'), t('prontidao.status.upload_success'));
+    } catch {
+      Alert.alert(t('common.error'), t('prontidao.status.upload_error'));
+    }
+  };
 
   if (isLoading) {
     return (
@@ -60,7 +95,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
         </Text>
         <Button
           label={t('prontidao.status.start_cta')}
-          onPress={() => navigation.navigate('MissaoForm', { step: 1 })}
+          onPress={() => navigation.navigate('MissaoForm', { step: 1, eventoId, internacional })}
           style={{ marginTop: spacing.md }}
         />
       </View>
@@ -71,6 +106,13 @@ export function MissaoStatusScreen(): React.JSX.Element {
     <View style={styles.container}>
       <ScreenHeader title={t('prontidao.status.title')} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {(data?.evento?.nome || missaoNome) ? (
+          <View style={styles.infoCard}>
+            <Text style={styles.infoTitle}>{t('prontidao.status.mission_label')}</Text>
+            <Text style={styles.infoValue}>{data?.evento?.nome ?? missaoNome}</Text>
+          </View>
+        ) : null}
+
         <View style={[styles.statusCard, { borderColor: config.color }]}>
           <Text style={styles.statusIcon}>{config.icon}</Text>
           <Text style={[styles.statusLabel, { color: config.color }]}>{config.label}</Text>
@@ -81,7 +123,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
           <View style={styles.infoCard}>
             <Text style={styles.infoTitle}>{t('prontidao.status.availability_period')}</Text>
             <Text style={styles.infoValue}>
-              {candidatura.disponibilidade_inicio} → {candidatura.disponibilidade_fim}
+              {formatDate(candidatura.disponibilidade_inicio)} → {formatDate(candidatura.disponibilidade_fim)}
             </Text>
           </View>
         ) : null}
@@ -89,29 +131,64 @@ export function MissaoStatusScreen(): React.JSX.Element {
         <View style={styles.docsCard}>
           <Text style={styles.infoTitle}>{t('prontidao.status.documents_sent')}</Text>
           {data?.documentos && data.documentos.length > 0 ? (
-            data.documentos.map(doc => (
-              <View key={doc.tipo} style={styles.docRow}>
-                <Text style={styles.docTipo}>{doc.tipo}</Text>
-                <Text
-                  style={[
-                    styles.docStatus,
-                    {
-                      color:
-                        doc.status === 'valido'
-                          ? colors.status.active
-                          : doc.status === 'invalido'
-                          ? colors.status.critical
-                          : colors.brand.accent,
-                    },
-                  ]}
-                >
-                  {doc.status}
-                </Text>
-              </View>
-            ))
+            data.documentos.map(doc => {
+              const tipoKey = `prontidao.doc.tipo.${doc.tipo}` as const;
+              const statusKey = `prontidao.doc.status.${doc.status}` as const;
+              const statusColor = doc.status === 'valido'
+                ? colors.status.active
+                : doc.status === 'invalido'
+                ? colors.status.critical
+                : colors.brand.accent;
+
+              return (
+                <View key={doc.tipo} style={styles.docRow}>
+                  <Text style={styles.docTipo}>{t(tipoKey, { defaultValue: doc.tipo })}</Text>
+                  <Text style={[styles.docStatus, { color: statusColor }]}>
+                    {t(statusKey, { defaultValue: doc.status })}
+                  </Text>
+                </View>
+              );
+            })
           ) : (
             <Text style={styles.emptyDocs}>{t('prontidao.status.no_documents')}</Text>
           )}
+        </View>
+
+        <View style={styles.docsCard}>
+          <Text style={styles.infoTitle}>{t('prontidao.status.upload_section')}</Text>
+          {UPLOAD_TYPES.map(tipo => {
+            const tipoKey = `prontidao.doc.tipo.${tipo}` as const;
+            const existing = data?.documentos.find(d => d.tipo === tipo);
+            const statusKey = existing
+              ? `prontidao.doc.status.${existing.status}` as const
+              : undefined;
+            const statusColor = existing?.status === 'valido'
+              ? colors.status.active
+              : existing?.status === 'invalido'
+              ? colors.status.critical
+              : colors.brand.accent;
+
+            return (
+              <View key={tipo} style={styles.uploadRow}>
+                <View style={styles.uploadMeta}>
+                  <Text style={styles.docTipo}>{t(tipoKey, { defaultValue: tipo })}</Text>
+                  {statusKey && (
+                    <Text style={[styles.docStatus, { color: statusColor }]}>
+                      {t(statusKey, { defaultValue: existing?.status })}
+                    </Text>
+                  )}
+                </View>
+                <Button
+                  label={existing
+                    ? t('prontidao.status.upload_resend_cta')
+                    : t('prontidao.status.upload_cta')}
+                  onPress={() => { void handleUpload(tipo); }}
+                  variant="secondary"
+                  loading={uploadMutation.isPending}
+                />
+              </View>
+            );
+          })}
         </View>
 
         {candidatura.observacoes_admin ? (
@@ -125,7 +202,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
           {canEdit && (
             <Button
               label={t('prontidao.status.edit_cta')}
-              onPress={() => navigation.navigate('MissaoForm', { step: 1 })}
+              onPress={() => navigation.navigate('MissaoForm', { step: 1, eventoId, internacional })}
               variant="secondary"
               fullWidth
             />
@@ -138,9 +215,11 @@ export function MissaoStatusScreen(): React.JSX.Element {
           />
         </View>
 
-        <Text style={styles.updatedAt}>
-          {t('prontidao.status.last_updated')} {candidatura.updated_at.slice(0, 16).replace('T', ' ')}
-        </Text>
+        {candidatura.updated_at ? (
+          <Text style={styles.updatedAt}>
+            {t('prontidao.status.last_updated')} {formatDateTime(candidatura.updated_at, tz)}
+          </Text>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -215,6 +294,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+  },
+  uploadRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+    gap: spacing.sm,
+  },
+  uploadMeta: {
+    flex: 1,
+    gap: 2,
   },
   docTipo: {
     color: colors.text.secondary,

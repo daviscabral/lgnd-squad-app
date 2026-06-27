@@ -14,6 +14,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { API_URL } from '@/config/api';
 import { useAuthStore } from '@/store/auth.store';
+import { useUserTimezone } from '@/hooks/useUserTimezone';
+import { formatDate, formatDateTime } from '@/utils/date';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import {
@@ -102,7 +104,8 @@ function ComorbidityList({ medical }: { medical: MedicalData }) {
 }
 
 function AtendimentoCard({ a }: { a: LocalAtendimento }) {
-  const date = a.created_at ? new Date(a.created_at).toLocaleString('pt-BR') : '—';
+  const tz = useUserTimezone();
+  const date = a.created_at ? formatDateTime(a.created_at, tz) : '—';
   const contextLabel = a.exercicio_nome ?? a.evento_nome ?? null;
   return (
     <View style={styles.atendimentoCard}>
@@ -172,7 +175,7 @@ export function HakunaProntuarioScreen({ navigation, route }: Props) {
     : {};
 
   const dobLabel = prontuario.nascimento
-    ? new Date(prontuario.nascimento).toLocaleDateString('pt-BR')
+    ? formatDate(prontuario.nascimento)
     : null;
 
   return (

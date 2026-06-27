@@ -21,6 +21,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { useTranslation } from 'react-i18next';
 
 import { API_URL } from '@/config/api';
+import { formatDateTime as formatDateTimeUtil } from '@/utils/date';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
@@ -74,10 +75,7 @@ function formatMoney(value: number | null | undefined): string {
 }
 
 function formatDate(value: string): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('pt-BR');
+  return formatDateTimeUtil(value) || '—';
 }
 
 function resolveAssetUrl(path: string | undefined): string | null {

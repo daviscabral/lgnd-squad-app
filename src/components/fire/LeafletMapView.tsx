@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 
 import { colors } from '@/theme/colors';
@@ -100,7 +100,6 @@ export function LeafletMapView({ markers = [], circles = [], height = 240, inter
         moveOnMarkerPress={false}
         showsCompass={false}
         showsScale={false}
-        {...(Platform.OS === 'android' ? { moveOnMarkerPress: false } : {})}
       >
         {circles.map((circle, index) => (
           <Circle

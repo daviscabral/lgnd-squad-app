@@ -20,7 +20,7 @@
         "aps-environment": "production"
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "A câmera é usada para escanear QR codes de voluntários na portaria.",
+        "NSCameraUsageDescription": "A câmera é usada para escanear QR codes de civis na portaria.",
         "NSLocationWhenInUseUsageDescription": "A localização é usada para registrar o ponto de checkin do voluntário.",
         "NSAppTransportSecurity": {
           "NSExceptionDomains": {
@@ -74,7 +74,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "A câmera é usada para escanear QR codes de voluntários na portaria."
+          "cameraPermission": "A câmera é usada para escanear QR codes de civis na portaria."
         }
       ],
       [
