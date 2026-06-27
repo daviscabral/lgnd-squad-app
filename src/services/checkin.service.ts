@@ -15,7 +15,7 @@ export interface CheckinPayload {
   evento_id: number;
   tipo: CheckinTipo;
   com_veiculo?: number;
-  funcao?: CheckinFuncao;   // obrigatório para eventos FIRE
+  funcao?: CheckinFuncao;
   lat?: number;
   lng?: number;
   acc?: number;
@@ -29,6 +29,23 @@ export interface CheckinResponse {
   funcao: CheckinFuncao | null;
   is_fire: boolean;
   gps: boolean;
+}
+
+export type CheckinBlockedReason =
+  | 'CHECKIN_NO_APPLICATION'
+  | 'CHECKIN_APPLICATION_NOT_APPROVED'
+  | 'CHECKIN_DOCUMENTS_MISSING';
+
+export type CheckinNextAction =
+  | 'VIEW_APPLICATION'
+  | 'COMPLETE_APPLICATION'
+  | 'VIEW_MISSIONS';
+
+export interface CheckinElegibilidadeResponse {
+  canCheckIn: boolean;
+  reason?: CheckinBlockedReason;
+  nextAction?: CheckinNextAction;
+  missingRequirements?: string[];
 }
 
 export interface PortariaLookupResponse {
@@ -52,6 +69,15 @@ export interface PortariaCheckinPayload {
 }
 
 export const checkinService = {
+  async elegibilidade(eventoId: number): Promise<CheckinElegibilidadeResponse> {
+    const { data } = await api.get<{ ok: boolean; data: CheckinElegibilidadeResponse }>(
+      '/checkin/elegibilidade',
+      { params: { evento_id: eventoId } },
+    );
+
+    return data.data;
+  },
+
   async estado(eventoId: number): Promise<CheckinEstadoResponse> {
     const { data } = await api.get<{ ok: boolean; data: CheckinEstadoResponse }>('/checkin/estado', {
       params: { evento_id: eventoId },

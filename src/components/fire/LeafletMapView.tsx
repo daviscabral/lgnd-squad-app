@@ -1,13 +1,15 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import MapView, { Circle, Marker, PROVIDER_DEFAULT, Region } from 'react-native-maps';
+
+import { colors } from '@/theme/colors';
 
 export interface LeafletMarker {
   lat: number;
   lng: number;
   label?: string;
-  color?: string;   // hex, e.g. '#E63B2E'
-  pulse?: boolean;  // blue pulsing dot (user location)
+  color?: string;
+  pulse?: boolean;
 }
 
 export interface LeafletCircle {
@@ -21,121 +23,132 @@ interface LeafletMapViewProps {
   markers?: LeafletMarker[];
   circles?: LeafletCircle[];
   height?: number;
+  interactive?: boolean;
 }
 
-function buildHtml(markers: LeafletMarker[], circles: LeafletCircle[]): string {
-  const markersJson = JSON.stringify(markers);
-  const circlesJson = JSON.stringify(circles);
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body,#map{width:100%;height:100%;background:#12121a}
-.pulse-dot{
-  width:14px;height:14px;border-radius:50%;
-  background:#4A90D9;border:2px solid #fff;
-  box-shadow:0 0 0 0 rgba(74,144,217,.6);
-  animation:pulse 1.8s infinite;
+function clampDelta(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
 }
-@keyframes pulse{
-  0%{box-shadow:0 0 0 0 rgba(74,144,217,.6)}
-  70%{box-shadow:0 0 0 10px rgba(74,144,217,0)}
-  100%{box-shadow:0 0 0 0 rgba(74,144,217,0)}
-}
-.leaflet-control-attribution{display:none}
-</style>
-</head>
-<body>
-<div id="map"></div>
-<script>
-(function(){
-  var map = L.map('map',{zoomControl:true,attributionControl:false});
-  L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    {maxZoom:19,subdomains:'abcd'}
-  ).addTo(map);
 
-  var markers = ${markersJson};
-  var circles = ${circlesJson};
-  var group   = L.featureGroup();
+function buildRegion(markers: LeafletMarker[], circles: LeafletCircle[]): Region {
+  const points = [
+    ...markers.map((marker) => ({ lat: marker.lat, lng: marker.lng })),
+    ...circles.flatMap((circle) => {
+      const latOffset = circle.radiusM / 111_320;
+      const lngDivisor = Math.max(Math.cos(circle.lat * Math.PI / 180), 0.2);
+      const lngOffset = circle.radiusM / (111_320 * lngDivisor);
 
-  circles.forEach(function(c){
-    var circ = L.circle([c.lat,c.lng],{
-      radius: c.radiusM,
-      color: c.color||'#E63B2E',
-      fillColor: c.color||'#E63B2E',
-      fillOpacity: 0.12,
-      weight: 1.5,
-    }).addTo(map);
-    group.addLayer(circ);
-  });
+      return [
+        { lat: circle.lat - latOffset, lng: circle.lng - lngOffset },
+        { lat: circle.lat + latOffset, lng: circle.lng + lngOffset },
+      ];
+    }),
+  ];
 
-  markers.forEach(function(m){
-    var lyr;
-    if(m.pulse){
-      var el = document.createElement('div');
-      el.className = 'pulse-dot';
-      lyr = L.marker([m.lat,m.lng],{
-        icon: L.divIcon({className:'',html:el,iconSize:[14,14],iconAnchor:[7,7]})
-      }).addTo(map);
-    } else {
-      var color = m.color||'#E63B2E';
-      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36" width="24" height="36">'
-        +'<path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24S24 21 24 12C24 5.4 18.6 0 12 0z" fill="'+color+'"/>'
-        +'<circle cx="12" cy="12" r="5" fill="#fff"/>'
-        +'</svg>';
-      lyr = L.marker([m.lat,m.lng],{
-        icon: L.divIcon({
-          className:'',
-          html: svg,
-          iconSize:[24,36],
-          iconAnchor:[12,36],
-          popupAnchor:[0,-36],
-        })
-      }).addTo(map);
-    }
-    if(m.label) lyr.bindPopup('<b style="font-size:13px">'+m.label+'</b>');
-    group.addLayer(lyr);
-  });
-
-  if(group.getLayers().length>0){
-    map.fitBounds(group.getBounds(),{padding:[28,28],maxZoom:17});
-  } else {
-    map.setView([-15.8,-47.9],5);
+  if (points.length === 0) {
+    return {
+      latitude: -15.8,
+      longitude: -47.9,
+      latitudeDelta: 18,
+      longitudeDelta: 18,
+    };
   }
-})();
-</script>
-</body>
-</html>`;
+
+  const lats = points.map((point) => point.lat);
+  const lngs = points.map((point) => point.lng);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+
+  const latitude = (minLat + maxLat) / 2;
+  const longitude = (minLng + maxLng) / 2;
+  const latitudeDelta = clampDelta((maxLat - minLat) * 1.5 || 0.012, 0.008, 18);
+  const longitudeDelta = clampDelta((maxLng - minLng) * 1.5 || 0.012, 0.008, 18);
+
+  return {
+    latitude,
+    longitude,
+    latitudeDelta,
+    longitudeDelta,
+  };
 }
 
-export function LeafletMapView({ markers = [], circles = [], height = 240 }: LeafletMapViewProps) {
-  const html = useMemo(() => buildHtml(markers, circles), [markers, circles]);
+export function LeafletMapView({ markers = [], circles = [], height = 240, interactive = true }: LeafletMapViewProps) {
+  const initialRegion = useMemo(() => buildRegion(markers, circles), [markers, circles]);
+  const mapKey = useMemo(
+    () => JSON.stringify({
+      markers: markers.map((marker) => [marker.lat, marker.lng, marker.label, marker.color, marker.pulse]),
+      circles: circles.map((circle) => [circle.lat, circle.lng, circle.radiusM, circle.color]),
+    }),
+    [markers, circles],
+  );
 
   return (
     <View style={[styles.container, { height }]}>
-      <WebView
-        source={{ html }}
-        style={styles.webview}
-        scrollEnabled={false}
-        originWhitelist={['*']}
-        allowsInlineMediaPlayback
-        javaScriptEnabled
-        domStorageEnabled
-        startInLoadingState={false}
-        androidLayerType="hardware"
-      />
+      <MapView
+        key={mapKey}
+        provider={PROVIDER_DEFAULT}
+        style={StyleSheet.absoluteFill}
+        initialRegion={initialRegion}
+        loadingEnabled
+        toolbarEnabled={false}
+        scrollEnabled={interactive}
+        zoomEnabled={interactive}
+        rotateEnabled={false}
+        pitchEnabled={false}
+        moveOnMarkerPress={false}
+        showsCompass={false}
+        showsScale={false}
+        {...(Platform.OS === 'android' ? { moveOnMarkerPress: false } : {})}
+      >
+        {circles.map((circle, index) => (
+          <Circle
+            key={`circle-${index}-${circle.lat}-${circle.lng}-${circle.radiusM}`}
+            center={{ latitude: circle.lat, longitude: circle.lng }}
+            radius={circle.radiusM}
+            strokeColor={circle.color ?? '#E63B2E'}
+            fillColor="rgba(230,59,46,0.12)"
+            strokeWidth={2}
+          />
+        ))}
+
+        {markers.map((marker, index) => (
+          <Marker
+            key={`marker-${index}-${marker.lat}-${marker.lng}-${marker.label ?? ''}`}
+            coordinate={{ latitude: marker.lat, longitude: marker.lng }}
+            title={marker.label}
+            pinColor={marker.pulse ? '#4A90D9' : (marker.color ?? '#E63B2E')}
+          />
+        ))}
+      </MapView>
+
+      {markers.length === 0 && circles.length === 0 && (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>Mapa indisponível para esta estação.</Text>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { borderRadius: 14, overflow: 'hidden' },
-  webview:   { flex: 1, backgroundColor: '#12121a' },
+  container: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#dfe8f1',
+  },
+  emptyState: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(223,232,241,0.96)',
+    paddingHorizontal: 20,
+  },
+  emptyText: {
+    color: colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
 });

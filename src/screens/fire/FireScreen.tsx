@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FirePassage, FireScanResult, FireSquadMember } from '@/services/fire.service';
+import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FirePassage, FireScanResult, FireSquadMember, FireStation } from '@/services/fire.service';
 import { extractStationCode } from '@/features/fire/extractStationCode';
 import { getNextStation } from '@/features/fire/getNextStation';
 import { validateFireScan } from '@/features/fire/validateFireScan';
@@ -32,9 +32,14 @@ type ScreenMode =
   | { mode: 'scanning' }
   | { mode: 'result'; result: FireScanResult };
 
+type ManagerViewState =
+  | { mode: 'list' }
+  | { mode: 'squad'; squadId: number };
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const SQUAD_STATUS_LABEL: Record<string, string> = {
+  nao_iniciado:    'Não iniciado',
   aguardando:       'Pronto para iniciar',
   em_deslocamento:  'Em deslocamento',
   em_estacao:       'Em estação',
@@ -42,6 +47,7 @@ const SQUAD_STATUS_LABEL: Record<string, string> = {
 };
 
 const SQUAD_STATUS_COLOR: Record<string, string> = {
+  nao_iniciado:    colors.text.muted,
   aguardando:       colors.text.muted,
   em_deslocamento:  '#4FC3F7',
   em_estacao:       colors.status.standby,
@@ -90,6 +96,7 @@ export function FireScreen() {
   const [selectedEventoId, setSelectedEventoId] = useState<number | null>(null);
   const [selectedExercicioId, setSelectedExercicioId] = useState<number | null>(null);
   const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false);
+  const [managerView, setManagerView] = useState<ManagerViewState>({ mode: 'list' });
   const [permission, requestPermission] = useCameraPermissions();
   const appState = useRef(AppState.currentState);
 
@@ -197,6 +204,16 @@ export function FireScreen() {
     refetchInterval: 30_000,
   });
 
+  const managerSquadDetailQuery = useQuery<FireExercicioData>({
+    queryKey: ['fire', 'exercicio', 'manager-squad', selectedExercicioId, managerView.mode === 'squad' ? managerView.squadId : null],
+    queryFn: () => fireService.exercicio(
+      selectedExercicioId ?? undefined,
+      managerView.mode === 'squad' ? managerView.squadId : undefined,
+    ),
+    enabled: isFireManager && selectedExercicioId !== null && managerView.mode === 'squad',
+    staleTime: 10_000,
+  });
+
   const { data, isLoading, isError, refetch, isFetching } = useQuery<FireExercicioData>({
     queryKey: ['fire', 'exercicio'],
     queryFn:  () => fireService.exercicio(),
@@ -214,6 +231,9 @@ export function FireScreen() {
         if (selectedExercicioId !== null) {
           tasks.push(fireLiveQuery.refetch());
         }
+        if (managerView.mode === 'squad') {
+          tasks.push(managerSquadDetailQuery.refetch());
+        }
       } else {
         tasks.push(refetch());
       }
@@ -221,6 +241,14 @@ export function FireScreen() {
       await Promise.all(tasks);
     },
   });
+
+  useEffect(() => {
+    if (!isFireManager) {
+      return;
+    }
+
+    setManagerView({ mode: 'list' });
+  }, [isFireManager, selectedExercicioId]);
 
   // ── Scan mutation ─────────────────────────────────────────────────────────
 
@@ -287,10 +315,304 @@ export function FireScreen() {
   const open_passage = data?.open_passage ?? null;
   const nextStation = getNextStation(stations, passages, open_passage);
 
+  const renderSquadOverviewContent = ({
+    exercicioData,
+    squadData,
+    stationsData,
+    membersData,
+    passagesData,
+    openPassageData,
+    nextStationData,
+    onRefresh,
+    refreshing,
+    readOnly = false,
+    headerLabel = 'FIRE',
+    backAction,
+  }: {
+    exercicioData: FireExercicio;
+    squadData: NonNullable<FireExercicioData['squad']>;
+    stationsData: FireStation[];
+    membersData: FireSquadMember[];
+    passagesData: FirePassage[];
+    openPassageData: FirePassage | null;
+    nextStationData: FireStation | null;
+    onRefresh: () => void;
+    refreshing: boolean;
+    readOnly?: boolean;
+    headerLabel?: string;
+    backAction?: () => void;
+  }) => {
+    const visitedStationIds = new Set(passagesData.filter((p) => p.closed_at !== null).map((p) => p.station_id));
+    const visitedCountLocal = visitedStationIds.size;
+    const totalCountLocal = stationsData.length;
+    const progressPctLocal = totalCountLocal > 0 ? visitedCountLocal / totalCountLocal : 0;
+    const canAssignMessengerLocal = !readOnly
+      && exercicioData.status === 'ativo'
+      && currentUser?.id === squadData.leaderUserId;
+    const hasPendingProofLocal = openPassageData !== null;
+    const canScanLocal = !readOnly
+      && exercicioData.status === 'ativo'
+      && squadData.status !== 'finalizado'
+      && nextStationData !== null
+      && !hasPendingProofLocal
+      && !proofMutation.isPending;
+    const squadStatusColorLocal = SQUAD_STATUS_COLOR[squadData.status] ?? colors.text.muted;
+
+    return (
+      <>
+        <Card style={styles.fireOverviewHeaderCard}>
+          <View style={styles.managerTopRow}>
+            <View style={styles.managerTitleBlock}>
+              <Text style={styles.managerEyebrow}>{headerLabel}</Text>
+              <Text style={styles.managerTitle}>{exercicioData.nome}</Text>
+              {readOnly && (
+                <Text style={styles.managerSubtitle}>
+                  Acompanhando a visão operacional atual deste squad.
+                </Text>
+              )}
+            </View>
+            <View style={styles.headerActions}>
+              {backAction && (
+                <TouchableOpacity onPress={backAction} style={styles.backBtn}>
+                  <MaterialCommunityIcons name="arrow-left" size={20} color={colors.text.secondary} />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={onRefresh} disabled={refreshing} style={styles.refreshBtn}>
+                <MaterialCommunityIcons
+                  name="refresh"
+                  size={20}
+                  color={refreshing ? colors.text.muted : colors.text.secondary}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Card>
+
+        <Card style={styles.squadCard}>
+          <View style={styles.squadHeader}>
+            {squadData.cor ? (
+              <View style={[styles.squadDot, { backgroundColor: squadData.cor }]} />
+            ) : (
+              <MaterialCommunityIcons name="shield-sword" size={20} color={colors.brand.primary} />
+            )}
+            <Text style={styles.squadName}>{squadData.nome}</Text>
+          </View>
+          <View style={[styles.statusPill, { borderColor: squadStatusColorLocal }]}>
+            <Text style={[styles.statusPillText, { color: squadStatusColorLocal }]}>
+              {SQUAD_STATUS_LABEL[squadData.status] ?? squadData.status}
+            </Text>
+          </View>
+          {openPassageData && (
+            <View style={styles.currentStationRow}>
+              <MaterialCommunityIcons name="map-marker-radius" size={16} color={colors.status.standby} />
+              <Text style={styles.currentStationLabel}>
+                Estação atual: {openPassageData.station_nome ?? `#${openPassageData.station_id}`}
+              </Text>
+            </View>
+          )}
+          {nextStationData && (
+            <View style={styles.nextStationRow}>
+              <MaterialCommunityIcons
+                name={openPassageData ? 'flag-checkered' : 'map-marker-path'}
+                size={16}
+                color={colors.brand.primary}
+              />
+              <Text style={styles.nextStationLabel}>
+                {openPassageData ? 'Próxima estação:' : 'Próxima estação atribuída:'} {nextStationData.nome}
+              </Text>
+            </View>
+          )}
+          {!!squadData.leaderName && (
+            <View style={styles.nextStationRow}>
+              <MaterialCommunityIcons name="account-star-outline" size={16} color={colors.text.secondary} />
+              <Text style={styles.infoLabel}>Líder: {squadData.leaderName}</Text>
+            </View>
+          )}
+          {!!squadData.messengerName && (
+            <View style={styles.nextStationRow}>
+              <MaterialCommunityIcons name="message-badge-outline" size={16} color={colors.brand.primary} />
+              <Text style={styles.nextStationLabel}>Mensageiro: {squadData.messengerName}</Text>
+            </View>
+          )}
+        </Card>
+
+        {canAssignMessengerLocal && membersData.length > 0 && (
+          <Card style={styles.messengerCard}>
+            <Text style={styles.messengerTitle}>Mensageiro do dia</Text>
+            <View style={styles.messengerOptions}>
+              {membersData.map((member) => {
+                const selected = Number(squadData.messengerUserId ?? 0) === member.usuario_id;
+                return (
+                  <TouchableOpacity
+                    key={member.usuario_id}
+                    style={[styles.messengerOption, selected && styles.messengerOptionActive]}
+                    activeOpacity={0.85}
+                    onPress={() => messengerMutation.mutate(selected ? null : member.usuario_id)}
+                    disabled={messengerMutation.isPending}
+                  >
+                    <Text style={[styles.messengerOptionName, selected && styles.messengerOptionNameActive]}>
+                      {member.nome}
+                    </Text>
+                    <Text style={styles.messengerOptionRole}>{memberRoleLabel(member.role)}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Card>
+        )}
+
+        <Card>
+          <View style={styles.progressHeader}>
+            <Text style={styles.progressLabel}>PROGRESSO</Text>
+            <Text style={styles.progressCount}>{visitedCountLocal} / {totalCountLocal}</Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${Math.round(progressPctLocal * 100)}%` as any }]} />
+          </View>
+        </Card>
+
+        {hasPendingProofLocal && (
+          <Card style={styles.proofCard}>
+            <View style={styles.proofHeader}>
+              <MaterialCommunityIcons name="camera-outline" size={20} color={colors.brand.primary} />
+              <Text style={styles.proofTitle}>Prova pendente</Text>
+            </View>
+            <Text style={styles.emptyText}>
+              Envie a foto da estação {openPassageData?.station_nome ?? nextStationData?.nome ?? ''} para concluir a missão atual.
+            </Text>
+            {!readOnly && (
+              <Button
+                label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'ENVIAR FOTO DA PROVA'}
+                variant="primary"
+                fullWidth
+                onPress={() => openPassageData?.station_code && captureAndUploadProof(openPassageData.station_code)}
+                onLongPress={() => openPassageData?.station_code && simulateProof(openPassageData.station_code)}
+                delayLongPress={5000}
+                disabled={proofMutation.isPending}
+              />
+            )}
+          </Card>
+        )}
+
+        {nextStationData && !hasPendingProofLocal && (
+          <NextStationMapCard
+            station={nextStationData}
+            userLat={userLocation?.lat}
+            userLng={userLocation?.lng}
+          />
+        )}
+
+        {canScanLocal && (
+          <Button
+            label="ESCANEAR ESTAÇÃO"
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={startScan}
+          />
+        )}
+
+        {!canScanLocal && !readOnly && (
+          <View style={styles.finishedBanner}>
+            <MaterialCommunityIcons
+              name={nextStationData === null || squadData.status === 'finalizado' ? 'trophy' : 'lock-outline'}
+              size={28}
+              color={nextStationData === null || squadData.status === 'finalizado' ? '#FFD700' : colors.text.muted}
+            />
+            <Text style={styles.finishedText}>
+              {squadData.status === 'finalizado'
+                ? 'Exercício concluído!'
+                : hasPendingProofLocal
+                  ? 'A próxima estação será liberada após o envio da foto da prova.'
+                  : nextStationData === null
+                    ? 'Exercício concluído!'
+                    : 'O exercício FIRE não está mais aceitando scans.'}
+            </Text>
+          </View>
+        )}
+      </>
+    );
+  };
+
   if (isFireManager) {
     const liveData = fireLiveQuery.data;
     const selectedExercise = (fireExercisesQuery.data?.exercicios ?? []).find((item) => item.id === selectedExercicioId) ?? null;
     const selectedFireEvent = fireEvents.find((evento) => evento.id === selectedEventoId) ?? null;
+    const managerSquadData = managerSquadDetailQuery.data;
+    const managerSquadErrorMessage =
+      (managerSquadDetailQuery.error as any)?.response?.data?.error?.message
+      ?? (managerSquadDetailQuery.error as Error | null)?.message
+      ?? 'Não foi possível carregar a visão deste squad para o exercício selecionado.';
+
+    if (managerView.mode === 'squad') {
+      return (
+        <View style={styles.flex}>
+          <FloatingOperationalHeader
+            eventoAtivo={selectedFireEvent}
+            eventosDisponiveis={fireEvents}
+            onSelectEvento={(evento) => setSelectedEventoId(evento.id)}
+          />
+          <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
+          <ScrollView
+            onScroll={scrollRefresh.onScroll}
+            scrollEventThrottle={scrollRefresh.scrollEventThrottle}
+            contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}
+          >
+            {!!managerSquadDetailQuery.isError && (
+              <Card>
+                <Text style={styles.emptyTitle}>Squad indisponível</Text>
+                <Text style={styles.emptyText}>{managerSquadErrorMessage}</Text>
+                <Button
+                  label="Voltar para lista"
+                  variant="secondary"
+                  onPress={() => setManagerView({ mode: 'list' })}
+                  style={{ marginTop: spacing.md }}
+                />
+              </Card>
+            )}
+
+            {managerSquadDetailQuery.isLoading && (
+              <Card>
+                <Text style={styles.emptyTitle}>Carregando squad</Text>
+                <Text style={styles.emptyText}>Buscando a situação operacional atual deste squad.</Text>
+              </Card>
+            )}
+
+            {!managerSquadDetailQuery.isError && !managerSquadDetailQuery.isLoading && !managerSquadData?.squad && (
+              <Card>
+                <Text style={styles.emptyTitle}>Squad indisponível</Text>
+                <Text style={styles.emptyText}>Este squad não retornou dados operacionais para o exercício selecionado.</Text>
+                <Button
+                  label="Voltar para lista"
+                  variant="secondary"
+                  onPress={() => setManagerView({ mode: 'list' })}
+                  style={{ marginTop: spacing.md }}
+                />
+              </Card>
+            )}
+
+            {!!managerSquadData?.squad && renderSquadOverviewContent({
+              exercicioData: managerSquadData.exercicio,
+              squadData: managerSquadData.squad,
+              stationsData: managerSquadData.stations,
+              membersData: managerSquadData.members,
+              passagesData: managerSquadData.passages,
+              openPassageData: managerSquadData.open_passage,
+              nextStationData: getNextStation(
+                managerSquadData.stations,
+                managerSquadData.passages,
+                managerSquadData.open_passage,
+              ),
+              onRefresh: () => managerSquadDetailQuery.refetch(),
+              refreshing: managerSquadDetailQuery.isFetching,
+              readOnly: true,
+              headerLabel: 'FIRE • SQUAD',
+              backAction: () => setManagerView({ mode: 'list' }),
+            })}
+          </ScrollView>
+        </View>
+      );
+    }
 
     return (
       <View style={styles.flex}>
@@ -400,10 +722,16 @@ export function FireScreen() {
                   ?? null;
 
                 return (
-                  <Card key={item.id} style={styles.squadCard}>
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.9}
+                    onPress={() => setManagerView({ mode: 'squad', squadId: item.id })}
+                  >
+                    <Card style={styles.squadCard}>
                     <View style={styles.squadHeader}>
                       {item.cor ? <View style={[styles.squadDot, { backgroundColor: item.cor }]} /> : null}
                       <Text style={styles.squadName}>{item.nome}</Text>
+                      <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.muted} />
                     </View>
                     <View style={[styles.statusPill, { borderColor: statusColor }]}>
                       <Text style={[styles.statusPillText, { color: statusColor }]}>
@@ -421,7 +749,8 @@ export function FireScreen() {
                     {!!item.messengerName && (
                       <Text style={styles.infoLabel}>Mensageiro: {item.messengerName}</Text>
                     )}
-                  </Card>
+                    </Card>
+                  </TouchableOpacity>
                 );
               })}
             </>
@@ -643,12 +972,6 @@ export function FireScreen() {
 
   const exercicioData = exercicio!;
   const squadData = squad!;
-  const visitedIds = new Set(passages.filter((p: FirePassage) => p.closed_at !== null).map((p: FirePassage) => p.station_id));
-  const visitedCount = visitedIds.size;
-  const totalCount   = stations.length;
-  const progressPct  = totalCount > 0 ? visitedCount / totalCount : 0;
-  const canAssignMessenger = exercicioData.status === 'ativo' && currentUser?.id === squadData.leaderUserId;
-
   // ── Scan mode ─────────────────────────────────────────────────────────────
 
   if (screenMode.mode === 'scanning') {
@@ -810,14 +1133,6 @@ export function FireScreen() {
 
   // ── Overview mode ─────────────────────────────────────────────────────────
 
-  const squadStatusColor = SQUAD_STATUS_COLOR[squadData.status] ?? colors.text.muted;
-  const hasPendingProof = open_passage !== null;
-  const canScan = exercicioData.status === 'ativo'
-    && squadData.status !== 'finalizado'
-    && nextStation !== null
-    && !hasPendingProof
-    && !proofMutation.isPending;
-
   return (
     <View style={styles.flex}>
       <FloatingOperationalHeader title="FIRE" />
@@ -827,165 +1142,17 @@ export function FireScreen() {
         scrollEventThrottle={scrollRefresh.scrollEventThrottle}
         contentContainerStyle={[styles.content, { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.xl }]}
       >
-        <Card style={styles.fireOverviewHeaderCard}>
-          <View style={styles.managerTopRow}>
-            <View style={styles.managerTitleBlock}>
-              <Text style={styles.managerEyebrow}>FIRE</Text>
-              <Text style={styles.managerTitle}>{exercicioData.nome}</Text>
-            </View>
-            <TouchableOpacity onPress={() => refetch()} disabled={isFetching} style={styles.refreshBtn}>
-              <MaterialCommunityIcons
-                name="refresh"
-                size={20}
-                color={isFetching ? colors.text.muted : colors.text.secondary}
-              />
-            </TouchableOpacity>
-          </View>
-        </Card>
-
-        {/* Squad card */}
-        <Card style={styles.squadCard}>
-          <View style={styles.squadHeader}>
-            {squadData.cor ? (
-              <View style={[styles.squadDot, { backgroundColor: squadData.cor }]} />
-            ) : (
-              <MaterialCommunityIcons name="shield-sword" size={20} color={colors.brand.primary} />
-            )}
-            <Text style={styles.squadName}>{squadData.nome}</Text>
-          </View>
-          <View style={[styles.statusPill, { borderColor: squadStatusColor }]}>
-            <Text style={[styles.statusPillText, { color: squadStatusColor }]}>
-              {SQUAD_STATUS_LABEL[squadData.status] ?? squadData.status}
-            </Text>
-          </View>
-          {open_passage && (
-            <View style={styles.currentStationRow}>
-              <MaterialCommunityIcons name="map-marker-radius" size={16} color={colors.status.standby} />
-              <Text style={styles.currentStationLabel}>
-                Estação atual: {open_passage.station_nome ?? `#${open_passage.station_id}`}
-              </Text>
-            </View>
-          )}
-          {nextStation && (
-            <View style={styles.nextStationRow}>
-              <MaterialCommunityIcons
-                name={open_passage ? 'flag-checkered' : 'map-marker-path'}
-                size={16}
-                color={colors.brand.primary}
-              />
-              <Text style={styles.nextStationLabel}>
-                {open_passage ? 'Próxima estação:' : 'Próxima estação atribuída:'} {nextStation.nome}
-              </Text>
-            </View>
-          )}
-          {!!squadData.leaderName && (
-            <View style={styles.nextStationRow}>
-              <MaterialCommunityIcons name="account-star-outline" size={16} color={colors.text.secondary} />
-              <Text style={styles.infoLabel}>Líder: {squadData.leaderName}</Text>
-            </View>
-          )}
-          {!!squadData.messengerName && (
-            <View style={styles.nextStationRow}>
-              <MaterialCommunityIcons name="message-badge-outline" size={16} color={colors.brand.primary} />
-              <Text style={styles.nextStationLabel}>Mensageiro: {squadData.messengerName}</Text>
-            </View>
-          )}
-        </Card>
-
-        {canAssignMessenger && members.length > 0 && (
-          <Card style={styles.messengerCard}>
-            <Text style={styles.messengerTitle}>Mensageiro do dia</Text>
-            <View style={styles.messengerOptions}>
-              {members.map((member: FireSquadMember) => {
-                const selected = Number(squadData.messengerUserId ?? 0) === member.usuario_id;
-                return (
-                  <TouchableOpacity
-                    key={member.usuario_id}
-                    style={[styles.messengerOption, selected && styles.messengerOptionActive]}
-                    activeOpacity={0.85}
-                    onPress={() => messengerMutation.mutate(selected ? null : member.usuario_id)}
-                    disabled={messengerMutation.isPending}
-                  >
-                    <Text style={[styles.messengerOptionName, selected && styles.messengerOptionNameActive]}>
-                      {member.nome}
-                    </Text>
-                    <Text style={styles.messengerOptionRole}>{memberRoleLabel(member.role)}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Card>
-        )}
-
-        {/* Progress */}
-        <Card>
-          <View style={styles.progressHeader}>
-            <Text style={styles.progressLabel}>PROGRESSO</Text>
-            <Text style={styles.progressCount}>{visitedCount} / {totalCount}</Text>
-          </View>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${Math.round(progressPct * 100)}%` as any }]} />
-          </View>
-        </Card>
-
-        {hasPendingProof && (
-          <Card style={styles.proofCard}>
-            <View style={styles.proofHeader}>
-              <MaterialCommunityIcons name="camera-outline" size={20} color={colors.brand.primary} />
-              <Text style={styles.proofTitle}>Prova pendente</Text>
-            </View>
-            <Text style={styles.emptyText}>
-              Envie a foto da estação {open_passage?.station_nome ?? nextStation?.nome ?? ''} para concluir a missão atual.
-            </Text>
-            <Button
-              label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'ENVIAR FOTO DA PROVA'}
-              variant="primary"
-              fullWidth
-              onPress={() => open_passage?.station_code && captureAndUploadProof(open_passage.station_code)}
-              onLongPress={() => open_passage?.station_code && simulateProof(open_passage.station_code)}
-              delayLongPress={5000}
-              disabled={proofMutation.isPending}
-            />
-          </Card>
-        )}
-
-        {nextStation && !hasPendingProof && (
-          <NextStationMapCard
-            station={nextStation}
-            userLat={userLocation?.lat}
-            userLng={userLocation?.lng}
-          />
-        )}
-
-        {/* Scan button */}
-        {canScan && (
-          <Button
-            label="ESCANEAR ESTAÇÃO"
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={startScan}
-          />
-        )}
-
-        {!canScan && (
-          <View style={styles.finishedBanner}>
-            <MaterialCommunityIcons
-              name={nextStation === null || squadData.status === 'finalizado' ? 'trophy' : 'lock-outline'}
-              size={28}
-              color={nextStation === null || squadData.status === 'finalizado' ? '#FFD700' : colors.text.muted}
-            />
-            <Text style={styles.finishedText}>
-              {squadData.status === 'finalizado'
-                ? 'Exercício concluído!'
-                : hasPendingProof
-                  ? 'A próxima estação será liberada após o envio da foto da prova.'
-                  : nextStation === null
-                    ? 'Exercício concluído!'
-                    : 'O exercício FIRE não está mais aceitando scans.'}
-            </Text>
-          </View>
-        )}
+        {renderSquadOverviewContent({
+          exercicioData,
+          squadData,
+          stationsData: stations,
+          membersData: members,
+          passagesData: passages,
+          openPassageData: open_passage,
+          nextStationData: nextStation,
+          onRefresh: () => refetch(),
+          refreshing: isFetching,
+        })}
       </ScrollView>
     </View>
   );
@@ -1025,6 +1192,21 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   managerTitleBlock: { flex: 1, gap: 4 },
   managerEyebrow: {

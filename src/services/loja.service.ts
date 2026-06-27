@@ -52,12 +52,18 @@ export interface LojaPixData {
   valor: number;
 }
 
+export interface LojaConfig {
+  enabled: boolean;
+  disabled_reason: string;
+}
+
 export const lojaService = {
   async catalogo(): Promise<{
     produtos: LojaProduto[];
     meus_pedidos: LojaPedido[];
     can_manage_orders: boolean;
     can_manage_stock: boolean;
+    config: LojaConfig;
   }> {
     const { data } = await api.get('/loja/catalogo');
     return data.data;
@@ -119,6 +125,19 @@ export const lojaService = {
   async adminPedido(id: number): Promise<LojaPedido> {
     const { data } = await api.get('/loja/admin/pedido', { params: { id } });
     return data.data.pedido;
+  },
+
+  async adminConfig(): Promise<LojaConfig> {
+    const { data } = await api.get('/loja/admin/config');
+    return data.data.config;
+  },
+
+  async atualizarConfig(payload: { enabled: boolean; disabled_reason?: string }): Promise<LojaConfig> {
+    const form = new FormData();
+    form.append('enabled', payload.enabled ? '1' : '0');
+    form.append('disabled_reason', payload.disabled_reason?.trim() ?? '');
+    const { data } = await api.post('/loja/admin/config', form);
+    return data.data.config;
   },
 
   async atualizarPedido(id: number, payload: { status: string; observacoes_admin?: string }): Promise<LojaPedido> {

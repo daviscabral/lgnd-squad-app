@@ -157,6 +157,15 @@ export function isPortariaOnlyUser(user: AuthUser | null): boolean {
   return canAccessPortaria(user) && !canAccessPeopleArea(user) && !hasRole(user, 'admin');
 }
 
+export function canAccessProntidao(user: AuthUser | null): boolean {
+  if (!user) return false;
+  const isLegendario =
+    user.tipo_pessoa === 'legendario' ||
+    hasRole(user, 'legendario') ||
+    (user.numero_legendario ?? '') !== '';
+  return isLegendario || hasRole(user, 'superadmin') || hasRole(user, 'admin');
+}
+
 interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;

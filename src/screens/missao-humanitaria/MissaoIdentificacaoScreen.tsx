@@ -1,0 +1,214 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import { missaoHumanitariaService, LookupLegendarioResult } from '@/services/missaoHumanitaria.service';
+import { useAuthStore } from '@/store/auth.store';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { Button } from '@/components/ui/Button';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import type { ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
+
+export function MissaoIdentificacaoScreen(): React.JSX.Element {
+  const navigation   = useNavigation<any>();
+  const route        = useRoute<RouteProp<ProntidaoStackParamList, 'MissaoIdentificacao'>>();
+  const { t }        = useTranslation();
+  const { user }     = useAuthStore();
+
+  const eventoId     = route.params?.eventoId;
+  const internacional = route.params?.internacional ?? true;
+  const [numero, setNumero]       = useState('');
+  const [loading, setLoading]     = useState(false);
+  const [result, setResult]       = useState<LookupLegendarioResult | null>(null);
+
+  const isLoggedIn = !!user;
+  const userNumeroLeg = user?.numero_legendario ?? '';
+
+  const handleLookup = async (): Promise<void> => {
+    const query = numero.trim() || userNumeroLeg;
+    if (!query) {
+      Alert.alert(t('prontidao.identification.error.required'), t('prontidao.identification.error.required_body'));
+      return;
+    }
+
+    setLoading(true);
+    setResult(null);
+
+    try {
+      const res = await missaoHumanitariaService.lookupLegendario(query);
+      setResult(res);
+
+      if (!res.found) {
+        Alert.alert(
+          t('prontidao.identification.error.not_found'),
+          t('prontidao.identification.error.not_found_body'),
+        );
+        return;
+      }
+
+      if (res.candidatura_status && res.candidatura_status !== 'rascunho') {
+        navigation.navigate('MissaoStatus');
+        return;
+      }
+
+      navigation.navigate('MissaoForm', {
+        step: 1,
+        eventoId,
+        internacional,
+        prefillUsuario: res.usuario,
+      });
+    } catch {
+      Alert.alert(t('common.error'), t('prontidao.identification.error.search_failed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <ScreenHeader title={t('prontidao.identification.title')} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>{t('prontidao.identification.confirm_identity')}</Text>
+        <Text style={styles.subtitle}>
+          {t('prontidao.identification.hint')}
+        </Text>
+
+        {isLoggedIn && userNumeroLeg ? (
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>{t('prontidao.identification.logged_in_as')}</Text>
+            <Text style={styles.cardName}>{user?.nome}</Text>
+            <Text style={styles.cardMeta}>{t('prontidao.identification.legendary_number_prefix')} {userNumeroLeg}</Text>
+            <Button
+              label={t('prontidao.identification.continue_cta')}
+              onPress={handleLookup}
+              loading={loading}
+              fullWidth
+              style={{ marginTop: spacing.md }}
+            />
+          </View>
+        ) : (
+          <>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>{t('prontidao.identification.legendary_number_label')}</Text>
+              <TextInput
+                style={styles.input}
+                value={numero}
+                onChangeText={setNumero}
+                placeholder={t('prontidao.identification.legendary_number_placeholder')}
+                placeholderTextColor={colors.text.muted}
+                keyboardType="numeric"
+                returnKeyType="search"
+                onSubmitEditing={handleLookup}
+                editable={!loading}
+              />
+            </View>
+
+            {loading && (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={colors.brand.primary} />
+                <Text style={styles.loadingText}>{t('prontidao.identification.searching')}</Text>
+              </View>
+            )}
+
+            <Button
+              label={t('prontidao.identification.search_cta')}
+              onPress={handleLookup}
+              loading={loading}
+              disabled={loading || numero.trim() === ''}
+              fullWidth
+            />
+
+            <Button
+              label={t('prontidao.identification.login_cta')}
+              onPress={() => navigation.navigate('Login')}
+              variant="ghost"
+              fullWidth
+            />
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  title: {
+    color: colors.text.primary,
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: spacing.xs,
+  },
+  subtitle: {
+    color: colors.text.secondary,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  card: {
+    backgroundColor: colors.background.surface,
+    borderRadius: 14,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: spacing.xs,
+  },
+  cardLabel: {
+    color: colors.text.muted,
+    fontSize: 12,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  cardName: {
+    color: colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  cardMeta: {
+    color: colors.text.secondary,
+    fontSize: 14,
+  },
+  inputGroup: {
+    gap: spacing.xs,
+  },
+  label: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  input: {
+    backgroundColor: colors.background.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    color: colors.text.primary,
+    fontSize: 16,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    justifyContent: 'center',
+  },
+  loadingText: {
+    color: colors.text.secondary,
+    fontSize: 14,
+  },
+});

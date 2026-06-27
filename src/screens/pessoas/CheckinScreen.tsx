@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,16 +6,17 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 
 import { useTranslation } from 'react-i18next';
 
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
-import { checkinService, CheckinTipo, CheckinFuncao } from '@/services/checkin.service';
+import { checkinService, CheckinTipo } from '@/services/checkin.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
@@ -64,6 +65,9 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     CHECKIN_FIRE_FUNCAO_REQUIRED: ['checkin.error.fire_funcao_required_title', 'checkin.error.fire_funcao_required'],
     CHECKIN_FIRE_ASSIGNMENT_REQUIRED: ['checkin.error.fire_assignment_required_title', 'checkin.error.fire_assignment_required'],
     CHECKIN_FIRE_FORA_DA_JANELA: ['checkin.error.fire_fora_da_janela_title', 'checkin.error.fire_fora_da_janela'],
+    CHECKIN_NO_APPLICATION: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_no_application'],
+    CHECKIN_APPLICATION_NOT_APPROVED: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_not_approved'],
+    CHECKIN_DOCUMENTS_MISSING: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_documents'],
   };
 
   if (code && codeMap[code]) {
@@ -101,6 +105,7 @@ export function CheckinScreen() {
   const insets      = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
+  const navigation = useNavigation<any>();
   const { user } = useAuthStore();
   const isOffline = useNetworkStore((state) => state.isOffline);
   const isAdmin = hasRole(user, 'admin');
@@ -109,7 +114,6 @@ export function CheckinScreen() {
     eventosDisponiveis,
     selectEventoAtivo,
     checkinEstado,
-    checkinFuncao,
     checkinAvailability,
     checkinEstadoQuery,
     refreshContext,
@@ -119,17 +123,17 @@ export function CheckinScreen() {
     onRefresh: refreshContext,
   });
 
+  const elegibilidadeQuery = useQuery({
+    queryKey: ['checkin', 'elegibilidade', eventoAtivo?.id],
+    queryFn: () => checkinService.elegibilidade(eventoAtivo!.id),
+    enabled: !!eventoAtivo && !isOffline,
+    staleTime: 60_000,
+  });
+  const elegibilidade = elegibilidadeQuery.data;
+
   const isFire = eventoAtivo?.tipo === 'fire';
 
   const [comVeiculo, setComVeiculo] = useState(false);
-  const [funcao, setFuncao] = useState<CheckinFuncao>('participante');
-
-  const fireAllowedFuncao: CheckinFuncao | null = isFire ? (checkinFuncao ?? null) : null;
-
-  useEffect(() => {
-    if (!isFire || !fireAllowedFuncao) return;
-    setFuncao(fireAllowedFuncao);
-  }, [fireAllowedFuncao, isFire]);
 
   const estado: CheckinTipo = checkinEstado ?? 'OUT';
   const estadoLoading = checkinEstadoQuery.isLoading;
@@ -157,7 +161,6 @@ export function CheckinScreen() {
             evento_id: eventoAtivo!.id,
             tipo,
             com_veiculo: (!isFire && comVeiculo) ? 1 : 0,
-            funcao: isFire ? funcao : undefined,
           });
         }
 
@@ -186,7 +189,6 @@ export function CheckinScreen() {
         evento_id: eventoAtivo!.id,
         tipo,
         com_veiculo: (!isFire && comVeiculo) ? 1 : 0,
-        funcao: isFire ? funcao : undefined,
         lat,
         lng,
         acc,
@@ -284,41 +286,6 @@ export function CheckinScreen() {
           </Card>
         )}
 
-        {/* Seletor de função — apenas para eventos FIRE */}
-        {isFire && estado === 'OUT' && (
-          <Card>
-            <Text style={styles.toggleLabel}>{t('checkin.fire_role_label')}</Text>
-            <View style={styles.toggleRow}>
-              {estadoLoading ? (
-                <Text style={styles.toggleHint}>{t('checkin.checking')}</Text>
-              ) : fireAllowedFuncao === 'participante' ? (
-                <Button
-                  label={t('checkin.role_participant')}
-                  variant="primary"
-                  size="sm"
-                  disabled={isOffline}
-                  style={styles.toggleBtn}
-                />
-              ) : fireAllowedFuncao === 'servidor' ? (
-                <Button
-                  label={t('checkin.role_server')}
-                  variant="primary"
-                  size="sm"
-                  disabled={isOffline}
-                  style={styles.toggleBtn}
-                />
-              ) : (
-                <Text style={styles.toggleHint}>{t('checkin.error.fire_assignment_required')}</Text>
-              )}
-            </View>
-            {fireAllowedFuncao ? (
-              <Text style={styles.toggleHint}>
-                {fireAllowedFuncao === 'servidor' ? t('checkin.role_server_hint') : t('checkin.role_participant_hint')}
-              </Text>
-            ) : null}
-          </Card>
-        )}
-
         {/* Veículo — apenas para eventos não-FIRE */}
         {!isFire && (
           <Card>
@@ -345,43 +312,88 @@ export function CheckinScreen() {
           </Card>
         )}
 
-        {/* Botões de ação */}
-        <View style={styles.actions}>
-          <Button
-            label={t('checkin.register_in_btn')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={!checkinAvailability.canRegisterIn || isOffline}
-            loading={mutation.isPending && mutation.variables === 'IN'}
-            onPress={() => handleCheckin('IN')}
-          />
+        {/* Botões de ação ou card de bloqueio por elegibilidade */}
+        {elegibilidade && !elegibilidade.canCheckIn ? (
+          <Card style={styles.blockedCard}>
+            <View style={styles.blockedHeader}>
+              <MaterialCommunityIcons name="lock-outline" size={20} color={colors.status.out} />
+              <Text style={styles.blockedTitle}>{t('prontidao.checkin.blocked_title')}</Text>
+            </View>
 
-          {/* Saída: apenas para eventos não-FIRE */}
-          {!isFire && (
+            <Text style={styles.blockedMessage}>
+              {elegibilidade.reason === 'CHECKIN_NO_APPLICATION' && t('prontidao.checkin.blocked_no_application')}
+              {elegibilidade.reason === 'CHECKIN_APPLICATION_NOT_APPROVED' && t('prontidao.checkin.blocked_not_approved')}
+              {elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && t('prontidao.checkin.blocked_documents')}
+            </Text>
+
+            {elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && elegibilidade.missingRequirements && elegibilidade.missingRequirements.length > 0 && (
+              <View style={styles.missingList}>
+                {elegibilidade.missingRequirements.map((req) => (
+                  <Text key={req} style={styles.missingItem}>{`• ${req}`}</Text>
+                ))}
+              </View>
+            )}
+
             <Button
-              label={t('checkin.register_out_btn')}
-              variant="danger"
+              label={
+                elegibilidade.nextAction === 'VIEW_APPLICATION'
+                  ? t('prontidao.checkin.view_status_cta')
+                  : elegibilidade.nextAction === 'COMPLETE_APPLICATION'
+                    ? t('prontidao.checkin.complete_application_cta')
+                    : t('prontidao.checkin.apply_cta')
+              }
+              variant="secondary"
+              size="md"
+              fullWidth
+              onPress={() => {
+                if (elegibilidade.nextAction === 'VIEW_APPLICATION') {
+                  navigation.navigate('Prontidao', { screen: 'MissaoStatus' });
+                } else if (elegibilidade.nextAction === 'COMPLETE_APPLICATION') {
+                  navigation.navigate('Prontidao', { screen: 'MissaoForm' });
+                } else {
+                  navigation.navigate('Prontidao');
+                }
+              }}
+            />
+          </Card>
+        ) : (
+          <View style={styles.actions}>
+            <Button
+              label={t('checkin.register_in_btn')}
+              variant="primary"
               size="lg"
               fullWidth
-              disabled={!checkinAvailability.canRegisterOut || isOffline}
-              loading={mutation.isPending && mutation.variables === 'OUT'}
-              onPress={() => handleCheckin('OUT')}
+              disabled={!checkinAvailability.canRegisterIn || isOffline}
+              loading={mutation.isPending && mutation.variables === 'IN'}
+              onPress={() => handleCheckin('IN')}
             />
-          )}
 
-          {isFire && estado === 'IN' && (
-            <Card style={styles.fireAutoCheckoutCard}>
-              <Text style={styles.fireAutoCheckoutText}>{t('checkin.fire_auto_checkout')}</Text>
-            </Card>
-          )}
+            {/* Saída: apenas para eventos não-FIRE */}
+            {!isFire && (
+              <Button
+                label={t('checkin.register_out_btn')}
+                variant="danger"
+                size="lg"
+                fullWidth
+                disabled={!checkinAvailability.canRegisterOut || isOffline}
+                loading={mutation.isPending && mutation.variables === 'OUT'}
+                onPress={() => handleCheckin('OUT')}
+              />
+            )}
 
-          {checkinAvailability.blockingReason && (
-            <Text style={styles.encerradoNote}>
-              {checkinAvailability.blockingReason}
-            </Text>
-          )}
-        </View>
+            {isFire && estado === 'IN' && (
+              <Card style={styles.fireAutoCheckoutCard}>
+                <Text style={styles.fireAutoCheckoutText}>{t('checkin.fire_auto_checkout')}</Text>
+              </Card>
+            )}
+
+            {checkinAvailability.blockingReason && (
+              <Text style={styles.encerradoNote}>
+                {checkinAvailability.blockingReason}
+              </Text>
+            )}
+          </View>
+        )}
 
         <Text style={styles.gpsNote}>
           {isAdmin ? t('checkin.gps_note_admin') : t('checkin.gps_note_normal')}
@@ -444,5 +456,35 @@ const styles = StyleSheet.create({
   },
   encerradoNote: {
     fontSize: 12, color: colors.status.out, textAlign: 'center', lineHeight: 16,
+  },
+
+  blockedCard: {
+    borderColor: colors.status.out,
+    borderWidth: 1,
+    backgroundColor: 'rgba(220,53,69,0.06)',
+    gap: spacing.sm,
+  },
+  blockedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  blockedTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.status.out,
+  },
+  blockedMessage: {
+    fontSize: 14,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  missingList: {
+    gap: 2,
+  },
+  missingItem: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 18,
   },
 });

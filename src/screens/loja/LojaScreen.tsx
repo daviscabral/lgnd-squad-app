@@ -27,7 +27,7 @@ import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@
 import { Input } from '@/components/ui/Input';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
-import { lojaService, LojaPedido, LojaProduto } from '@/services/loja.service';
+import { lojaService, LojaConfig, LojaPedido, LojaProduto } from '@/services/loja.service';
 import { useAuthStore, canManageLojaEstoque, canManageLojaPedidos } from '@/store/auth.store';
 import { useNetworkStore } from '@/store/network.store';
 import { colors } from '@/theme/colors';
@@ -114,6 +114,13 @@ function emptyProdutoForm(): ProdutoFormState {
   };
 }
 
+function emptyLojaConfigForm(config?: LojaConfig | null) {
+  return {
+    enabled: config?.enabled ?? true,
+    disabledReason: config?.disabled_reason ?? '',
+  };
+}
+
 function groupProdutos(produtos: LojaProduto[]): ProdutoGroup[] {
   const grouped = new Map<string, ProdutoGroup>();
 
@@ -160,6 +167,7 @@ export function LojaScreen() {
   const [pedidoStatus, setPedidoStatus] = useState('pendente');
   const [pedidoObsAdmin, setPedidoObsAdmin] = useState('');
   const [produtoForm, setProdutoForm] = useState<ProdutoFormState>(emptyProdutoForm());
+  const [lojaConfigForm, setLojaConfigForm] = useState(() => emptyLojaConfigForm());
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [detailFullImage, setDetailFullImage] = useState<string | null>(null);
   const [pixCopied, setPixCopied] = useState(false);
@@ -332,13 +340,45 @@ export function LojaScreen() {
     },
   });
 
+  const updateLojaConfigMutation = useMutation({
+    mutationFn: () => lojaService.atualizarConfig({
+      enabled: lojaConfigForm.enabled,
+      disabled_reason: lojaConfigForm.disabledReason,
+    }),
+    onSuccess: (config) => {
+      setLojaConfigForm(emptyLojaConfigForm(config));
+      queryClient.invalidateQueries({ queryKey: ['loja', 'catalogo'] });
+      Alert.alert(
+        config.enabled ? 'Loja habilitada' : 'Loja desabilitada',
+        config.enabled ? 'A loja voltou a ficar disponível no app.' : 'A loja foi desabilitada para os participantes.',
+      );
+    },
+    onError: (error: any) => {
+      Alert.alert('Erro', error?.response?.data?.error?.message ?? 'Não foi possível atualizar a configuração da loja.');
+    },
+  });
+
   useEffect(() => {
     if (!selectedPedido) return;
     setPedidoStatus(selectedPedido.status);
     setPedidoObsAdmin(selectedPedido.observacoes_admin ?? '');
   }, [selectedPedido]);
 
+  useEffect(() => {
+    setLojaConfigForm(emptyLojaConfigForm(catalogoQuery.data?.config ?? null));
+  }, [catalogoQuery.data?.config]);
+
   const produtos = catalogoQuery.data?.produtos ?? [];
+  const lojaConfig = catalogoQuery.data?.config ?? { enabled: true, disabled_reason: '' };
+  const isLojaEnabled = lojaConfig.enabled;
+  const lojaDisabledReason = lojaConfig.disabled_reason?.trim() || '';
+  const showOfflineStoreNotice = isOffline;
+  const showStoreDisabledNotice = !isLojaEnabled;
+  const showStoreUnavailableNotice = showOfflineStoreNotice || showStoreDisabledNotice;
+  const storeNoticeTitle = showOfflineStoreNotice ? t('shop.offline.title') : t('shop.disabled.title');
+  const storeNoticeMessage = showOfflineStoreNotice ? t('shop.offline.message') : t('shop.disabled.message');
+  const storeNoticeDetailLabel = showOfflineStoreNotice ? t('shop.offline.reason_label') : t('shop.disabled.reason_label');
+  const storeNoticeDetailText = showOfflineStoreNotice ? t('shop.offline.reason_text') : lojaDisabledReason;
   const produtosAgrupados = groupProdutos(produtos);
   const meusPedidos = meusPedidosQuery.data ?? catalogoQuery.data?.meus_pedidos ?? [];
   const adminPedidos = adminPedidosQuery.data?.pedidos ?? [];
@@ -505,6 +545,29 @@ export function LojaScreen() {
           <>
             {catalogoQuery.isLoading ? (
               <Card><Text style={styles.muted}>Carregando catálogo...</Text></Card>
+            ) : showStoreUnavailableNotice ? (
+              <Card style={styles.storeDisabledCard}>
+                <View style={styles.storeDisabledHeader}>
+                  <MaterialCommunityIcons
+                    name={showOfflineStoreNotice ? 'alert-circle-outline' : 'store-off-outline'}
+                    size={28}
+                    color={colors.brand.accent}
+                  />
+                  <Text style={styles.storeDisabledTitle}>{storeNoticeTitle}</Text>
+                </View>
+                <Text style={styles.storeDisabledText}>{storeNoticeMessage}</Text>
+                {storeNoticeDetailText ? (
+                  <View style={styles.storeDisabledReasonBox}>
+                    <Text style={styles.storeDisabledReasonLabel}>{storeNoticeDetailLabel}</Text>
+                    <Text style={styles.storeDisabledReasonText}>{storeNoticeDetailText}</Text>
+                  </View>
+                ) : null}
+                {canStockAdmin && !showOfflineStoreNotice ? (
+                  <Text style={styles.helperText}>
+                    A configuração pode ser alterada na aba Estoque, em "Status da loja no app".
+                  </Text>
+                ) : null}
+              </Card>
             ) : (
               <>
                 {produtosAgrupados.map((grupo) => (
@@ -744,6 +807,40 @@ export function LojaScreen() {
 
         {activeTab === 'estoque' && canStockAdmin && (
           <>
+            <Card>
+              <Text style={styles.sectionTitle}>Status da loja no app</Text>
+              <View style={styles.choiceRow}>
+                <TouchableOpacity
+                  style={[styles.choiceChip, lojaConfigForm.enabled && styles.choiceChipActive]}
+                  onPress={() => setLojaConfigForm((current) => ({ ...current, enabled: true }))}
+                >
+                  <Text style={styles.choiceChipText}>Habilitada</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.choiceChip, !lojaConfigForm.enabled && styles.choiceChipActive]}
+                  onPress={() => setLojaConfigForm((current) => ({ ...current, enabled: false }))}
+                >
+                  <Text style={styles.choiceChipText}>Desabilitada</Text>
+                </TouchableOpacity>
+              </View>
+              <Input
+                label="Motivo exibido no app"
+                value={lojaConfigForm.disabledReason}
+                onChangeText={(value) => setLojaConfigForm((current) => ({ ...current, disabledReason: value }))}
+                multiline
+                numberOfLines={4}
+                placeholder="Ex.: Loja em manutenção até amanhã às 18h."
+              />
+              <Text style={styles.helperText}>
+                Quando desabilitada, a aba Loja continua visível no app, mas o catálogo é substituído por este aviso.
+              </Text>
+              <Button
+                label={lojaConfigForm.enabled ? 'Salvar e habilitar loja' : 'Salvar e desabilitar loja'}
+                fullWidth
+                loading={updateLojaConfigMutation.isPending}
+                onPress={() => updateLojaConfigMutation.mutate()}
+              />
+            </Card>
             <Card>
               <Text style={styles.sectionTitle}>{produtoForm.id ? 'Editar produto' : 'Novo produto'}</Text>
               <Input label="Nome" value={produtoForm.nome} onChangeText={(value) => setProdutoForm((current) => ({ ...current, nome: value }))} />
@@ -1032,6 +1129,48 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     marginBottom: spacing.md,
+  },
+  storeDisabledCard: {
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.brand.accent,
+    backgroundColor: colors.background.surface,
+  },
+  storeDisabledHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  storeDisabledTitle: {
+    flex: 1,
+    color: colors.text.primary,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  storeDisabledText: {
+    color: colors.text.secondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  storeDisabledReasonBox: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: 12,
+    backgroundColor: colors.background.elevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  storeDisabledReasonLabel: {
+    color: colors.brand.accent,
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  storeDisabledReasonText: {
+    color: colors.text.primary,
+    fontSize: 14,
+    lineHeight: 20,
   },
   muted: {
     color: colors.text.secondary,

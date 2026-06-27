@@ -1,0 +1,842 @@
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import {
+  listProfissoes,
+  Profissao,
+} from '@/services/missaoHumanitaria.service';
+import { type MissaoCandidatura } from '@/services/prontidao.service';
+import { useMinhaCandidatura, useSalvarCandidatura } from '@/hooks/useProntidao';
+import { MissaoCalendarioPicker } from '@/components/missao-humanitaria/MissaoCalendarioPicker';
+import { SearchSelectModal, SelectOption } from '@/components/ui/SearchSelectModal';
+import { colors } from '@/theme/colors';
+import { spacing } from '@/theme/spacing';
+import { Button } from '@/components/ui/Button';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import type { ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
+
+// ── Types ──────────────────────────────────────────────────────
+
+interface FormState {
+  profissao: string;
+  passaporte_numero: string;
+  passaporte_validade: string;
+  civp_numero: string;
+  tem_seguro_viagem: boolean;
+  seguro_viagem_operadora: string;
+  seguro_viagem_numero: string;
+  seguro_viagem_validade: string;
+  saude_fisica_obs: string;
+  saude_emocional_obs: string;
+  restricao_alimentar: string;
+  vacina_febre_amarela: boolean;
+  vacina_febre_amarela_validade: string;
+  vacina_hepatite_a: boolean;
+  vacina_hepatite_b: boolean;
+  vacina_tifoide: boolean;
+  vacina_covid: boolean;
+  disponibilidade_inicio: string;
+  disponibilidade_fim: string;
+  habilidades: string;
+  experiencia_missao: string;
+  motivacao: string;
+  observacoes_candidato: string;
+}
+
+const EMPTY_FORM: FormState = {
+  profissao: '',
+  passaporte_numero: '',
+  passaporte_validade: '',
+  civp_numero: '',
+  tem_seguro_viagem: false,
+  seguro_viagem_operadora: '',
+  seguro_viagem_numero: '',
+  seguro_viagem_validade: '',
+  saude_fisica_obs: '',
+  saude_emocional_obs: '',
+  restricao_alimentar: '',
+  vacina_febre_amarela: false,
+  vacina_febre_amarela_validade: '',
+  vacina_hepatite_a: false,
+  vacina_hepatite_b: false,
+  vacina_tifoide: false,
+  vacina_covid: false,
+  disponibilidade_inicio: '',
+  disponibilidade_fim: '',
+  habilidades: '',
+  experiencia_missao: '',
+  motivacao: '',
+  observacoes_candidato: '',
+};
+
+type StepKey = 'identidade' | 'saude' | 'vacinas' | 'disponibilidade' | 'motivacao' | 'revisao';
+
+// ── Reusable field primitives ─────────────────────────────────
+
+function TextFieldSimple({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  multiline,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+}): React.JSX.Element {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { Input } = require('@/components/ui/Input') as { Input: React.ComponentType<any> };
+
+  return (
+    <View style={fieldStyles.group}>
+      <Text style={fieldStyles.label}>{label}</Text>
+      <Input
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        multiline={multiline}
+        numberOfLines={multiline ? 4 : 1}
+      />
+    </View>
+  );
+}
+
+function SwitchRow({
+  label,
+  value,
+  onValueChange,
+}: {
+  label: string;
+  value: boolean;
+  onValueChange: (v: boolean) => void;
+}): React.JSX.Element {
+  return (
+    <View style={switchStyles.row}>
+      <Text style={switchStyles.label}>{label}</Text>
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ false: colors.border, true: colors.brand.primary }}
+        thumbColor={colors.text.primary}
+      />
+    </View>
+  );
+}
+
+// ── Step renders ──────────────────────────────────────────────
+
+function StepIdentidade({
+  form,
+  update,
+  profissaoOptions,
+  internacional,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+  profissaoOptions: SelectOption[];
+  internacional: boolean;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  const infoKey = internacional
+    ? 'prontidao.form.identity_info_international'
+    : 'prontidao.form.identity_info_national';
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t(infoKey)}</Text>
+
+      <SearchSelectModal
+        label={t('prontidao.form.field.profession_label')}
+        placeholder={t('prontidao.form.field.profession_placeholder')}
+        value={form.profissao}
+        options={profissaoOptions}
+        onChange={v => update({ profissao: v })}
+        searchPlaceholder={t('prontidao.form.field.search_profession_placeholder')}
+      />
+
+      {internacional && (
+        <>
+          <TextFieldSimple
+            label={t('prontidao.form.field.passport_number_label')}
+            value={form.passaporte_numero}
+            onChangeText={v => update({ passaporte_numero: v })}
+            placeholder={t('prontidao.form.field.passport_number_placeholder')}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.passport_expiry_label')}
+            value={form.passaporte_validade}
+            onChangeText={v => update({ passaporte_validade: v })}
+            placeholder={t('prontidao.form.field.passport_expiry_placeholder')}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.civp_label')}
+            value={form.civp_numero}
+            onChangeText={v => update({ civp_numero: v })}
+            placeholder={t('prontidao.form.field.civp_placeholder')}
+          />
+
+          <SwitchRow
+            label={t('prontidao.form.field.travel_insurance_label')}
+            value={form.tem_seguro_viagem}
+            onValueChange={v => update({ tem_seguro_viagem: v })}
+          />
+
+          {form.tem_seguro_viagem && (
+            <>
+              <TextFieldSimple
+                label={t('prontidao.form.field.insurance_provider_label')}
+                value={form.seguro_viagem_operadora}
+                onChangeText={v => update({ seguro_viagem_operadora: v })}
+                placeholder={t('prontidao.form.field.insurance_provider_placeholder')}
+              />
+              <TextFieldSimple
+                label={t('prontidao.form.field.insurance_number_label')}
+                value={form.seguro_viagem_numero}
+                onChangeText={v => update({ seguro_viagem_numero: v })}
+                placeholder={t('prontidao.form.field.insurance_number_placeholder')}
+              />
+              <TextFieldSimple
+                label={t('prontidao.form.field.insurance_expiry_label')}
+                value={form.seguro_viagem_validade}
+                onChangeText={v => update({ seguro_viagem_validade: v })}
+                placeholder={t('prontidao.form.field.insurance_expiry_placeholder')}
+              />
+            </>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+function StepSaude({
+  form,
+  update,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.health_info')}</Text>
+
+      <TextFieldSimple
+        label={t('prontidao.form.field.physical_health_label')}
+        value={form.saude_fisica_obs}
+        onChangeText={v => update({ saude_fisica_obs: v })}
+        placeholder={t('prontidao.form.field.physical_health_placeholder')}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.emotional_health_label')}
+        value={form.saude_emocional_obs}
+        onChangeText={v => update({ saude_emocional_obs: v })}
+        placeholder={t('prontidao.form.field.emotional_health_placeholder')}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.dietary_label')}
+        value={form.restricao_alimentar}
+        onChangeText={v => update({ restricao_alimentar: v })}
+        placeholder={t('prontidao.form.field.dietary_placeholder')}
+      />
+    </View>
+  );
+}
+
+function StepVacinas({
+  form,
+  update,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.vaccines_info')}</Text>
+
+      <SwitchRow
+        label={t('prontidao.form.field.vaccine_yellow_fever')}
+        value={form.vacina_febre_amarela}
+        onValueChange={v => update({ vacina_febre_amarela: v })}
+      />
+      {form.vacina_febre_amarela && (
+        <TextFieldSimple
+          label={t('prontidao.form.field.vaccine_expiry_label')}
+          value={form.vacina_febre_amarela_validade}
+          onChangeText={v => update({ vacina_febre_amarela_validade: v })}
+          placeholder={t('prontidao.form.field.vaccine_expiry_placeholder')}
+        />
+      )}
+
+      <SwitchRow
+        label={t('prontidao.form.field.vaccine_hepatitis_a')}
+        value={form.vacina_hepatite_a}
+        onValueChange={v => update({ vacina_hepatite_a: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.vaccine_hepatitis_b')}
+        value={form.vacina_hepatite_b}
+        onValueChange={v => update({ vacina_hepatite_b: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.vaccine_typhoid')}
+        value={form.vacina_tifoide}
+        onValueChange={v => update({ vacina_tifoide: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.vaccine_covid19')}
+        value={form.vacina_covid}
+        onValueChange={v => update({ vacina_covid: v })}
+      />
+    </View>
+  );
+}
+
+function StepDisponibilidade({
+  form,
+  update,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.availability_info')}</Text>
+
+      <MissaoCalendarioPicker
+        selectedStart={form.disponibilidade_inicio || null}
+        selectedEnd={form.disponibilidade_fim || null}
+        onRangeChange={(start, end) =>
+          update({ disponibilidade_inicio: start, disponibilidade_fim: end })
+        }
+      />
+
+      {form.disponibilidade_inicio && form.disponibilidade_fim && (
+        <Text style={styles.selectedRange}>
+          {t('prontidao.form.availability_range', {
+            start: form.disponibilidade_inicio,
+            end: form.disponibilidade_fim,
+          })}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function StepMotivacao({
+  form,
+  update,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.motivation_info')}</Text>
+
+      <TextFieldSimple
+        label={t('prontidao.form.field.motivation_label')}
+        value={form.motivacao}
+        onChangeText={v => update({ motivacao: v })}
+        placeholder={t('prontidao.form.field.motivation_placeholder')}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.mission_experience_label')}
+        value={form.experiencia_missao}
+        onChangeText={v => update({ experiencia_missao: v })}
+        placeholder={t('prontidao.form.field.mission_experience_placeholder')}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.skills_label')}
+        value={form.habilidades}
+        onChangeText={v => update({ habilidades: v })}
+        placeholder={t('prontidao.form.field.skills_placeholder')}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.additional_obs_label')}
+        value={form.observacoes_candidato}
+        onChangeText={v => update({ observacoes_candidato: v })}
+        placeholder={t('prontidao.form.field.additional_obs_placeholder')}
+        multiline
+      />
+    </View>
+  );
+}
+
+function StepRevisao({
+  form,
+  internacional,
+}: {
+  form: FormState;
+  internacional: boolean;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  const baseRows: [string, string][] = [
+    [
+      t('prontidao.form.summary.availability'),
+      form.disponibilidade_inicio
+        ? `${form.disponibilidade_inicio} → ${form.disponibilidade_fim}`
+        : t('prontidao.form.summary.not_selected'),
+    ],
+    [
+      t('prontidao.form.summary.motivation'),
+      form.motivacao
+        ? form.motivacao.slice(0, 80) + (form.motivacao.length > 80 ? '...' : '')
+        : t('prontidao.form.summary.not_filled'),
+    ],
+  ];
+
+  const internationalRows: [string, string][] = [
+    [
+      t('prontidao.form.summary.passport'),
+      form.passaporte_numero
+        ? `${form.passaporte_numero} (val. ${form.passaporte_validade})`
+        : t('prontidao.form.summary.not_provided'),
+    ],
+    [
+      t('prontidao.form.summary.civp'),
+      form.civp_numero || t('prontidao.form.summary.not_provided'),
+    ],
+    [
+      t('prontidao.form.summary.travel_insurance'),
+      form.tem_seguro_viagem
+        ? `${form.seguro_viagem_operadora} — ${form.seguro_viagem_numero}`
+        : t('prontidao.form.summary.no_insurance'),
+    ],
+    [
+      t('prontidao.form.summary.vaccines'),
+      [
+        form.vacina_febre_amarela && t('prontidao.form.field.vaccine_yellow_fever'),
+        form.vacina_hepatite_a && t('prontidao.form.field.vaccine_hepatitis_a'),
+        form.vacina_hepatite_b && t('prontidao.form.field.vaccine_hepatitis_b'),
+        form.vacina_tifoide && t('prontidao.form.field.vaccine_typhoid'),
+        form.vacina_covid && t('prontidao.form.field.vaccine_covid19'),
+      ]
+        .filter(Boolean)
+        .join(', ') || t('prontidao.form.summary.none_checked'),
+    ],
+  ];
+
+  const rows = internacional
+    ? [...internationalRows, ...baseRows]
+    : baseRows;
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.summary_info')}</Text>
+
+      {rows.map(([label, value]) => (
+        <View key={label} style={reviewStyles.row}>
+          <Text style={reviewStyles.label}>{label}</Text>
+          <Text style={reviewStyles.value}>{value}</Text>
+        </View>
+      ))}
+
+      <Text style={styles.termsText}>{t('prontidao.form.submit_terms')}</Text>
+    </View>
+  );
+}
+
+// ── Main screen ───────────────────────────────────────────────
+
+export function MissaoVoluntarioFormScreen(): React.JSX.Element {
+  const navigation  = useNavigation<any>();
+  const route       = useRoute<RouteProp<ProntidaoStackParamList, 'MissaoForm'>>();
+  const queryClient = useQueryClient();
+  const { t }       = useTranslation();
+
+  const eventoId     = route.params?.eventoId ?? 0;
+  // Default to true so the legacy flow (no param) keeps showing all international fields
+  const internacional = route.params?.internacional ?? true;
+
+  // ── Step list is derived from the internacional flag ────────
+  const stepKeys: StepKey[] = useMemo((): StepKey[] => {
+    const base: StepKey[] = ['identidade', 'saude', 'disponibilidade', 'motivacao', 'revisao'];
+    if (!internacional) {
+      return base;
+    }
+
+    return ['identidade', 'saude', 'vacinas', 'disponibilidade', 'motivacao', 'revisao'];
+  }, [internacional]);
+
+  const totalSteps = stepKeys.length;
+
+  const stepTitleKeys: Record<StepKey, string> = {
+    identidade:      'prontidao.form.step_identity',
+    saude:           'prontidao.form.step_health',
+    vacinas:         'prontidao.form.step_vaccines',
+    disponibilidade: 'prontidao.form.step_availability',
+    motivacao:       'prontidao.form.step_motivation',
+    revisao:         'prontidao.form.step_summary',
+  };
+
+  const [step, setStep]         = useState(route.params?.step ?? 1);
+  const [form, setForm]         = useState<FormState>(EMPTY_FORM);
+  const [isSaving, setIsSaving] = useState(false);
+  const [prefillApplied, setPrefillApplied] = useState(false);
+
+  const update = useCallback(
+    (partial: Partial<FormState>) => setForm(prev => ({ ...prev, ...partial })),
+    [],
+  );
+
+  // ── Load existing candidatura for prefill ───────────────────
+  const { data: existingCandidatura } = useMinhaCandidatura(eventoId);
+
+  // ── Profession options ───────────────────────────────────────
+  const profissaoQuery = useQuery({
+    queryKey: ['profissoes'],
+    queryFn: listProfissoes,
+    staleTime: 1000 * 60 * 60,
+  });
+
+  const profissaoOptions: SelectOption[] = (profissaoQuery.data ?? []).map(
+    (p: Profissao) => ({ label: p.nome, value: p.nome }),
+  );
+
+  // ── Prefill from route params and loaded candidatura ────────
+  useEffect((): void => {
+    if (prefillApplied) {
+      return;
+    }
+
+    const prefillUsuario = route.params?.prefillUsuario as Record<string, unknown> | undefined;
+
+    const hasData = prefillUsuario || existingCandidatura;
+    if (!hasData) {
+      return;
+    }
+
+    const candidatura = existingCandidatura as MissaoCandidatura | null | undefined;
+
+    setForm(prev => ({
+      ...prev,
+      profissao: (prefillUsuario?.profissao as string | undefined)
+        ?? candidatura?.profissao
+        ?? prev.profissao,
+      passaporte_numero:         candidatura?.passaporte_numero         ?? prev.passaporte_numero,
+      passaporte_validade:       candidatura?.passaporte_validade       ?? prev.passaporte_validade,
+      civp_numero:               candidatura?.civp_numero               ?? prev.civp_numero,
+      tem_seguro_viagem:         candidatura?.tem_seguro_viagem         ?? prev.tem_seguro_viagem,
+      seguro_viagem_operadora:   candidatura?.seguro_viagem_operadora   ?? prev.seguro_viagem_operadora,
+      seguro_viagem_numero:      candidatura?.seguro_viagem_numero      ?? prev.seguro_viagem_numero,
+      seguro_viagem_validade:    candidatura?.seguro_viagem_validade    ?? prev.seguro_viagem_validade,
+      disponibilidade_inicio:    candidatura?.disponibilidade_inicio    ?? prev.disponibilidade_inicio,
+      disponibilidade_fim:       candidatura?.disponibilidade_fim       ?? prev.disponibilidade_fim,
+      habilidades:               candidatura?.habilidades               ?? prev.habilidades,
+      experiencia_missao:        candidatura?.experiencia_missao        ?? prev.experiencia_missao,
+      motivacao:                 candidatura?.motivacao                 ?? prev.motivacao,
+      saude_fisica_obs:          candidatura?.saude_fisica_obs          ?? prev.saude_fisica_obs,
+      saude_emocional_obs:       candidatura?.saude_emocional_obs       ?? prev.saude_emocional_obs,
+      restricao_alimentar:       candidatura?.restricao_alimentar       ?? prev.restricao_alimentar,
+      vacina_febre_amarela:      candidatura?.vacina_febre_amarela      ?? prev.vacina_febre_amarela,
+      vacina_febre_amarela_validade: candidatura?.vacina_febre_amarela_validade ?? prev.vacina_febre_amarela_validade,
+      vacina_hepatite_a:         candidatura?.vacina_hepatite_a         ?? prev.vacina_hepatite_a,
+      vacina_hepatite_b:         candidatura?.vacina_hepatite_b         ?? prev.vacina_hepatite_b,
+      vacina_tifoide:            candidatura?.vacina_tifoide            ?? prev.vacina_tifoide,
+      vacina_covid:              candidatura?.vacina_covid              ?? prev.vacina_covid,
+      observacoes_candidato:     candidatura?.observacoes_candidato     ?? prev.observacoes_candidato,
+    }));
+
+    setPrefillApplied(true);
+  // Intentional: run once when data first arrives, not on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existingCandidatura]);
+
+  // ── Save mutation (generic by eventoId) ──────────────────────
+  const saveMutation = useSalvarCandidatura();
+
+  const buildPayload = useCallback(
+    (action?: 'salvar' | 'enviar'): Parameters<typeof saveMutation.mutateAsync>[0] => {
+      // Only include international document fields when the mission requires them,
+      // so we don't send empty strings to the backend unnecessarily.
+      const internationalFields: Partial<MissaoCandidatura> = internacional
+        ? {
+            passaporte_numero:       form.passaporte_numero || undefined,
+            passaporte_validade:     form.passaporte_validade || undefined,
+            civp_numero:             form.civp_numero || undefined,
+            tem_seguro_viagem:       form.tem_seguro_viagem,
+            seguro_viagem_operadora: form.seguro_viagem_operadora || undefined,
+            seguro_viagem_numero:    form.seguro_viagem_numero || undefined,
+            seguro_viagem_validade:  form.seguro_viagem_validade || undefined,
+            vacina_febre_amarela:         form.vacina_febre_amarela,
+            vacina_febre_amarela_validade: form.vacina_febre_amarela_validade || undefined,
+            vacina_hepatite_a:            form.vacina_hepatite_a,
+            vacina_hepatite_b:            form.vacina_hepatite_b,
+            vacina_tifoide:               form.vacina_tifoide,
+            vacina_covid:                 form.vacina_covid,
+          }
+        : {};
+
+      return {
+        eventoId,
+        action,
+        profissao:              form.profissao || undefined,
+        disponibilidade_inicio: form.disponibilidade_inicio || undefined,
+        disponibilidade_fim:    form.disponibilidade_fim || undefined,
+        saude_fisica_obs:       form.saude_fisica_obs || undefined,
+        saude_emocional_obs:    form.saude_emocional_obs || undefined,
+        restricao_alimentar:    form.restricao_alimentar || undefined,
+        motivacao:              form.motivacao || undefined,
+        experiencia_missao:     form.experiencia_missao || undefined,
+        habilidades:            form.habilidades || undefined,
+        observacoes_candidato:  form.observacoes_candidato || undefined,
+        ...internationalFields,
+      };
+    },
+    [eventoId, form, internacional],
+  );
+
+  const handleNext = async (): Promise<void> => {
+    const isLastStep = step >= totalSteps;
+
+    if (!isLastStep) {
+      setIsSaving(true);
+      try {
+        await saveMutation.mutateAsync(buildPayload('salvar'));
+      } catch {
+        // Checkpoint save — silently continue on error so the user isn't blocked
+      } finally {
+        setIsSaving(false);
+      }
+
+      setStep(s => s + 1);
+      return;
+    }
+
+    // Final submit validations
+    if (!form.motivacao.trim()) {
+      Alert.alert(
+        t('prontidao.form.error.motivation_required'),
+        t('prontidao.form.error.motivation_required_body'),
+      );
+      return;
+    }
+
+    if (!form.disponibilidade_inicio || !form.disponibilidade_fim) {
+      Alert.alert(
+        t('prontidao.form.error.dates_required'),
+        t('prontidao.form.error.dates_required_body'),
+      );
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await saveMutation.mutateAsync(buildPayload('enviar'));
+      void queryClient.invalidateQueries({ queryKey: ['prontidao', 'candidatura', eventoId] });
+      navigation.replace('MissaoStatus');
+    } catch {
+      Alert.alert(t('common.error'), t('prontidao.form.error.submit_failed'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleBack = (): void => {
+    if (step > 1) {
+      setStep(s => s - 1);
+    } else {
+      navigation.goBack();
+    }
+  };
+
+  const currentStepKey = stepKeys[step - 1] ?? 'identidade';
+
+  const renderStep = (): React.JSX.Element => {
+    switch (currentStepKey) {
+      case 'identidade':
+        return (
+          <StepIdentidade
+            form={form}
+            update={update}
+            profissaoOptions={profissaoOptions}
+            internacional={internacional}
+          />
+        );
+      case 'saude':
+        return <StepSaude form={form} update={update} />;
+      case 'vacinas':
+        return <StepVacinas form={form} update={update} />;
+      case 'disponibilidade':
+        return <StepDisponibilidade form={form} update={update} />;
+      case 'motivacao':
+        return <StepMotivacao form={form} update={update} />;
+      case 'revisao':
+        return <StepRevisao form={form} internacional={internacional} />;
+    }
+  };
+
+  const screenTitle = t(stepTitleKeys[currentStepKey]);
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScreenHeader title={screenTitle} />
+
+      <View style={styles.progressBar}>
+        <View
+          style={[styles.progressFill, { width: `${(step / totalSteps) * 100}%` as any }]}
+        />
+      </View>
+      <Text style={styles.stepCounter}>
+        {t('prontidao.form.step_counter', { step, total: totalSteps })}
+      </Text>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {renderStep()}
+
+        <View style={styles.navRow}>
+          {step > 1 && (
+            <Button label={t('prontidao.form.back_btn')} onPress={handleBack} variant="ghost" />
+          )}
+          <Button
+            label={
+              step === totalSteps
+                ? t('prontidao.form.submit_cta')
+                : t('prontidao.form.next_btn')
+            }
+            onPress={handleNext}
+            loading={isSaving}
+            disabled={isSaving}
+            variant={step === totalSteps ? 'primary' : 'secondary'}
+            fullWidth={step === 1}
+          />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
+  progressBar: {
+    height: 3,
+    backgroundColor: colors.border,
+  },
+  progressFill: {
+    height: 3,
+    backgroundColor: colors.brand.primary,
+  },
+  stepCounter: {
+    color: colors.text.muted,
+    fontSize: 12,
+    textAlign: 'center',
+    paddingVertical: 6,
+  },
+  scrollContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl ?? spacing.xl,
+    gap: spacing.md,
+  },
+  stepContent: {
+    gap: spacing.md,
+  },
+  stepInfo: {
+    color: colors.text.secondary,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  selectedRange: {
+    color: colors.status.active,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+  termsText: {
+    color: colors.text.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.sm,
+  },
+  navRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+});
+
+const fieldStyles = StyleSheet.create({
+  group: {
+    gap: 6,
+  },
+  label: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+});
+
+const switchStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
+  label: {
+    color: colors.text.primary,
+    fontSize: 15,
+    flex: 1,
+  },
+});
+
+const reviewStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: spacing.sm,
+  },
+  label: {
+    color: colors.text.muted,
+    fontSize: 13,
+    flex: 1,
+  },
+  value: {
+    color: colors.text.primary,
+    fontSize: 13,
+    flex: 2,
+    textAlign: 'right',
+  },
+});

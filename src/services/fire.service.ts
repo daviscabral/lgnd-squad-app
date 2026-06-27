@@ -35,7 +35,7 @@ export interface FireSquad {
   equipe_id?: number | null;
   nome: string;
   cor: string | null;
-  status: 'aguardando' | 'em_deslocamento' | 'em_estacao' | 'finalizado';
+  status: 'nao_iniciado' | 'aguardando' | 'em_deslocamento' | 'em_estacao' | 'finalizado';
   leaderUserId: number | null;
   leaderName?: string | null;
   messengerUserId?: number | null;
@@ -128,8 +128,14 @@ function normalizeSquad(squad: RawFireSquad | null): FireSquad | null {
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export const fireService = {
-  async exercicio(exercicioId?: number): Promise<FireExercicioData> {
-    const params = exercicioId ? { exercicio_id: exercicioId } : {};
+  async exercicio(exercicioId?: number, squadId?: number): Promise<FireExercicioData> {
+    const params: Record<string, number> = {};
+    if (exercicioId) {
+      params.exercicio_id = exercicioId;
+    }
+    if (squadId) {
+      params.squad_id = squadId;
+    }
     const { data } = await api.get<{ ok: boolean; data: RawFireExercicioData }>('/fire/exercicio', { params });
     return {
       ...data.data,

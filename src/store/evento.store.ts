@@ -19,6 +19,8 @@ interface CheckinCache {
   savedAt: string;
 }
 
+type CheckinCacheInput = Omit<CheckinCache, 'savedAt'>;
+
 function brasiliaDayStamp(date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -38,7 +40,7 @@ interface EventoState {
   setEventoAtivo: (evento: Evento | null) => Promise<void>;
   setEventosDisponiveis: (eventos: Evento[]) => void;
   restorePreferredEvento: () => Promise<void>;
-  setCheckinCache: (cache: CheckinCache) => Promise<void>;
+  setCheckinCache: (cache: CheckinCacheInput) => Promise<void>;
   clearCheckinCache: () => Promise<void>;
 }
 

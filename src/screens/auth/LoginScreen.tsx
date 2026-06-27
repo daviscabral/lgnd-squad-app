@@ -181,6 +181,15 @@ export function LoginScreen() {
               />
             </View>
           </View>
+
+          <TouchableOpacity
+            style={styles.prontidaoCta}
+            onPress={() => navigation.navigate('ProntidaoPublico')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.prontidaoLabel}>{t('prontidao.login_cta.label')}</Text>
+            <Text style={styles.prontidaoSubtitle}>{t('prontidao.login_cta.subtitle')}</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -205,4 +214,23 @@ const styles = StyleSheet.create({
   },
   registerTitle: { color: colors.text.secondary, fontSize: 13, textTransform: 'uppercase', letterSpacing: 1 },
   registerActions: { gap: spacing.sm },
+  prontidaoCta: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  prontidaoLabel: {
+    color: colors.brand.accent,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  prontidaoSubtitle: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    textAlign: 'center',
+  },
 });

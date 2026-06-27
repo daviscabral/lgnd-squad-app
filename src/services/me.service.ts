@@ -23,6 +23,7 @@ export interface Missao {
   titulo: string;
   descricao: string;
   status: 'ATIVA' | 'EM_EXECUCAO' | 'CONCLUIDA';
+  created_at: string | null;
   tipo_conclusao: 'TODOS' | 'QUALQUER';
   executor_usuario_id: number | null;
   usuario_id?: number | null;
@@ -209,7 +210,7 @@ export interface MissionManagementState {
   selected_equipe_id: number | null;
   alocacoes: MissionManagerAllocation[];
   participantes: MissionManagerParticipant[];
-  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data' | 'usuario_id' | 'usuario_ids' | 'usuario_nomes'> & { equipe_id: number }>;
+  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'created_at' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data' | 'usuario_id' | 'usuario_ids' | 'usuario_nomes' | 'membros'> & { equipe_id: number }>;
   recorrencias: MissionRecurringTemplate[];
   mensagens: MissionManagerMessage[];
 }
