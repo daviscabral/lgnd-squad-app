@@ -97,7 +97,6 @@ export interface Candidatura {
   saude_emocional_obs: string;
   restricao_alimentar: string;
   vacina_febre_amarela: boolean;
-  vacina_febre_amarela_validade: string;
   vacina_hepatite_a: boolean;
   vacina_hepatite_b: boolean;
   vacina_tifoide: boolean;

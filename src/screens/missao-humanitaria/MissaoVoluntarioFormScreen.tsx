@@ -1,4 +1,6 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import {
   View,
   Text,
@@ -20,7 +22,7 @@ import {
   listProfissoes,
   Profissao,
 } from '@/services/missaoHumanitaria.service';
-import { type MissaoCandidatura, type AceiteConfig, prontidaoService } from '@/services/prontidao.service';
+import { type MissaoCandidatura, type AceiteConfig, type DocumentoCandidatura, type DocumentoTipo, prontidaoService } from '@/services/prontidao.service';
 import { useMinhaCandidaturaState, useSalvarCandidatura } from '@/hooks/useProntidao';
 import { MissaoCalendarioPicker } from '@/components/missao-humanitaria/MissaoCalendarioPicker';
 import { DatePickerField } from '@/components/ui/DatePickerField';
@@ -66,11 +68,6 @@ interface FormState {
   restricao_alimentar: string;
   tipo_sanguineo: string;
   medicamentos_missao: string;
-  alergias_medicamentos: string;
-  alergias_alimentos: string;
-  alergias_insetos: string;
-  alergias_latex: string;
-  alergias_outros: string;
   eventos_medicos_graves: string;
   condicao_respiratoria: string;
   limitacao_fisica: string;
@@ -91,7 +88,6 @@ interface FormState {
   medicacao_continua: boolean;
   medicacao_continua_detalhe: string;
   vacina_febre_amarela: boolean;
-  vacina_febre_amarela_validade: string;
   vacina_hepatite_a: boolean;
   vacina_hepatite_b: boolean;
   vacina_tifoide: boolean;
@@ -117,14 +113,9 @@ interface FormState {
   partida_estimada: string;
   transporte_proprio: boolean;
   transporte_obs: string;
-  tem_epi: boolean;
-  epi_obs: string;
   emergencia_nome: string;
   emergencia_telefone: string;
   emergencia_relacao: string;
-  pessoa_acidente_nome: string;
-  pessoa_acidente_telefone: string;
-  pessoa_acidente_ciente: boolean;
   autorizacao_tratamento_emergencial: boolean;
   habilidades: string;
   experiencia_missao: string;
@@ -183,11 +174,6 @@ const EMPTY_FORM: FormState = {
   restricao_alimentar: '',
   tipo_sanguineo: '',
   medicamentos_missao: '',
-  alergias_medicamentos: '',
-  alergias_alimentos: '',
-  alergias_insetos: '',
-  alergias_latex: '',
-  alergias_outros: '',
   eventos_medicos_graves: '',
   condicao_respiratoria: '',
   limitacao_fisica: '',
@@ -208,7 +194,6 @@ const EMPTY_FORM: FormState = {
   medicacao_continua: false,
   medicacao_continua_detalhe: '',
   vacina_febre_amarela: false,
-  vacina_febre_amarela_validade: '',
   vacina_hepatite_a: false,
   vacina_hepatite_b: false,
   vacina_tifoide: false,
@@ -234,14 +219,9 @@ const EMPTY_FORM: FormState = {
   partida_estimada: '',
   transporte_proprio: false,
   transporte_obs: '',
-  tem_epi: false,
-  epi_obs: '',
   emergencia_nome: '',
   emergencia_telefone: '',
   emergencia_relacao: '',
-  pessoa_acidente_nome: '',
-  pessoa_acidente_telefone: '',
-  pessoa_acidente_ciente: false,
   autorizacao_tratamento_emergencial: false,
   habilidades: '',
   experiencia_missao: '',
@@ -375,6 +355,24 @@ function TextFieldSimple({
   );
 }
 
+function SectionCard({
+  title,
+  description,
+  children,
+}: {
+  title?: string;
+  description?: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <View style={sectionStyles.card}>
+      {title ? <Text style={sectionStyles.title}>{title}</Text> : null}
+      {description ? <Text style={sectionStyles.description}>{description}</Text> : null}
+      <View style={sectionStyles.content}>{children}</View>
+    </View>
+  );
+}
+
 function SwitchRow({
   label,
   value,
@@ -385,7 +383,11 @@ function SwitchRow({
   onValueChange: (v: boolean) => void;
 }): React.JSX.Element {
   return (
-    <View style={switchStyles.row}>
+    <TouchableOpacity
+      activeOpacity={0.85}
+      style={[switchStyles.row, value && switchStyles.rowActive]}
+      onPress={() => onValueChange(!value)}
+    >
       <Text style={switchStyles.label}>{label}</Text>
       <Switch
         value={value}
@@ -393,22 +395,139 @@ function SwitchRow({
         trackColor={{ false: colors.border, true: colors.brand.primary }}
         thumbColor={colors.text.primary}
       />
-    </View>
+    </TouchableOpacity>
   );
 }
 
 // ── Step renders ──────────────────────────────────────────────
+
+function DocumentUploadButton({
+  label,
+  tipo,
+  eventoId,
+  documentos,
+  onDocumentUploaded,
+}: {
+  label: string;
+  tipo: DocumentoTipo;
+  eventoId: number;
+  documentos: DocumentoCandidatura[];
+  onDocumentUploaded: (docs: DocumentoCandidatura[]) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+  const [uploading, setUploading] = useState(false);
+  const existing = documentos.find(d => d.tipo === tipo);
+
+  const pickSource = (): Promise<'gallery' | 'files' | null> =>
+    new Promise((resolve) => {
+      Alert.alert(
+        t('profile.pick_source_title'),
+        undefined,
+        [
+          { text: t('profile.pick_source_gallery'), onPress: () => resolve('gallery') },
+          { text: t('profile.pick_source_files'),   onPress: () => resolve('files') },
+          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
+        ],
+      );
+    });
+
+  const handlePick = async (): Promise<void> => {
+    const source = await pickSource();
+
+    if (!source) {
+      return;
+    }
+
+    let uri: string;
+    let name: string;
+    let mimeType: string | undefined;
+
+    if (source === 'gallery') {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.85,
+      });
+
+      if (result.canceled || !result.assets[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      uri = asset.uri;
+      name = asset.fileName ?? `${tipo}_${Date.now()}.jpg`;
+      mimeType = asset.mimeType ?? 'image/jpeg';
+    } else {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      uri = asset.uri;
+      name = asset.name;
+      mimeType = asset.mimeType ?? 'application/octet-stream';
+    }
+
+    setUploading(true);
+    try {
+      const { documentos: updated } = await prontidaoService.uploadDocumento(
+        eventoId,
+        tipo,
+        { uri, name, mimeType },
+      );
+      onDocumentUploaded(updated);
+    } catch {
+      Alert.alert(t('prontidao.form.doc_upload_error'), '');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const isUploaded = !!existing;
+
+  return (
+    <TouchableOpacity
+      style={[docUploadStyles.button, isUploaded && docUploadStyles.buttonUploaded]}
+      onPress={handlePick}
+      activeOpacity={0.7}
+    >
+      {uploading ? (
+        <ActivityIndicator size="small" color={colors.brand.primary} />
+      ) : (
+        <MaterialCommunityIcons
+          name={isUploaded ? 'check-circle-outline' : 'camera-plus-outline'}
+          size={20}
+          color={isUploaded ? colors.status.active : colors.text.muted}
+        />
+      )}
+      <Text style={[docUploadStyles.label, isUploaded && docUploadStyles.labelUploaded]}>
+        {isUploaded ? t('prontidao.form.doc_upload_success') : label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 function StepIdentidade({
   form,
   update,
   profissaoOptions,
   internacional,
+  eventoId,
+  documentos,
+  onDocumentUploaded,
 }: {
   form: FormState;
   update: (partial: Partial<FormState>) => void;
   profissaoOptions: SelectOption[];
   internacional: boolean;
+  eventoId: number;
+  documentos: DocumentoCandidatura[];
+  onDocumentUploaded: (docs: DocumentoCandidatura[]) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
 
@@ -419,112 +538,124 @@ function StepIdentidade({
   return (
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t(infoKey)}</Text>
+      <SectionCard
+        title={t('prontidao.form.identity_section.identity_title')}
+        description={t('prontidao.form.identity_section.identity_description')}
+      >
+        <TextFieldSimple
+          label={t('prontidao.form.field.full_name_label')}
+          value={form.nome}
+          onChangeText={v => update({ nome: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.cpf_label')}
+          value={form.cpf}
+          onChangeText={v => update({ cpf: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.birth_date_label')}
+          value={form.data_nascimento}
+          onChangeText={v => update({ data_nascimento: v })}
+          placeholder={t('prontidao.form.field.date_format_placeholder')}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.whatsapp_label')}
+          value={form.telefone}
+          onChangeText={v => update({ telefone: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.email_label')}
+          value={form.email}
+          onChangeText={v => update({ email: v })}
+        />
+      </SectionCard>
 
-      <TextFieldSimple
-        label={t('prontidao.form.field.full_name_label')}
-        value={form.nome}
-        onChangeText={v => update({ nome: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.cpf_label')}
-        value={form.cpf}
-        onChangeText={v => update({ cpf: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.birth_date_label')}
-        value={form.data_nascimento}
-        onChangeText={v => update({ data_nascimento: v })}
-        placeholder={t('prontidao.form.field.date_format_placeholder')}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.nationality_label')}
-        value={form.nacionalidade}
-        onChangeText={v => update({ nacionalidade: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.marital_status_label')}
-        value={form.estado_civil}
-        onChangeText={v => update({ estado_civil: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.whatsapp_label')}
-        value={form.telefone}
-        onChangeText={v => update({ telefone: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.email_label')}
-        value={form.email}
-        onChangeText={v => update({ email: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.city_label')}
-        value={form.end_cidade}
-        onChangeText={v => update({ end_cidade: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.state_label')}
-        value={form.end_estado}
-        onChangeText={v => update({ end_estado: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.country_label')}
-        value={form.end_pais}
-        onChangeText={v => update({ end_pais: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.church_region_label')}
-        value={form.igreja_pista_regiao}
-        onChangeText={v => update({ igreja_pista_regiao: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.leader_reference_label')}
-        value={form.lider_referencia_lgnd}
-        onChangeText={v => update({ lider_referencia_lgnd: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.spanish_level_label')}
-        value={form.idioma_nivel_espanhol}
-        onChangeText={v => update({ idioma_nivel_espanhol: v })}
-        placeholder={t('prontidao.form.field.language_level_placeholder')}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.english_level_label')}
-        value={form.idioma_nivel_ingles}
-        onChangeText={v => update({ idioma_nivel_ingles: v })}
-        placeholder={t('prontidao.form.field.language_level_placeholder')}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.other_languages_label')}
-        value={form.idiomas_outros}
-        onChangeText={v => update({ idiomas_outros: v })}
-      />
+      <SectionCard title={t('prontidao.form.identity_section.profile_title')}>
+        <TextFieldSimple
+          label={t('prontidao.form.field.nationality_label')}
+          value={form.nacionalidade}
+          onChangeText={v => update({ nacionalidade: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.marital_status_label')}
+          value={form.estado_civil}
+          onChangeText={v => update({ estado_civil: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.city_label')}
+          value={form.end_cidade}
+          onChangeText={v => update({ end_cidade: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.state_label')}
+          value={form.end_estado}
+          onChangeText={v => update({ end_estado: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.country_label')}
+          value={form.end_pais}
+          onChangeText={v => update({ end_pais: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.church_region_label')}
+          value={form.igreja_pista_regiao}
+          onChangeText={v => update({ igreja_pista_regiao: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.leader_reference_label')}
+          value={form.lider_referencia_lgnd}
+          onChangeText={v => update({ lider_referencia_lgnd: v })}
+        />
+      </SectionCard>
 
-      <SearchSelectModal
-        label={t('prontidao.form.field.profession_label')}
-        placeholder={t('prontidao.form.field.profession_placeholder')}
-        value={form.profissao}
-        options={profissaoOptions}
-        onChange={v => update({ profissao: v })}
-        searchPlaceholder={t('prontidao.form.field.search_profession_placeholder')}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.professional_registry_type_label')}
-        value={form.registro_profissional_tipo}
-        onChangeText={v => update({ registro_profissional_tipo: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.professional_registry_number_label')}
-        value={form.registro_profissional_numero}
-        onChangeText={v => update({ registro_profissional_numero: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.professional_registry_state_label')}
-        value={form.registro_profissional_uf}
-        onChangeText={v => update({ registro_profissional_uf: v })}
-      />
+      <SectionCard title={t('prontidao.form.identity_section.skills_title')}>
+        <TextFieldSimple
+          label={t('prontidao.form.field.spanish_level_label')}
+          value={form.idioma_nivel_espanhol}
+          onChangeText={v => update({ idioma_nivel_espanhol: v })}
+          placeholder={t('prontidao.form.field.language_level_placeholder')}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.english_level_label')}
+          value={form.idioma_nivel_ingles}
+          onChangeText={v => update({ idioma_nivel_ingles: v })}
+          placeholder={t('prontidao.form.field.language_level_placeholder')}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.other_languages_label')}
+          value={form.idiomas_outros}
+          onChangeText={v => update({ idiomas_outros: v })}
+        />
+        <SearchSelectModal
+          label={t('prontidao.form.field.profession_label')}
+          placeholder={t('prontidao.form.field.profession_placeholder')}
+          value={form.profissao}
+          options={profissaoOptions}
+          onChange={v => update({ profissao: v })}
+          searchPlaceholder={t('prontidao.form.field.search_profession_placeholder')}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.professional_registry_type_label')}
+          value={form.registro_profissional_tipo}
+          onChangeText={v => update({ registro_profissional_tipo: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.professional_registry_number_label')}
+          value={form.registro_profissional_numero}
+          onChangeText={v => update({ registro_profissional_numero: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.professional_registry_state_label')}
+          value={form.registro_profissional_uf}
+          onChangeText={v => update({ registro_profissional_uf: v })}
+        />
+      </SectionCard>
 
       {internacional && (
-        <>
+        <SectionCard
+          title={t('prontidao.form.identity_section.travel_title')}
+          description={t('prontidao.form.identity_section.travel_description')}
+        >
           <TextFieldSimple
             label={t('prontidao.form.field.passport_number_label')}
             value={form.passaporte_numero}
@@ -536,11 +667,25 @@ function StepIdentidade({
             value={form.passaporte_validade}
             onChange={v => update({ passaporte_validade: v })}
           />
+          <DocumentUploadButton
+            label={t('prontidao.form.field.passport_photo_label')}
+            tipo="passaporte"
+            eventoId={eventoId}
+            documentos={documentos}
+            onDocumentUploaded={onDocumentUploaded}
+          />
           <TextFieldSimple
             label={t('prontidao.form.field.civp_label')}
             value={form.civp_numero}
             onChangeText={v => update({ civp_numero: v })}
             placeholder={t('prontidao.form.field.civp_placeholder')}
+          />
+          <DocumentUploadButton
+            label={t('prontidao.form.field.civp_photo_label')}
+            tipo="civp"
+            eventoId={eventoId}
+            documentos={documentos}
+            onDocumentUploaded={onDocumentUploaded}
           />
 
           <SwitchRow
@@ -568,9 +713,16 @@ function StepIdentidade({
                 value={form.seguro_viagem_validade}
                 onChange={v => update({ seguro_viagem_validade: v })}
               />
+              <DocumentUploadButton
+                label={t('prontidao.form.field.insurance_photo_label')}
+                tipo="seguro_viagem"
+                eventoId={eventoId}
+                documentos={documentos}
+                onDocumentUploaded={onDocumentUploaded}
+              />
             </>
           )}
-        </>
+        </SectionCard>
       )}
     </View>
   );
@@ -615,39 +767,15 @@ function StepSaude({
         onChangeText={v => update({ tipo_sanguineo: v })}
       />
       <TextFieldSimple
+        label={t('prontidao.form.field.allergies_label')}
+        value={form.alergias}
+        onChangeText={v => update({ alergias: v })}
+        multiline
+      />
+      <TextFieldSimple
         label={t('prontidao.form.field.mission_medications_label')}
         value={form.medicamentos_missao}
         onChangeText={v => update({ medicamentos_missao: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.medication_allergies_label')}
-        value={form.alergias_medicamentos}
-        onChangeText={v => update({ alergias_medicamentos: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.food_allergies_label')}
-        value={form.alergias_alimentos}
-        onChangeText={v => update({ alergias_alimentos: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.insect_allergies_label')}
-        value={form.alergias_insetos}
-        onChangeText={v => update({ alergias_insetos: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.latex_allergy_label')}
-        value={form.alergias_latex}
-        onChangeText={v => update({ alergias_latex: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.other_allergies_label')}
-        value={form.alergias_outros}
-        onChangeText={v => update({ alergias_outros: v })}
         multiline
       />
       <TextFieldSimple
@@ -713,12 +841,6 @@ function StepSaude({
         value={form.ciente_sofrimento}
         onValueChange={v => update({ ciente_sofrimento: v })}
       />
-      <TextFieldSimple
-        label={t('prontidao.form.field.allergies_label')}
-        value={form.alergias}
-        onChangeText={v => update({ alergias: v })}
-        multiline
-      />
       <SwitchRow
         label={t('prontidao.form.field.chronic_condition_label')}
         value={form.comorbidades}
@@ -774,13 +896,6 @@ function StepVacinas({
         value={form.vacina_febre_amarela}
         onValueChange={v => update({ vacina_febre_amarela: v })}
       />
-      {form.vacina_febre_amarela && (
-        <DatePickerField
-          label={t('prontidao.form.field.vaccine_expiry_label')}
-          value={form.vacina_febre_amarela_validade}
-          onChange={v => update({ vacina_febre_amarela_validade: v })}
-        />
-      )}
 
       <SwitchRow
         label={t('prontidao.form.field.vaccine_hepatitis_a')}
@@ -817,50 +932,89 @@ function StepDisponibilidade({
 }): React.JSX.Element {
   const { t } = useTranslation();
 
+  const statusOptions: SelectOption[] = [
+    { label: t('prontidao.form.availability_status.interesse'), value: 'interesse' },
+    { label: t('prontidao.form.availability_status.disponivel'), value: 'disponivel' },
+    { label: t('prontidao.form.availability_status.confirmado'), value: 'confirmado' },
+    { label: t('prontidao.form.availability_status.indisponivel'), value: 'indisponivel' },
+  ];
+
   return (
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t('prontidao.form.availability_info')}</Text>
+      <SectionCard title={t('prontidao.form.availability_section.calendar_title')}>
+        <DatePickerField
+          label={t('prontidao.form.field.availability_start_label')}
+          value={form.disponibilidade_inicio}
+          onChange={v => update({ disponibilidade_inicio: v })}
+        />
+        <DatePickerField
+          label={t('prontidao.form.field.availability_end_label')}
+          value={form.disponibilidade_fim}
+          onChange={v => update({ disponibilidade_fim: v })}
+        />
 
-      <DatePickerField
-        label={t('prontidao.form.field.availability_start_label')}
-        value={form.disponibilidade_inicio}
-        onChange={v => update({ disponibilidade_inicio: v })}
-      />
-      <DatePickerField
-        label={t('prontidao.form.field.availability_end_label')}
-        value={form.disponibilidade_fim}
-        onChange={v => update({ disponibilidade_fim: v })}
-      />
+        <MissaoCalendarioPicker
+          eventoId={eventoId}
+          selectedStart={form.disponibilidade_inicio || null}
+          selectedEnd={form.disponibilidade_fim || null}
+          onRangeChange={(start, end) =>
+            update({ disponibilidade_inicio: start, disponibilidade_fim: end })
+          }
+        />
 
-      <MissaoCalendarioPicker
-        eventoId={eventoId}
-        selectedStart={form.disponibilidade_inicio || null}
-        selectedEnd={form.disponibilidade_fim || null}
-        onRangeChange={(start, end) =>
-          update({ disponibilidade_inicio: start, disponibilidade_fim: end })
-        }
-      />
+        {form.disponibilidade_inicio && form.disponibilidade_fim && (
+          <Text style={styles.selectedRange}>
+            {t('prontidao.form.availability_range', {
+              start: form.disponibilidade_inicio,
+              end: form.disponibilidade_fim,
+            })}
+          </Text>
+        )}
+      </SectionCard>
 
-      {form.disponibilidade_inicio && form.disponibilidade_fim && (
-        <Text style={styles.selectedRange}>
-          {t('prontidao.form.availability_range', {
-            start: form.disponibilidade_inicio,
-            end: form.disponibilidade_fim,
-          })}
-        </Text>
-      )}
+      <SectionCard title={t('prontidao.form.availability_section.rules_title')}>
+        <SearchSelectModal
+          label={t('prontidao.form.field.availability_status_label')}
+          placeholder={t('prontidao.form.field.availability_status_placeholder')}
+          value={form.status_disponibilidade}
+          options={statusOptions}
+          onChange={v => update({ status_disponibilidade: v })}
+        />
+        <SwitchRow
+          label={t('prontidao.form.field.route_flexibility_label')}
+          value={form.flexibilidade_rota}
+          onValueChange={v => update({ flexibilidade_rota: v })}
+        />
+        <SwitchRow
+          label={t('prontidao.form.field.can_extend_label')}
+          value={form.pode_estender}
+          onValueChange={v => update({ pode_estender: v })}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.max_stay_days_label')}
+          value={form.permanencia_max_dias}
+          onChangeText={v => update({ permanencia_max_dias: v })}
+        />
+        <DatePickerField
+          label={t('prontidao.form.field.return_deadline_label')}
+          value={form.retorno_limite}
+          onChange={v => update({ retorno_limite: v })}
+        />
+      </SectionCard>
 
-      <TextFieldSimple
-        label={t('prontidao.form.field.availability_status_label')}
-        value={form.status_disponibilidade}
-        onChangeText={v => update({ status_disponibilidade: v })}
-        placeholder={t('prontidao.form.field.availability_status_placeholder')}
-      />
-      <SwitchRow
-        label={t('prontidao.form.field.route_flexibility_label')}
-        value={form.flexibilidade_rota}
-        onValueChange={v => update({ flexibilidade_rota: v })}
-      />
+      <SectionCard title={t('prontidao.form.availability_section.travel_title')}>
+        <DatePickerField
+          label={t('prontidao.form.field.arrival_date_label')}
+          value={form.chegada_estimada}
+          onChange={v => update({ chegada_estimada: v })}
+        />
+        <DatePickerField
+          label={t('prontidao.form.field.departure_date_label')}
+          value={form.partida_estimada}
+          onChange={v => update({ partida_estimada: v })}
+        />
+      </SectionCard>
     </View>
   );
 }
@@ -887,67 +1041,57 @@ function StepLogistica({
   return (
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t('prontidao.form.logistics_info')}</Text>
+      <SectionCard title={t('prontidao.form.logistics_section.flights_title')}>
+        <SwitchRow
+          label={t('prontidao.form.field.ticket_purchased_label')}
+          value={form.passagem_comprada}
+          onValueChange={v => update({ passagem_comprada: v })}
+        />
 
-      <DatePickerField
-        label={t('prontidao.form.field.arrival_date_label')}
-        value={form.chegada_estimada}
-        onChange={v => update({ chegada_estimada: v })}
-      />
-      <DatePickerField
-        label={t('prontidao.form.field.departure_date_label')}
-        value={form.partida_estimada}
-        onChange={v => update({ partida_estimada: v })}
-      />
-
-      <SwitchRow
-        label={t('prontidao.form.field.ticket_purchased_label')}
-        value={form.passagem_comprada}
-        onValueChange={v => update({ passagem_comprada: v })}
-      />
-
-      {form.passagem_comprada && (
-        <>
-          <TextFieldSimple
-            label={t('prontidao.form.field.outbound_flight_label')}
-            value={form.voo_ida_numero}
-            onChangeText={v => update({ voo_ida_numero: v })}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.outbound_airline_label')}
-            value={form.companhia_ida}
-            onChangeText={v => update({ companhia_ida: v })}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.departure_airport_label')}
-            value={form.aeroporto_saida}
-            onChangeText={v => update({ aeroporto_saida: v })}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.arrival_datetime_label')}
-            value={form.chegada_data_hora}
-            onChangeText={v => update({ chegada_data_hora: v })}
-            placeholder={t('prontidao.form.field.datetime_placeholder')}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.return_flight_label')}
-            value={form.voo_volta_numero}
-            onChangeText={v => update({ voo_volta_numero: v })}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.return_airline_label')}
-            value={form.companhia_volta}
-            onChangeText={v => update({ companhia_volta: v })}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.return_airport_label')}
-            value={form.aeroporto_retorno}
-            onChangeText={v => update({ aeroporto_retorno: v })}
-          />
-        </>
-      )}
+        {form.passagem_comprada && (
+          <>
+            <TextFieldSimple
+              label={t('prontidao.form.field.outbound_flight_label')}
+              value={form.voo_ida_numero}
+              onChangeText={v => update({ voo_ida_numero: v })}
+            />
+            <TextFieldSimple
+              label={t('prontidao.form.field.outbound_airline_label')}
+              value={form.companhia_ida}
+              onChangeText={v => update({ companhia_ida: v })}
+            />
+            <TextFieldSimple
+              label={t('prontidao.form.field.departure_airport_label')}
+              value={form.aeroporto_saida}
+              onChangeText={v => update({ aeroporto_saida: v })}
+            />
+            <TextFieldSimple
+              label={t('prontidao.form.field.arrival_datetime_label')}
+              value={form.chegada_data_hora}
+              onChangeText={v => update({ chegada_data_hora: v })}
+              placeholder={t('prontidao.form.field.datetime_placeholder')}
+            />
+            <TextFieldSimple
+              label={t('prontidao.form.field.return_flight_label')}
+              value={form.voo_volta_numero}
+              onChangeText={v => update({ voo_volta_numero: v })}
+            />
+            <TextFieldSimple
+              label={t('prontidao.form.field.return_airline_label')}
+              value={form.companhia_volta}
+              onChangeText={v => update({ companhia_volta: v })}
+            />
+            <TextFieldSimple
+              label={t('prontidao.form.field.return_airport_label')}
+              value={form.aeroporto_retorno}
+              onChangeText={v => update({ aeroporto_retorno: v })}
+            />
+          </>
+        )}
+      </SectionCard>
 
       {missaoPermiteVeiculo && (
-        <>
+        <SectionCard title={t('prontidao.form.logistics_section.transport_title')}>
           <SwitchRow
             label={t('prontidao.form.field.own_transport_label')}
             value={form.transporte_proprio}
@@ -958,32 +1102,71 @@ function StepLogistica({
             value={form.transporte_obs}
             onChangeText={v => update({ transporte_obs: v })}
           />
-        </>
+        </SectionCard>
       )}
 
-      <TextFieldSimple
-        label={t('prontidao.form.field.emergency_name_label')}
-        value={form.emergencia_nome}
-        onChangeText={v => update({ emergencia_nome: v })}
-      />
-      <SearchSelectModal
-        label={t('prontidao.form.field.emergency_relation_label')}
-        placeholder={t('prontidao.form.field.emergency_relation_placeholder')}
-        value={form.emergencia_relacao}
-        options={relationshipOptions}
-        onChange={v => update({ emergencia_relacao: v })}
-        searchPlaceholder={t('prontidao.form.field.search_relation_placeholder')}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.emergency_phone_label')}
-        value={form.emergencia_telefone}
-        onChangeText={v => update({ emergencia_telefone: v })}
-      />
-      <SwitchRow
-        label={t('prontidao.form.field.emergency_treatment_auth_label')}
-        value={form.autorizacao_tratamento_emergencial}
-        onValueChange={v => update({ autorizacao_tratamento_emergencial: v })}
-      />
+      <SectionCard title={t('prontidao.form.logistics_section.emergency_title')}>
+        <TextFieldSimple
+          label={t('prontidao.form.field.emergency_name_label')}
+          value={form.emergencia_nome}
+          onChangeText={v => update({ emergencia_nome: v })}
+        />
+        <SearchSelectModal
+          label={t('prontidao.form.field.emergency_relation_label')}
+          placeholder={t('prontidao.form.field.emergency_relation_placeholder')}
+          value={form.emergencia_relacao}
+          options={relationshipOptions}
+          onChange={v => update({ emergencia_relacao: v })}
+          searchPlaceholder={t('prontidao.form.field.search_relation_placeholder')}
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.emergency_phone_label')}
+          value={form.emergencia_telefone}
+          onChangeText={v => update({ emergencia_telefone: v })}
+        />
+        <SwitchRow
+          label={t('prontidao.form.field.emergency_treatment_auth_label')}
+          value={form.autorizacao_tratamento_emergencial}
+          onValueChange={v => update({ autorizacao_tratamento_emergencial: v })}
+        />
+      </SectionCard>
+
+      <SectionCard title={t('prontidao.form.logistics_equipment_section')}>
+        <TextFieldSimple
+          label={t('prontidao.form.field.ppe_equipment_label')}
+          value={form.equipamentos_epi}
+          onChangeText={v => update({ equipamentos_epi: v })}
+          multiline
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.communication_equipment_label')}
+          value={form.equipamentos_comunicacao}
+          onChangeText={v => update({ equipamentos_comunicacao: v })}
+          multiline
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.support_equipment_label')}
+          value={form.equipamentos_apoio}
+          onChangeText={v => update({ equipamentos_apoio: v })}
+          multiline
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.technical_resources_label')}
+          value={form.recursos_tecnicos}
+          onChangeText={v => update({ recursos_tecnicos: v })}
+          multiline
+        />
+        <TextFieldSimple
+          label={t('prontidao.form.field.autonomy_days_label')}
+          value={form.autonomia_dias}
+          onChangeText={v => update({ autonomia_dias: v })}
+        />
+        <SwitchRow
+          label={t('prontidao.form.field.equipment_responsibility_label')}
+          value={form.declara_equipamentos_responsabilidade}
+          onValueChange={v => update({ declara_equipamentos_responsabilidade: v })}
+        />
+      </SectionCard>
     </View>
   );
 }
@@ -1100,49 +1283,15 @@ function StepMotivacao({
         onValueChange={v => update({ impedimento_migratorio: v })}
       />
       <TextFieldSimple
-        label={t('prontidao.form.field.ppe_equipment_label')}
-        value={form.equipamentos_epi}
-        onChangeText={v => update({ equipamentos_epi: v })}
+        label={t('prontidao.form.field.additional_obs_label')}
+        value={form.observacoes_candidato}
+        onChangeText={v => update({ observacoes_candidato: v })}
+        placeholder={t('prontidao.form.field.additional_obs_placeholder')}
         multiline
       />
-      <TextFieldSimple
-        label={t('prontidao.form.field.communication_equipment_label')}
-        value={form.equipamentos_comunicacao}
-        onChangeText={v => update({ equipamentos_comunicacao: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.support_equipment_label')}
-        value={form.equipamentos_apoio}
-        onChangeText={v => update({ equipamentos_apoio: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.technical_resources_label')}
-        value={form.recursos_tecnicos}
-        onChangeText={v => update({ recursos_tecnicos: v })}
-        multiline
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.autonomy_days_label')}
-        value={form.autonomia_dias}
-        onChangeText={v => update({ autonomia_dias: v })}
-      />
-      <SwitchRow
-            label={t('prontidao.form.field.equipment_responsibility_label')}
-            value={form.declara_equipamentos_responsabilidade}
-            onValueChange={v => update({ declara_equipamentos_responsabilidade: v })}
-          />
-          <TextFieldSimple
-            label={t('prontidao.form.field.additional_obs_label')}
-            value={form.observacoes_candidato}
-            onChangeText={v => update({ observacoes_candidato: v })}
-            placeholder={t('prontidao.form.field.additional_obs_placeholder')}
-            multiline
-          />
-        </View>
-      );
-    }
+    </View>
+  );
+}
 
 function StepAceites({
   eventoId,
@@ -1488,6 +1637,13 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
   const [form, setForm]         = useState<FormState>(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [prefillApplied, setPrefillApplied] = useState(false);
+  const [documentos, setDocumentos] = useState<DocumentoCandidatura[]>([]);
+
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [step]);
 
   const update = useCallback(
     (partial: Partial<FormState>) => setForm(prev => ({ ...prev, ...partial })),
@@ -1645,13 +1801,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       saude_fisica_obs:          candidatura?.saude_fisica_obs          ?? prev.saude_fisica_obs,
       saude_emocional_obs:       candidatura?.saude_emocional_obs       ?? prev.saude_emocional_obs,
       restricao_alimentar:       candidatura?.restricao_alimentar       ?? prev.restricao_alimentar,
-      tipo_sanguineo:            candidatura?.tipo_sanguineo            ?? prev.tipo_sanguineo,
       medicamentos_missao:       candidatura?.medicamentos_missao       ?? prev.medicamentos_missao,
-      alergias_medicamentos:     candidatura?.alergias_medicamentos     ?? prev.alergias_medicamentos,
-      alergias_alimentos:        candidatura?.alergias_alimentos        ?? prev.alergias_alimentos,
-      alergias_insetos:          candidatura?.alergias_insetos          ?? prev.alergias_insetos,
-      alergias_latex:            candidatura?.alergias_latex            ?? prev.alergias_latex,
-      alergias_outros:           candidatura?.alergias_outros           ?? prev.alergias_outros,
       eventos_medicos_graves:    candidatura?.eventos_medicos_graves    ?? prev.eventos_medicos_graves,
       condicao_respiratoria:     candidatura?.condicao_respiratoria     ?? prev.condicao_respiratoria,
       limitacao_fisica:          candidatura?.limitacao_fisica          ?? prev.limitacao_fisica,
@@ -1665,6 +1815,9 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       obedece_ordens_pressao:    candidatura?.obedece_ordens_pressao    ?? prev.obedece_ordens_pressao,
       ciente_sofrimento:         candidatura?.ciente_sofrimento         ?? prev.ciente_sofrimento,
       alergias: (prefillUsuario?.alergias as string | undefined) ?? prev.alergias,
+      tipo_sanguineo: candidatura?.tipo_sanguineo
+        ?? (prefillUsuario?.tipo_sanguineo as string | undefined)
+        ?? prev.tipo_sanguineo,
       comorbidades: (prefillUsuario?.comorbidades as boolean | undefined) ?? prev.comorbidades,
       comorbidades_detalhe: (prefillUsuario?.comorbidades_detalhe as string | undefined) ?? prev.comorbidades_detalhe,
       cirurgias: (prefillUsuario?.cirurgias as boolean | undefined) ?? prev.cirurgias,
@@ -1672,7 +1825,6 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       medicacao_continua: (prefillUsuario?.medicacao_continua as boolean | undefined) ?? prev.medicacao_continua,
       medicacao_continua_detalhe: (prefillUsuario?.medicacao_continua_detalhe as string | undefined) ?? prev.medicacao_continua_detalhe,
       vacina_febre_amarela:      candidatura?.vacina_febre_amarela      ?? prev.vacina_febre_amarela,
-      vacina_febre_amarela_validade: candidatura?.vacina_febre_amarela_validade ?? prev.vacina_febre_amarela_validade,
       vacina_hepatite_a:         candidatura?.vacina_hepatite_a         ?? prev.vacina_hepatite_a,
       vacina_hepatite_b:         candidatura?.vacina_hepatite_b         ?? prev.vacina_hepatite_b,
       vacina_tifoide:            candidatura?.vacina_tifoide            ?? prev.vacina_tifoide,
@@ -1682,8 +1834,6 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       partida_estimada:          candidatura?.partida_estimada          ?? prev.partida_estimada,
       transporte_proprio:        candidatura?.transporte_proprio        ?? prev.transporte_proprio,
       transporte_obs:            candidatura?.transporte_obs            ?? prev.transporte_obs,
-      tem_epi:                   candidatura?.tem_epi                   ?? prev.tem_epi,
-      epi_obs:                   candidatura?.epi_obs                   ?? prev.epi_obs,
       emergencia_nome: candidatura?.emergencia_nome
         ?? (prefillUsuario?.contato_emerg_nome as string | undefined)
         ?? prev.emergencia_nome,
@@ -1693,16 +1843,17 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       emergencia_relacao: candidatura?.emergencia_relacao
         ?? (prefillUsuario?.contato_emerg_parentesco as string | undefined)
         ?? prev.emergencia_relacao,
-      pessoa_acidente_nome:      candidatura?.pessoa_acidente_nome      ?? prev.pessoa_acidente_nome,
-      pessoa_acidente_telefone:  candidatura?.pessoa_acidente_telefone  ?? prev.pessoa_acidente_telefone,
-      pessoa_acidente_ciente:    candidatura?.pessoa_acidente_ciente    ?? prev.pessoa_acidente_ciente,
       autorizacao_tratamento_emergencial:
         candidatura?.autorizacao_tratamento_emergencial ?? prev.autorizacao_tratamento_emergencial,
     }));
 
+    if (candidaturaState?.documentos?.length) {
+      setDocumentos(candidaturaState.documentos);
+    }
+
     setPrefillApplied(true);
   // Intentional: run once when data first arrives, not on every render.
-  }, [existingCandidatura, profileUsuario, prefillApplied, route.params?.prefillUsuario]);
+  }, [existingCandidatura, profileUsuario, prefillApplied, route.params?.prefillUsuario, candidaturaState?.documentos]);
 
   // ── Save mutation (generic by eventoId) ──────────────────────
   const saveMutation = useSalvarCandidatura();
@@ -1725,7 +1876,6 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
             seguro_viagem_numero:    form.seguro_viagem_numero || undefined,
             seguro_viagem_validade:  form.seguro_viagem_validade || undefined,
             vacina_febre_amarela:         form.vacina_febre_amarela,
-            vacina_febre_amarela_validade: form.vacina_febre_amarela_validade || undefined,
             vacina_hepatite_a:            form.vacina_hepatite_a,
             vacina_hepatite_b:            form.vacina_hepatite_b,
             vacina_tifoide:               form.vacina_tifoide,
@@ -1777,11 +1927,6 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         restricao_alimentar:    form.restricao_alimentar || undefined,
         tipo_sanguineo:         form.tipo_sanguineo || undefined,
         medicamentos_missao:    form.medicamentos_missao || undefined,
-        alergias_medicamentos:  form.alergias_medicamentos || undefined,
-        alergias_alimentos:     form.alergias_alimentos || undefined,
-        alergias_insetos:       form.alergias_insetos || undefined,
-        alergias_latex:         form.alergias_latex || undefined,
-        alergias_outros:        form.alergias_outros || undefined,
         eventos_medicos_graves: form.eventos_medicos_graves || undefined,
         condicao_respiratoria:  form.condicao_respiratoria || undefined,
         limitacao_fisica:       form.limitacao_fisica || undefined,
@@ -1805,14 +1950,9 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         partida_estimada:       form.partida_estimada || undefined,
         transporte_proprio:     form.transporte_proprio,
         transporte_obs:         form.transporte_obs || undefined,
-        tem_epi:                form.tem_epi,
-        epi_obs:                form.epi_obs || undefined,
         emergencia_nome:        form.emergencia_nome || undefined,
         emergencia_telefone:    form.emergencia_telefone || undefined,
         emergencia_relacao:     form.emergencia_relacao || undefined,
-        pessoa_acidente_nome:   form.pessoa_acidente_nome || undefined,
-        pessoa_acidente_telefone: form.pessoa_acidente_telefone || undefined,
-        pessoa_acidente_ciente: form.pessoa_acidente_ciente,
         autorizacao_tratamento_emergencial: form.autorizacao_tratamento_emergencial,
         motivacao:              form.motivacao || undefined,
         experiencia_missao:     form.experiencia_missao || undefined,
@@ -1981,6 +2121,9 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
             update={update}
             profissaoOptions={profissaoOptions}
             internacional={internacional}
+            eventoId={eventoId}
+            documentos={documentos}
+            onDocumentUploaded={setDocumentos}
           />
         );
       case 'saude':
@@ -2048,6 +2191,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       </Text>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -2146,12 +2290,46 @@ const fieldStyles = StyleSheet.create({
   },
 });
 
+const sectionStyles = StyleSheet.create({
+  card: {
+    backgroundColor: colors.background.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  title: {
+    color: colors.text.primary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  description: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  content: {
+    gap: spacing.md,
+  },
+});
+
 const switchStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background.primary,
+    gap: spacing.md,
+  },
+  rowActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.background.elevated,
   },
   label: {
     color: colors.text.primary,
@@ -2212,6 +2390,31 @@ const reviewStyles = StyleSheet.create({
     fontSize: 11,
     color: colors.text.muted,
     marginTop: 2,
+  },
+});
+
+const docUploadStyles = StyleSheet.create({
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    borderStyle: 'dashed',
+  },
+  buttonUploaded: {
+    borderColor: colors.status.active,
+    borderStyle: 'solid',
+  },
+  label: {
+    fontSize: 14,
+    color: colors.text.muted,
+    flex: 1,
+  },
+  labelUploaded: {
+    color: colors.status.active,
   },
 });
 

@@ -38,8 +38,6 @@ function slotColor(status: SlotStatus): string {
   }
 }
 
-// slotLabel is resolved inside the component via t() — this function is removed in favour of inline t() calls.
-
 function parseDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -56,7 +54,6 @@ function isBetween(dateIso: string, startIso: string, endIso: string): boolean {
   return dateIso >= startIso && dateIso <= endIso;
 }
 
-/** Returns true when all slots between startIso and endIso (inclusive) are selectable. */
 function rangeIsValid(
   startIso: string,
   endIso: string,
@@ -80,8 +77,174 @@ function rangeIsValid(
   return true;
 }
 
-export function MissaoCalendarioPicker({ eventoId, selectedStart, selectedEnd, onRangeChange }: Props): React.JSX.Element {
-  const { t } = useTranslation();
+/** All months (year + 1-based month) spanned by the vagas array. */
+function monthsInRange(vagas: MissaoVaga[]): Array<{ year: number; month: number }> {
+  if (vagas.length === 0) {
+    return [];
+  }
+
+  const first = parseDate(vagas[0].data);
+  const last  = parseDate(vagas[vagas.length - 1].data);
+  const result: Array<{ year: number; month: number }> = [];
+  let cur = new Date(first.getFullYear(), first.getMonth(), 1);
+  const end = new Date(last.getFullYear(), last.getMonth(), 1);
+
+  while (cur <= end) {
+    result.push({ year: cur.getFullYear(), month: cur.getMonth() + 1 });
+    cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+  }
+
+  return result;
+}
+
+/**
+ * Builds week rows for a month as ISO strings, with nulls for padding cells.
+ * Week starts on Sunday.
+ */
+function buildWeeks(year: number, month: number): (string | null)[][] {
+  const firstDow    = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const cells: (string | null)[] = [];
+
+  for (let i = 0; i < firstDow; i++) {
+    cells.push(null);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push(`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  }
+
+  while (cells.length % 7 !== 0) {
+    cells.push(null);
+  }
+
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    weeks.push(cells.slice(i, i + 7));
+  }
+
+  return weeks;
+}
+
+// Jan 7, 2024 is a Sunday — use as anchor for weekday label derivation.
+const DOW_ANCHOR = new Date(2024, 0, 7);
+
+interface MonthGridProps {
+  year: number;
+  month: number;
+  slotMap: Map<string, MissaoVaga>;
+  selectedStart: string | null;
+  selectedEnd: string | null;
+  pendingStart: string | null;
+  locale: string;
+  onDayPress: (iso: string) => void;
+  t: ReturnType<typeof useTranslation>['t'];
+}
+
+function MonthGrid({
+  year,
+  month,
+  slotMap,
+  selectedStart,
+  selectedEnd,
+  pendingStart,
+  locale,
+  onDayPress,
+  t,
+}: MonthGridProps): React.JSX.Element {
+  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
+    .format(new Date(year, month - 1, 1));
+
+  const dowLabels = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(
+      new Date(DOW_ANCHOR.getFullYear(), DOW_ANCHOR.getMonth(), DOW_ANCHOR.getDate() + i),
+    ),
+  );
+
+  const weeks = buildWeeks(year, month);
+
+  return (
+    <View style={gridStyles.month}>
+      <Text style={gridStyles.monthLabel}>
+        {monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1)}
+      </Text>
+
+      <View style={gridStyles.dowRow}>
+        {dowLabels.map((label, i) => (
+          <View key={i} style={gridStyles.cell}>
+            <Text style={gridStyles.dowLabel}>{label}</Text>
+          </View>
+        ))}
+      </View>
+
+      {weeks.map((week, wi) => (
+        <View key={wi} style={gridStyles.weekRow}>
+          {week.map((iso, di) => {
+            if (!iso) {
+              return <View key={di} style={gridStyles.cell} />;
+            }
+
+            const slot    = slotMap.get(iso);
+            const status  = slot ? slotStatus(slot) : 'indisponivel';
+            const blocked = status === 'lotado' || status === 'indisponivel';
+
+            const isStart   = iso === selectedStart || iso === pendingStart;
+            const isEnd     = iso === selectedEnd;
+            const inRange   = selectedStart && selectedEnd
+              ? isBetween(iso, selectedStart, selectedEnd)
+              : false;
+            const isPending = iso === pendingStart;
+
+            const dayNum = parseInt(iso.slice(8), 10);
+            const dotColor = blocked ? 'transparent' : slotColor(status);
+
+            return (
+              <TouchableOpacity
+                key={iso}
+                onPress={() => { if (!blocked) { onDayPress(iso); } }}
+                disabled={blocked}
+                style={[
+                  gridStyles.cell,
+                  inRange && gridStyles.cellInRange,
+                  (isStart || isEnd) && gridStyles.cellSelected,
+                ]}
+                activeOpacity={0.7}
+              >
+                <Text style={[
+                  gridStyles.dayNum,
+                  blocked && gridStyles.dayNumBlocked,
+                  (isStart || isEnd) && gridStyles.dayNumSelected,
+                  isPending && !selectedEnd && gridStyles.dayNumPending,
+                ]}>
+                  {dayNum}
+                </Text>
+                <View style={[gridStyles.dot, { backgroundColor: dotColor }]} />
+                {slot && !blocked && (
+                  <Text style={[gridStyles.slotCount, { color: slotColor(status) }]}>
+                    {t(
+                      slot.disponivel === 1
+                        ? 'prontidao.calendar.slot_count_one'
+                        : 'prontidao.calendar.slot_count_other',
+                      { count: slot.disponivel },
+                    )}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function MissaoCalendarioPicker({
+  eventoId,
+  selectedStart,
+  selectedEnd,
+  onRangeChange,
+}: Props): React.JSX.Element {
+  const { t, i18n } = useTranslation();
   const [pendingStart, setPendingStart] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery({
@@ -96,22 +259,16 @@ export function MissaoCalendarioPicker({ eventoId, selectedStart, selectedEnd, o
     () => new Map(vagas.map(v => [v.data, v])),
     [vagas],
   );
+  const months = useMemo(() => monthsInRange(vagas), [vagas]);
 
   const handleDayPress = (iso: string): void => {
-    const slot   = slotMap.get(iso);
-    const status = slot ? slotStatus(slot) : 'indisponivel';
-
-    if (status === 'lotado' || status === 'indisponivel') {
-      return;
-    }
-
     if (!pendingStart) {
       setPendingStart(iso);
       return;
     }
 
-    const start = pendingStart < iso ? pendingStart : iso;
-    const end   = pendingStart < iso ? iso : pendingStart;
+    const start = pendingStart <= iso ? pendingStart : iso;
+    const end   = pendingStart <= iso ? iso : pendingStart;
 
     if (!rangeIsValid(start, end, slotMap)) {
       setPendingStart(iso);
@@ -122,18 +279,11 @@ export function MissaoCalendarioPicker({ eventoId, selectedStart, selectedEnd, o
     onRangeChange(start, end);
   };
 
-  const legendLabels: Record<SlotStatus, string> = {
-    disponivel:   t('prontidao.calendar.slot_available'),
-    limitado:     t('prontidao.calendar.slot_limited'),
-    lotado:       t('prontidao.calendar.slot_full'),
-    indisponivel: t('prontidao.calendar.slot_unavailable'),
-  };
-
   if (isLoading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.brand.primary} />
-        <Text style={styles.loadingText}>{t('prontidao.calendar.loading')}</Text>
+        <Text style={styles.subtext}>{t('prontidao.calendar.loading')}</Text>
       </View>
     );
   }
@@ -141,18 +291,23 @@ export function MissaoCalendarioPicker({ eventoId, selectedStart, selectedEnd, o
   if (error || vagas.length === 0) {
     return (
       <View style={styles.center}>
-        <Text style={styles.emptyText}>{t('prontidao.calendar.no_slots')}</Text>
+        <Text style={styles.subtext}>{t('prontidao.calendar.no_slots')}</Text>
       </View>
     );
   }
 
+  // Intl requires BCP 47 hyphen tags (pt-BR), but i18n.language may use underscores (pt_BR).
+  const locale = (i18n.language ?? 'pt-BR').replace('_', '-');
+
   return (
-    <View>
+    <View style={styles.container}>
       <View style={styles.legend}>
         {(['disponivel', 'limitado', 'lotado', 'indisponivel'] as SlotStatus[]).map(s => (
           <View key={s} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: slotColor(s) }]} />
-            <Text style={styles.legendText}>{legendLabels[s]}</Text>
+            <Text style={styles.legendText}>
+              {t(`prontidao.calendar.slot_${s}` as Parameters<typeof t>[0])}
+            </Text>
           </View>
         ))}
       </View>
@@ -162,70 +317,118 @@ export function MissaoCalendarioPicker({ eventoId, selectedStart, selectedEnd, o
       )}
 
       {selectedStart && selectedEnd && (
-        <Text style={styles.rangeLabel}>
-          {t('prontidao.calendar.range_selected', { start: selectedStart, end: selectedEnd })}
-        </Text>
+        <View style={styles.rangeBanner}>
+          <Text style={styles.rangeLabel}>
+            {t('prontidao.calendar.range_selected', { start: selectedStart, end: selectedEnd })}
+          </Text>
+        </View>
       )}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.grid}>
-          {vagas.map(vaga => {
-            const status     = slotStatus(vaga);
-            const isBlocked  = status === 'lotado' || status === 'indisponivel';
-            const isInRange  = selectedStart && selectedEnd
-              ? isBetween(vaga.data, selectedStart, selectedEnd)
-              : false;
-            const isPending  = pendingStart === vaga.data;
-            const dayLabel   = vaga.data.slice(8);
-            const monthLabel = vaga.data.slice(5, 7);
-
-            return (
-              <TouchableOpacity
-                key={vaga.data}
-                disabled={isBlocked}
-                onPress={() => handleDayPress(vaga.data)}
-                style={[
-                  styles.dayCell,
-                  { borderColor: slotColor(status) },
-                  isInRange  && styles.dayCellInRange,
-                  isPending  && styles.dayCellPending,
-                  isBlocked  && styles.dayCellBlocked,
-                ]}
-              >
-                <Text style={[styles.dayMonth, isBlocked && styles.textMuted]}>
-                  {monthLabel}
-                </Text>
-                <Text style={[styles.dayNumber, isBlocked && styles.textMuted]}>
-                  {dayLabel}
-                </Text>
-                <Text style={[styles.daySlots, { color: slotColor(status) }]}>
-                  {status === 'indisponivel' || status === 'lotado'
-                    ? legendLabels[status]
-                    : t(vaga.disponivel === 1
-                        ? 'prontidao.calendar.slot_count_one'
-                        : 'prontidao.calendar.slot_count_other',
-                      { count: vaga.disponivel })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+      <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={false}>
+        {months.map(({ year, month }) => (
+          <MonthGrid
+            key={`${year}-${month}`}
+            year={year}
+            month={month}
+            slotMap={slotMap}
+            selectedStart={selectedStart}
+            selectedEnd={selectedEnd}
+            pendingStart={pendingStart}
+            locale={locale}
+            onDayPress={handleDayPress}
+            t={t}
+          />
+        ))}
       </ScrollView>
     </View>
   );
 }
 
+const gridStyles = StyleSheet.create({
+  month: {
+    marginBottom: spacing.lg,
+    backgroundColor: colors.background.primary,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.sm,
+  },
+  monthLabel: {
+    color: colors.text.primary,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
+  },
+  dowRow: {
+    flexDirection: 'row',
+    marginBottom: 2,
+  },
+  weekRow: {
+    flexDirection: 'row',
+  },
+  cell: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    minHeight: 64,
+    justifyContent: 'center',
+  },
+  cellInRange: {
+    backgroundColor: colors.background.elevated,
+  },
+  cellSelected: {
+    backgroundColor: colors.brand.primary,
+    borderRadius: 10,
+  },
+  dowLabel: {
+    color: colors.text.muted,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  dayNum: {
+    color: colors.text.primary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  dayNumBlocked: {
+    color: colors.text.muted,
+    opacity: 0.35,
+  },
+  dayNumSelected: {
+    color: '#000',
+  },
+  dayNumPending: {
+    color: colors.brand.primary,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 4,
+  },
+  slotCount: {
+    fontSize: 9,
+    fontWeight: '600',
+    marginTop: 3,
+    textAlign: 'center',
+  },
+});
+
 const styles = StyleSheet.create({
+  container: {
+    backgroundColor: colors.background.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
   center: {
     alignItems: 'center',
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  loadingText: {
-    color: colors.text.secondary,
-    fontSize: 14,
-  },
-  emptyText: {
+  subtext: {
     color: colors.text.secondary,
     fontSize: 14,
     textAlign: 'center',
@@ -234,7 +437,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   legendItem: {
     flexDirection: 'row',
@@ -242,68 +445,30 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   legendText: {
     color: colors.text.secondary,
-    fontSize: 12,
+    fontSize: 11,
   },
   hint: {
-    color: colors.brand.accent,
-    fontSize: 12,
+    color: colors.text.secondary,
+    fontSize: 13,
     marginBottom: spacing.xs,
-    fontStyle: 'italic',
+    lineHeight: 18,
+  },
+  rangeBanner: {
+    backgroundColor: colors.background.elevated,
+    borderRadius: 10,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.xs,
   },
   rangeLabel: {
     color: colors.text.primary,
     fontSize: 13,
-    marginBottom: spacing.sm,
-    fontWeight: '600',
-  },
-  grid: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
-  },
-  dayCell: {
-    width: 72,
-    minHeight: 80,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    backgroundColor: colors.background.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xs,
-    gap: 2,
-  },
-  dayCellInRange: {
-    backgroundColor: colors.background.elevated,
-    borderColor: colors.brand.primary,
-  },
-  dayCellPending: {
-    borderColor: colors.brand.accent,
-    backgroundColor: colors.background.elevated,
-  },
-  dayCellBlocked: {
-    opacity: 0.4,
-  },
-  dayMonth: {
-    color: colors.text.secondary,
-    fontSize: 11,
-  },
-  dayNumber: {
-    color: colors.text.primary,
-    fontSize: 22,
     fontWeight: '700',
-  },
-  daySlots: {
-    fontSize: 11,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  textMuted: {
-    color: colors.text.muted,
   },
 });

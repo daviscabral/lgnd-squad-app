@@ -159,7 +159,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={t('prontidao.status.title')} />
+      <ScreenHeader title={t('prontidao.status.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {(data?.evento?.nome || missaoNome) ? (
           <View style={styles.infoCard}>
@@ -258,9 +258,9 @@ export function MissaoStatusScreen(): React.JSX.Element {
             </Text>
           </View>
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>{t('prontidao.form.field.accident_notify_name_label')}</Text>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.emergency_name_label')}</Text>
             <Text style={styles.detailValue}>
-              {[candidatura.pessoa_acidente_nome, candidatura.pessoa_acidente_telefone].filter(Boolean).join(' - ') || notProvided}
+              {[candidatura.emergencia_nome, candidatura.emergencia_telefone].filter(Boolean).join(' - ') || notProvided}
             </Text>
           </View>
           {isInternacional && (

@@ -68,6 +68,7 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     CHECKIN_NO_APPLICATION: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_no_application'],
     CHECKIN_APPLICATION_NOT_APPROVED: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_not_approved'],
     CHECKIN_DOCUMENTS_MISSING: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_documents'],
+    CHECKIN_OUTSIDE_PERIOD: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_outside_period'],
   };
 
   if (code && codeMap[code]) {
@@ -340,7 +341,8 @@ export function CheckinScreen() {
               {elegibilidade.message
                 || (elegibilidade.reason === 'CHECKIN_NO_APPLICATION' && t('prontidao.checkin.blocked_no_application'))
                 || (elegibilidade.reason === 'CHECKIN_APPLICATION_NOT_APPROVED' && t('prontidao.checkin.blocked_not_approved'))
-                || (elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && t('prontidao.checkin.blocked_documents'))}
+                || (elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && t('prontidao.checkin.blocked_documents'))
+                || (elegibilidade.reason === 'CHECKIN_OUTSIDE_PERIOD' && t('prontidao.checkin.blocked_outside_period'))}
             </Text>
 
             {elegibilidade.reason === 'CHECKIN_DOCUMENTS_MISSING' && elegibilidade.missingRequirements && elegibilidade.missingRequirements.length > 0 && (

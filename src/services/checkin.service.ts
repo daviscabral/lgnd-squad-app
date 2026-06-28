@@ -34,7 +34,8 @@ export interface CheckinResponse {
 export type CheckinBlockedReason =
   | 'CHECKIN_NO_APPLICATION'
   | 'CHECKIN_APPLICATION_NOT_APPROVED'
-  | 'CHECKIN_DOCUMENTS_MISSING';
+  | 'CHECKIN_DOCUMENTS_MISSING'
+  | 'CHECKIN_OUTSIDE_PERIOD';
 
 export type CheckinNextAction =
   | 'VIEW_APPLICATION'

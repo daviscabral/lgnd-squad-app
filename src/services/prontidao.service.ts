@@ -89,11 +89,6 @@ export interface MissaoCandidatura {
   restricao_alimentar?: string;
   tipo_sanguineo?: string;
   medicamentos_missao?: string;
-  alergias_medicamentos?: string;
-  alergias_alimentos?: string;
-  alergias_insetos?: string;
-  alergias_latex?: string;
-  alergias_outros?: string;
   eventos_medicos_graves?: string;
   condicao_respiratoria?: string;
   limitacao_fisica?: string;
@@ -116,7 +111,6 @@ export interface MissaoCandidatura {
   saude_fisica_obs?: string;
   saude_emocional_obs?: string;
   vacina_febre_amarela?: boolean;
-  vacina_febre_amarela_validade?: string;
   vacina_hepatite_a?: boolean;
   vacina_hepatite_b?: boolean;
   vacina_tifoide?: boolean;
@@ -147,16 +141,11 @@ export interface MissaoCandidatura {
   emergencia_nome?: string;
   emergencia_telefone?: string;
   emergencia_relacao?: string;
-  pessoa_acidente_nome?: string;
-  pessoa_acidente_telefone?: string;
-  pessoa_acidente_ciente?: boolean;
   autorizacao_tratamento_emergencial?: boolean;
   chegada_estimada?: string;
   partida_estimada?: string;
   transporte_proprio?: boolean;
   transporte_obs?: string;
-  tem_epi?: boolean;
-  epi_obs?: string;
 }
 
 export interface LookupResult {
@@ -210,10 +199,18 @@ export const prontidaoService = {
     return data.data.missoes;
   },
 
-  async lookupLegendario(eventoId: number, numero: string, email?: string): Promise<LookupResult> {
+  async lookupLegendario(
+    eventoId: number,
+    numero: string,
+    email?: string,
+    cpf?: string,
+  ): Promise<LookupResult> {
     const params: Record<string, string | number> = { evento_id: eventoId, numero_legendario: numero };
     if (email) {
       params['email'] = email;
+    }
+    if (cpf) {
+      params['cpf'] = cpf;
     }
 
     const { data } = await api.get<{ ok: boolean; data: LookupResult }>(

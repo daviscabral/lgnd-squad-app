@@ -151,7 +151,10 @@ export function ProntidaoMissoesScreen(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={t('prontidao.missoes.title')} />
+      <ScreenHeader
+        title={t('prontidao.missoes.title')}
+        onBack={() => navigation.getParent()?.goBack()}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}

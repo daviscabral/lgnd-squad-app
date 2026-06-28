@@ -28,15 +28,17 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
   const internacional = route.params?.internacional ?? true;
   const [numero, setNumero]   = useState('');
   const [email, setEmail]     = useState('');
+  const [cpf, setCpf]         = useState('');
   const [loading, setLoading] = useState(false);
 
   const isLoggedIn    = !!user;
   const userNumeroLeg = user?.numero_legendario ?? '';
+  const userCpf       = user?.cpf ?? '';
 
   const handleLookup = async (): Promise<void> => {
     const query = numero.trim() || userNumeroLeg;
 
-    if (!isLoggedIn && (!query || !email.trim())) {
+    if (!isLoggedIn && (!query || !email.trim() || !cpf.trim())) {
       Alert.alert(t('prontidao.identification.error.required'), t('prontidao.identification.error.required_body'));
       return;
     }
@@ -47,6 +49,7 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
         eventoId ?? 0,
         query,
         isLoggedIn ? undefined : email.trim(),
+        isLoggedIn ? userCpf : cpf.trim(),
       );
 
       if (!res.found) {
@@ -101,6 +104,9 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
             <Text style={styles.cardLabel}>{t('prontidao.identification.logged_in_as')}</Text>
             <Text style={styles.cardName}>{user?.nome}</Text>
             <Text style={styles.cardMeta}>{t('prontidao.identification.legendary_number_prefix')} {userNumeroLeg}</Text>
+            {!!userCpf && (
+              <Text style={styles.cardMeta}>{t('prontidao.identification.cpf_prefix')} {userCpf}</Text>
+            )}
             <Button
               label={t('prontidao.identification.continue_cta')}
               onPress={handleLookup}
@@ -141,6 +147,21 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
               />
             </View>
 
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>{t('prontidao.identification.cpf_label')}</Text>
+              <TextInput
+                style={styles.input}
+                value={cpf}
+                onChangeText={setCpf}
+                placeholder={t('prontidao.identification.cpf_placeholder')}
+                placeholderTextColor={colors.text.muted}
+                keyboardType="numeric"
+                returnKeyType="search"
+                onSubmitEditing={handleLookup}
+                editable={!loading}
+              />
+            </View>
+
             {loading && (
               <View style={styles.loadingRow}>
                 <ActivityIndicator color={colors.brand.primary} />
@@ -152,7 +173,7 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
               label={t('prontidao.identification.search_cta')}
               onPress={handleLookup}
               loading={loading}
-              disabled={loading || numero.trim() === '' || email.trim() === ''}
+              disabled={loading || numero.trim() === '' || email.trim() === '' || cpf.trim() === ''}
               fullWidth
             />
 
