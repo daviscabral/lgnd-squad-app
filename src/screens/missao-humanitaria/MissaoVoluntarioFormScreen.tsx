@@ -1390,24 +1390,13 @@ function StepAceites({
 function StepRevisao({
   form,
   internacional,
-  eventoId,
-  checked,
-  onChange,
 }: {
   form: FormState;
   internacional: boolean;
-  eventoId: number;
-  checked: Record<string, boolean>;
-  onChange: (checked: Record<string, boolean>) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
-  const lang = i18n.language ?? 'pt_BR';
 
-  const { data: aceites = [] } = useQuery<AceiteConfig[]>({
-    queryKey: ['prontidao', 'aceites', eventoId, lang],
-    queryFn: () => prontidaoService.getAceitesPublicos(eventoId, lang),
-    staleTime: 1000 * 60 * 10,
-  });
+
 
   const legalPracticeLabel = form.pode_atuar_legalmente_exterior === 'sim'
     ? t('common.yes')
@@ -1566,32 +1555,7 @@ function StepRevisao({
         ))}
       </View>
 
-      {aceites.length > 0 && (
-        <View style={[reviewStyles.docSection, { marginTop: spacing.md }]}>
-          <Text style={reviewStyles.docSectionTitle}>{t('prontidao.aceites.step_title')}</Text>
-          <Text style={reviewStyles.docSectionInfo}>{t('prontidao.aceites.intro')}</Text>
-          {aceites.map(aceite => (
-            <TouchableOpacity
-              key={aceite.tipo_aceite}
-              style={[aceitesStyles.item, { marginVertical: 4, backgroundColor: colors.background.surface }]}
-              onPress={() => onChange({ ...checked, [aceite.tipo_aceite]: !checked[aceite.tipo_aceite] })}
-              activeOpacity={0.8}
-            >
-              <View style={aceitesStyles.checkbox}>
-                {checked[aceite.tipo_aceite] && (
-                  <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />
-                )}
-              </View>
-              <View style={aceitesStyles.textBlock}>
-                <Text style={aceitesStyles.text}>{aceite.texto}</Text>
-                {aceite.obrigatorio && (
-                  <Text style={aceitesStyles.required}>{t('prontidao.aceites.required_label')}</Text>
-                )}
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
+
 
       <Text style={styles.termsText}>{t('prontidao.form.submit_terms')}</Text>
     </View>
@@ -2156,9 +2120,6 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
           <StepRevisao
             form={form}
             internacional={internacional}
-            eventoId={eventoId}
-            checked={checkedAceites}
-            onChange={setCheckedAceites}
           />
         );
     }
