@@ -19,6 +19,7 @@ import {
 import { type MissaoCandidatura } from '@/services/prontidao.service';
 import { useMinhaCandidatura, useSalvarCandidatura } from '@/hooks/useProntidao';
 import { MissaoCalendarioPicker } from '@/components/missao-humanitaria/MissaoCalendarioPicker';
+import { DatePickerField } from '@/components/ui/DatePickerField';
 import { SearchSelectModal, SelectOption } from '@/components/ui/SearchSelectModal';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -245,11 +246,10 @@ function StepIdentidade({
             onChangeText={v => update({ passaporte_numero: v })}
             placeholder={t('prontidao.form.field.passport_number_placeholder')}
           />
-          <TextFieldSimple
+          <DatePickerField
             label={t('prontidao.form.field.passport_expiry_label')}
             value={form.passaporte_validade}
-            onChangeText={v => update({ passaporte_validade: v })}
-            placeholder={t('prontidao.form.field.passport_expiry_placeholder')}
+            onChange={v => update({ passaporte_validade: v })}
           />
           <TextFieldSimple
             label={t('prontidao.form.field.civp_label')}
@@ -278,11 +278,10 @@ function StepIdentidade({
                 onChangeText={v => update({ seguro_viagem_numero: v })}
                 placeholder={t('prontidao.form.field.insurance_number_placeholder')}
               />
-              <TextFieldSimple
+              <DatePickerField
                 label={t('prontidao.form.field.insurance_expiry_label')}
                 value={form.seguro_viagem_validade}
-                onChangeText={v => update({ seguro_viagem_validade: v })}
-                placeholder={t('prontidao.form.field.insurance_expiry_placeholder')}
+                onChange={v => update({ seguro_viagem_validade: v })}
               />
             </>
           )}
@@ -348,11 +347,10 @@ function StepVacinas({
         onValueChange={v => update({ vacina_febre_amarela: v })}
       />
       {form.vacina_febre_amarela && (
-        <TextFieldSimple
+        <DatePickerField
           label={t('prontidao.form.field.vaccine_expiry_label')}
           value={form.vacina_febre_amarela_validade}
-          onChangeText={v => update({ vacina_febre_amarela_validade: v })}
-          placeholder={t('prontidao.form.field.vaccine_expiry_placeholder')}
+          onChange={v => update({ vacina_febre_amarela_validade: v })}
         />
       )}
 
