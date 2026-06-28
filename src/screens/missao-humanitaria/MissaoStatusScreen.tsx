@@ -207,6 +207,30 @@ export function MissaoStatusScreen(): React.JSX.Element {
             <Text style={styles.detailLabel}>{t('prontidao.form.field.allergies_label')}</Text>
             <Text style={styles.detailValue}>{usuario?.alergias || notProvided}</Text>
           </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.availability_status_label')}</Text>
+            <Text style={styles.detailValue}>{candidatura.status_disponibilidade || notProvided}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.max_stay_days_label')}</Text>
+            <Text style={styles.detailValue}>
+              {candidatura.permanencia_max_dias
+                ? `${candidatura.permanencia_max_dias} ${t('prontidao.form.summary.days')}`
+                : notProvided}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.outbound_flight_label')}</Text>
+            <Text style={styles.detailValue}>
+              {[candidatura.voo_ida_numero, candidatura.companhia_ida, candidatura.aeroporto_saida].filter(Boolean).join(' - ') || notProvided}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.accident_notify_name_label')}</Text>
+            <Text style={styles.detailValue}>
+              {[candidatura.pessoa_acidente_nome, candidatura.pessoa_acidente_telefone].filter(Boolean).join(' - ') || notProvided}
+            </Text>
+          </View>
           {isInternacional && (
             <>
               <View style={styles.detailRow}>

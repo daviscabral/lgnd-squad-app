@@ -79,6 +79,21 @@ interface FormState {
   vacina_covid: boolean;
   disponibilidade_inicio: string;
   disponibilidade_fim: string;
+  status_disponibilidade: string;
+  periodo_ida_inicio: string;
+  periodo_ida_fim: string;
+  permanencia_max_dias: string;
+  retorno_limite: string;
+  pode_estender: boolean;
+  flexibilidade_rota: boolean;
+  passagem_comprada: boolean;
+  voo_ida_numero: string;
+  companhia_ida: string;
+  aeroporto_saida: string;
+  chegada_data_hora: string;
+  voo_volta_numero: string;
+  companhia_volta: string;
+  aeroporto_retorno: string;
   chegada_estimada: string;
   partida_estimada: string;
   transporte_proprio: boolean;
@@ -88,6 +103,10 @@ interface FormState {
   emergencia_nome: string;
   emergencia_telefone: string;
   emergencia_relacao: string;
+  pessoa_acidente_nome: string;
+  pessoa_acidente_telefone: string;
+  pessoa_acidente_ciente: boolean;
+  autorizacao_tratamento_emergencial: boolean;
   habilidades: string;
   experiencia_missao: string;
   motivacao: string;
@@ -139,6 +158,21 @@ const EMPTY_FORM: FormState = {
   vacina_covid: false,
   disponibilidade_inicio: '',
   disponibilidade_fim: '',
+  status_disponibilidade: 'interesse',
+  periodo_ida_inicio: '',
+  periodo_ida_fim: '',
+  permanencia_max_dias: '',
+  retorno_limite: '',
+  pode_estender: false,
+  flexibilidade_rota: false,
+  passagem_comprada: false,
+  voo_ida_numero: '',
+  companhia_ida: '',
+  aeroporto_saida: '',
+  chegada_data_hora: '',
+  voo_volta_numero: '',
+  companhia_volta: '',
+  aeroporto_retorno: '',
   chegada_estimada: '',
   partida_estimada: '',
   transporte_proprio: false,
@@ -148,6 +182,10 @@ const EMPTY_FORM: FormState = {
   emergencia_nome: '',
   emergencia_telefone: '',
   emergencia_relacao: '',
+  pessoa_acidente_nome: '',
+  pessoa_acidente_telefone: '',
+  pessoa_acidente_ciente: false,
+  autorizacao_tratamento_emergencial: false,
   habilidades: '',
   experiencia_missao: '',
   motivacao: '',
@@ -637,6 +675,83 @@ function StepLogistica({
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t('prontidao.form.logistics_info')}</Text>
 
+      <TextFieldSimple
+        label={t('prontidao.form.field.availability_status_label')}
+        value={form.status_disponibilidade}
+        onChangeText={v => update({ status_disponibilidade: v })}
+        placeholder={t('prontidao.form.field.availability_status_placeholder')}
+      />
+      <DatePickerField
+        label={t('prontidao.form.field.travel_window_start_label')}
+        value={form.periodo_ida_inicio}
+        onChange={v => update({ periodo_ida_inicio: v })}
+      />
+      <DatePickerField
+        label={t('prontidao.form.field.travel_window_end_label')}
+        value={form.periodo_ida_fim}
+        onChange={v => update({ periodo_ida_fim: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.max_stay_days_label')}
+        value={form.permanencia_max_dias}
+        onChangeText={v => update({ permanencia_max_dias: v.replace(/[^0-9]/g, '') })}
+      />
+      <DatePickerField
+        label={t('prontidao.form.field.return_deadline_label')}
+        value={form.retorno_limite}
+        onChange={v => update({ retorno_limite: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.can_extend_label')}
+        value={form.pode_estender}
+        onValueChange={v => update({ pode_estender: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.route_flexibility_label')}
+        value={form.flexibilidade_rota}
+        onValueChange={v => update({ flexibilidade_rota: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.ticket_purchased_label')}
+        value={form.passagem_comprada}
+        onValueChange={v => update({ passagem_comprada: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.outbound_flight_label')}
+        value={form.voo_ida_numero}
+        onChangeText={v => update({ voo_ida_numero: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.outbound_airline_label')}
+        value={form.companhia_ida}
+        onChangeText={v => update({ companhia_ida: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.departure_airport_label')}
+        value={form.aeroporto_saida}
+        onChangeText={v => update({ aeroporto_saida: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.arrival_datetime_label')}
+        value={form.chegada_data_hora}
+        onChangeText={v => update({ chegada_data_hora: v })}
+        placeholder={t('prontidao.form.field.datetime_placeholder')}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.return_flight_label')}
+        value={form.voo_volta_numero}
+        onChangeText={v => update({ voo_volta_numero: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.return_airline_label')}
+        value={form.companhia_volta}
+        onChangeText={v => update({ companhia_volta: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.return_airport_label')}
+        value={form.aeroporto_retorno}
+        onChangeText={v => update({ aeroporto_retorno: v })}
+      />
       <DatePickerField
         label={t('prontidao.form.field.arrival_date_label')}
         value={form.chegada_estimada}
@@ -682,6 +797,26 @@ function StepLogistica({
         label={t('prontidao.form.field.emergency_phone_label')}
         value={form.emergencia_telefone}
         onChangeText={v => update({ emergencia_telefone: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.accident_notify_name_label')}
+        value={form.pessoa_acidente_nome}
+        onChangeText={v => update({ pessoa_acidente_nome: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.accident_notify_phone_label')}
+        value={form.pessoa_acidente_telefone}
+        onChangeText={v => update({ pessoa_acidente_telefone: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.accident_notify_aware_label')}
+        value={form.pessoa_acidente_ciente}
+        onValueChange={v => update({ pessoa_acidente_ciente: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.emergency_treatment_auth_label')}
+        value={form.autorizacao_tratamento_emergencial}
+        onValueChange={v => update({ autorizacao_tratamento_emergencial: v })}
       />
     </View>
   );
@@ -860,10 +995,22 @@ function StepRevisao({
     [
       t('prontidao.form.step_logistics'),
       [
+        form.status_disponibilidade,
+        form.permanencia_max_dias && `${form.permanencia_max_dias} ${t('prontidao.form.summary.days')}`,
         form.chegada_estimada && formatDate(form.chegada_estimada),
         form.partida_estimada && formatDate(form.partida_estimada),
         form.emergencia_nome,
       ].filter(Boolean).join(' - ') || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.outbound_flight_label'),
+      [form.voo_ida_numero, form.companhia_ida, form.aeroporto_saida].filter(Boolean).join(' - ')
+        || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.accident_notify_name_label'),
+      [form.pessoa_acidente_nome, form.pessoa_acidente_telefone].filter(Boolean).join(' - ')
+        || t('prontidao.form.summary.not_filled'),
     ],
     [
       t('prontidao.form.field.allergies_label'),
@@ -1075,6 +1222,23 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       seguro_viagem_validade:    candidatura?.seguro_viagem_validade    ?? prev.seguro_viagem_validade,
       disponibilidade_inicio:    candidatura?.disponibilidade_inicio    ?? prev.disponibilidade_inicio,
       disponibilidade_fim:       candidatura?.disponibilidade_fim       ?? prev.disponibilidade_fim,
+      status_disponibilidade:    candidatura?.status_disponibilidade    ?? prev.status_disponibilidade,
+      periodo_ida_inicio:        candidatura?.periodo_ida_inicio        ?? prev.periodo_ida_inicio,
+      periodo_ida_fim:           candidatura?.periodo_ida_fim           ?? prev.periodo_ida_fim,
+      permanencia_max_dias: candidatura?.permanencia_max_dias
+        ? String(candidatura.permanencia_max_dias)
+        : prev.permanencia_max_dias,
+      retorno_limite:            candidatura?.retorno_limite            ?? prev.retorno_limite,
+      pode_estender:             candidatura?.pode_estender             ?? prev.pode_estender,
+      flexibilidade_rota:        candidatura?.flexibilidade_rota        ?? prev.flexibilidade_rota,
+      passagem_comprada:         candidatura?.passagem_comprada         ?? prev.passagem_comprada,
+      voo_ida_numero:            candidatura?.voo_ida_numero            ?? prev.voo_ida_numero,
+      companhia_ida:             candidatura?.companhia_ida             ?? prev.companhia_ida,
+      aeroporto_saida:           candidatura?.aeroporto_saida           ?? prev.aeroporto_saida,
+      chegada_data_hora:         candidatura?.chegada_data_hora         ?? prev.chegada_data_hora,
+      voo_volta_numero:          candidatura?.voo_volta_numero          ?? prev.voo_volta_numero,
+      companhia_volta:           candidatura?.companhia_volta           ?? prev.companhia_volta,
+      aeroporto_retorno:         candidatura?.aeroporto_retorno         ?? prev.aeroporto_retorno,
       habilidades:               candidatura?.habilidades               ?? prev.habilidades,
       experiencia_missao:        candidatura?.experiencia_missao        ?? prev.experiencia_missao,
       motivacao:                 candidatura?.motivacao                 ?? prev.motivacao,
@@ -1110,6 +1274,11 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       emergencia_relacao: candidatura?.emergencia_relacao
         ?? (prefillUsuario?.contato_emerg_parentesco as string | undefined)
         ?? prev.emergencia_relacao,
+      pessoa_acidente_nome:      candidatura?.pessoa_acidente_nome      ?? prev.pessoa_acidente_nome,
+      pessoa_acidente_telefone:  candidatura?.pessoa_acidente_telefone  ?? prev.pessoa_acidente_telefone,
+      pessoa_acidente_ciente:    candidatura?.pessoa_acidente_ciente    ?? prev.pessoa_acidente_ciente,
+      autorizacao_tratamento_emergencial:
+        candidatura?.autorizacao_tratamento_emergencial ?? prev.autorizacao_tratamento_emergencial,
     }));
 
     setPrefillApplied(true);
@@ -1169,6 +1338,21 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         registro_profissional_uf:     form.registro_profissional_uf || undefined,
         disponibilidade_inicio: form.disponibilidade_inicio || undefined,
         disponibilidade_fim:    form.disponibilidade_fim || undefined,
+        status_disponibilidade: form.status_disponibilidade || undefined,
+        periodo_ida_inicio:     form.periodo_ida_inicio || undefined,
+        periodo_ida_fim:        form.periodo_ida_fim || undefined,
+        permanencia_max_dias:   form.permanencia_max_dias ? Number(form.permanencia_max_dias) : undefined,
+        retorno_limite:         form.retorno_limite || undefined,
+        pode_estender:          form.pode_estender,
+        flexibilidade_rota:     form.flexibilidade_rota,
+        passagem_comprada:      form.passagem_comprada,
+        voo_ida_numero:         form.voo_ida_numero || undefined,
+        companhia_ida:          form.companhia_ida || undefined,
+        aeroporto_saida:        form.aeroporto_saida || undefined,
+        chegada_data_hora:      form.chegada_data_hora || undefined,
+        voo_volta_numero:       form.voo_volta_numero || undefined,
+        companhia_volta:        form.companhia_volta || undefined,
+        aeroporto_retorno:      form.aeroporto_retorno || undefined,
         saude_fisica_obs:       form.saude_fisica_obs || undefined,
         saude_emocional_obs:    form.saude_emocional_obs || undefined,
         restricao_alimentar:    form.restricao_alimentar || undefined,
@@ -1188,6 +1372,10 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         emergencia_nome:        form.emergencia_nome || undefined,
         emergencia_telefone:    form.emergencia_telefone || undefined,
         emergencia_relacao:     form.emergencia_relacao || undefined,
+        pessoa_acidente_nome:   form.pessoa_acidente_nome || undefined,
+        pessoa_acidente_telefone: form.pessoa_acidente_telefone || undefined,
+        pessoa_acidente_ciente: form.pessoa_acidente_ciente,
+        autorizacao_tratamento_emergencial: form.autorizacao_tratamento_emergencial,
         motivacao:              form.motivacao || undefined,
         experiencia_missao:     form.experiencia_missao || undefined,
         habilidades:            form.habilidades || undefined,
