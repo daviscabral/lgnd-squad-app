@@ -168,10 +168,14 @@ export function MissaoStatusScreen(): React.JSX.Element {
               ? colors.status.critical
               : colors.brand.accent;
 
+            const reasonKey = `prontidao.doc.reason.${tipo}` as const;
+
             return (
               <View key={tipo} style={styles.uploadRow}>
                 <View style={styles.uploadMeta}>
                   <Text style={styles.docTipo}>{t(tipoKey, { defaultValue: tipo })}</Text>
+                  <Text style={styles.docReason}>{t(reasonKey as any)}</Text>
+                  <Text style={styles.docFileHint}>{t('prontidao.doc.file_hint')}</Text>
                   {statusKey && (
                     <Text style={[styles.docStatus, { color: statusColor }]}>
                       {t(statusKey, { defaultValue: existing?.status })}
@@ -298,7 +302,7 @@ const styles = StyleSheet.create({
   uploadRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingVertical: spacing.xs,
     gap: spacing.sm,
   },
@@ -309,10 +313,21 @@ const styles = StyleSheet.create({
   docTipo: {
     color: colors.text.secondary,
     fontSize: 14,
+    fontWeight: '600',
+  },
+  docReason: {
+    fontSize: 12,
+    color: colors.text.muted,
+  },
+  docFileHint: {
+    fontSize: 11,
+    color: colors.text.muted,
+    fontStyle: 'italic',
   },
   docStatus: {
     fontSize: 13,
     fontWeight: '700',
+    marginTop: 2,
   },
   emptyDocs: {
     color: colors.text.muted,

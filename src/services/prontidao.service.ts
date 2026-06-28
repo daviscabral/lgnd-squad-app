@@ -16,6 +16,8 @@ export interface Missao {
   slug: string;
   // true means the mission requires passport, CIVP, travel insurance and vaccines
   internacional: boolean;
+  // false means the check-in vehicle option is hidden (air/chartered travel only)
+  missao_permite_veiculo: boolean;
   fase: string;
   data_inicio?: string;
   data_fim?: string;

@@ -518,6 +518,15 @@ function StepRevisao({
     ? [...internationalRows, ...baseRows]
     : baseRows;
 
+  const requiredDocs: Array<{ tipo: string; reasonKey: string }> = internacional
+    ? [
+        { tipo: 'passaporte',            reasonKey: 'prontidao.doc.reason.passaporte' },
+        { tipo: 'civp',                  reasonKey: 'prontidao.doc.reason.civp' },
+        { tipo: 'seguro_viagem',         reasonKey: 'prontidao.doc.reason.seguro_viagem' },
+        { tipo: 'atestado_medico_missao', reasonKey: 'prontidao.doc.reason.atestado_medico_missao' },
+      ]
+    : [{ tipo: 'atestado_medico_missao', reasonKey: 'prontidao.doc.reason.atestado_medico_missao' }];
+
   return (
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t('prontidao.form.summary_info')}</Text>
@@ -528,6 +537,20 @@ function StepRevisao({
           <Text style={reviewStyles.value}>{value}</Text>
         </View>
       ))}
+
+      <View style={reviewStyles.docSection}>
+        <Text style={reviewStyles.docSectionTitle}>{t('prontidao.doc.section_title')}</Text>
+        <Text style={reviewStyles.docSectionInfo}>{t('prontidao.doc.section_info')}</Text>
+        {requiredDocs.map(({ tipo, reasonKey }) => (
+          <View key={tipo} style={reviewStyles.docItem}>
+            <Text style={reviewStyles.docTipo}>
+              {t(`prontidao.doc.tipo.${tipo}` as const, { defaultValue: tipo })}
+            </Text>
+            <Text style={reviewStyles.docReason}>{t(reasonKey as any)}</Text>
+            <Text style={reviewStyles.docHint}>{t('prontidao.doc.file_hint')}</Text>
+          </View>
+        ))}
+      </View>
 
       <Text style={styles.termsText}>{t('prontidao.form.submit_terms')}</Text>
     </View>
@@ -938,5 +961,38 @@ const reviewStyles = StyleSheet.create({
     fontSize: 13,
     flex: 2,
     textAlign: 'right',
+  },
+  docSection: {
+    marginTop: spacing.md,
+    gap: spacing.sm,
+  },
+  docSectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  docSectionInfo: {
+    fontSize: 12,
+    color: colors.text.muted,
+  },
+  docItem: {
+    backgroundColor: colors.background.surface,
+    borderRadius: 8,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  docTipo: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  docReason: {
+    fontSize: 12,
+    color: colors.text.secondary,
+  },
+  docHint: {
+    fontSize: 11,
+    color: colors.text.muted,
+    marginTop: 2,
   },
 });
