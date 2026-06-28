@@ -801,7 +801,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScreenHeader title={screenTitle} />
+      <ScreenHeader title={screenTitle} onBack={handleBack} />
 
       <View style={styles.progressBar}>
         <View

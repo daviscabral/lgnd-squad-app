@@ -75,7 +75,7 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={t('prontidao.identification.title')} />
+      <ScreenHeader title={t('prontidao.identification.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{t('prontidao.identification.confirm_identity')}</Text>
         <Text style={styles.subtitle}>

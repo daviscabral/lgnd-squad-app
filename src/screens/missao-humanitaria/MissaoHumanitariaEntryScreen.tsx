@@ -43,7 +43,7 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={t('prontidao.entry.title')} />
+      <ScreenHeader title={t('prontidao.entry.title')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Text style={styles.heroTitle}>{t('prontidao.entry.title')}</Text>

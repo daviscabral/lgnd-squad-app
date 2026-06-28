@@ -89,7 +89,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
   if (error || !candidatura) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ScreenHeader title={t('prontidao.status.title')} />
+        <ScreenHeader title={t('prontidao.status.title')} onBack={() => navigation.goBack()} />
         <Text style={styles.emptyText}>
           {t('prontidao.status.not_started')}
         </Text>
