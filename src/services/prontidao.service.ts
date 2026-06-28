@@ -1,4 +1,5 @@
 import { api, postMultipart } from './api';
+import { toBackendLangCode } from '@/utils/langCode';
 
 export type DocumentoTipo = 'passaporte' | 'civp' | 'seguro_viagem' | 'atestado_medico_missao';
 
@@ -98,6 +99,8 @@ export interface MinhaCandidaturaState {
   documentos: DocumentoCandidatura[];
 }
 
+export { toBackendLangCode } from '@/utils/langCode';
+
 export const prontidaoService = {
   async getMissoes(): Promise<Missao[]> {
     const { data } = await api.get<{ ok: boolean; data: { missoes: Missao[] } }>(
@@ -148,7 +151,7 @@ export const prontidaoService = {
   },
 
   async getAceitesPublicos(eventoId: number, lang: string): Promise<AceiteConfig[]> {
-    const langCode = lang.startsWith('en') ? 'en_US' : lang.startsWith('es') ? 'es_ES' : 'pt_BR';
+    const langCode = toBackendLangCode(lang);
     const { data } = await api.get<{ ok: boolean; data: { aceites: AceiteConfig[] } }>(
       '/public/prontidao/aceites',
       { params: { evento_id: eventoId, lang: langCode } },
