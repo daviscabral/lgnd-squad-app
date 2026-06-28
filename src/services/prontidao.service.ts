@@ -130,6 +130,7 @@ export interface MissaoCandidatura {
   atuou_desastre_real?: boolean;
   tarefas_simples_disposto?: string;
   expectativa_funcao_especifica?: string;
+  pode_atuar_legalmente_exterior?: string;
   aceita_realocacao?: boolean;
   restricao_alojamento?: string;
   autorizacao_familia?: boolean;

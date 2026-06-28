@@ -134,6 +134,7 @@ interface FormState {
   atuou_desastre_real: boolean;
   tarefas_simples_disposto: string;
   expectativa_funcao_especifica: string;
+  pode_atuar_legalmente_exterior: string;
   aceita_realocacao: boolean;
   restricao_alojamento: string;
   autorizacao_familia: boolean;
@@ -250,6 +251,7 @@ const EMPTY_FORM: FormState = {
   atuou_desastre_real: false,
   tarefas_simples_disposto: '',
   expectativa_funcao_especifica: '',
+  pode_atuar_legalmente_exterior: '',
   aceita_realocacao: false,
   restricao_alojamento: '',
   autorizacao_familia: false,
@@ -1008,6 +1010,11 @@ function StepMotivacao({
   update: (partial: Partial<FormState>) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const legalPracticeOptions: SelectOption[] = [
+    { label: t('common.yes'), value: 'sim' },
+    { label: t('common.no'), value: 'nao' },
+    { label: t('prontidao.form.option.i_do_not_know'), value: 'nao_sei' },
+  ];
 
   return (
     <View style={styles.stepContent}>
@@ -1067,6 +1074,13 @@ function StepMotivacao({
         value={form.expectativa_funcao_especifica}
         onChangeText={v => update({ expectativa_funcao_especifica: v })}
         multiline
+      />
+      <SearchSelectModal
+        label={t('prontidao.form.field.legal_practice_abroad_label')}
+        placeholder={t('prontidao.form.field.legal_practice_abroad_placeholder')}
+        value={form.pode_atuar_legalmente_exterior}
+        options={legalPracticeOptions}
+        onChange={v => update({ pode_atuar_legalmente_exterior: v })}
       />
       <SwitchRow
         label={t('prontidao.form.field.accept_reassignment_label')}
@@ -1261,6 +1275,13 @@ function StepRevisao({
   internacional: boolean;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const legalPracticeLabel = form.pode_atuar_legalmente_exterior === 'sim'
+    ? t('common.yes')
+    : form.pode_atuar_legalmente_exterior === 'nao'
+      ? t('common.no')
+      : form.pode_atuar_legalmente_exterior === 'nao_sei'
+        ? t('prontidao.form.option.i_do_not_know')
+        : t('prontidao.form.summary.not_filled');
 
   const baseRows: [string, string][] = [
     [
@@ -1329,6 +1350,10 @@ function StepRevisao({
     [
       t('prontidao.form.field.autonomy_days_label'),
       form.autonomia_dias || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.legal_practice_abroad_label'),
+      legalPracticeLabel,
     ],
     [
       t('prontidao.form.summary.motivation'),
@@ -1570,6 +1595,8 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       tarefas_simples_disposto:  candidatura?.tarefas_simples_disposto  ?? prev.tarefas_simples_disposto,
       expectativa_funcao_especifica:
         candidatura?.expectativa_funcao_especifica ?? prev.expectativa_funcao_especifica,
+      pode_atuar_legalmente_exterior:
+        candidatura?.pode_atuar_legalmente_exterior ?? prev.pode_atuar_legalmente_exterior,
       aceita_realocacao:         candidatura?.aceita_realocacao         ?? prev.aceita_realocacao,
       restricao_alojamento:      candidatura?.restricao_alojamento      ?? prev.restricao_alojamento,
       autorizacao_familia:       candidatura?.autorizacao_familia       ?? prev.autorizacao_familia,
@@ -1765,6 +1792,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         atuou_desastre_real:    form.atuou_desastre_real,
         tarefas_simples_disposto: form.tarefas_simples_disposto || undefined,
         expectativa_funcao_especifica: form.expectativa_funcao_especifica || undefined,
+        pode_atuar_legalmente_exterior: form.pode_atuar_legalmente_exterior || undefined,
         aceita_realocacao:      form.aceita_realocacao,
         restricao_alojamento:   form.restricao_alojamento || undefined,
         autorizacao_familia:    form.autorizacao_familia,

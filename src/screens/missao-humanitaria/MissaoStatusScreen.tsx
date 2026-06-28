@@ -228,6 +228,18 @@ export function MissaoStatusScreen(): React.JSX.Element {
             <Text style={styles.detailValue}>{candidatura.autonomia_dias || notProvided}</Text>
           </View>
           <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.legal_practice_abroad_label')}</Text>
+            <Text style={styles.detailValue}>
+              {candidatura.pode_atuar_legalmente_exterior === 'sim'
+                ? t('common.yes')
+                : candidatura.pode_atuar_legalmente_exterior === 'nao'
+                  ? t('common.no')
+                  : candidatura.pode_atuar_legalmente_exterior === 'nao_sei'
+                    ? t('prontidao.form.option.i_do_not_know')
+                    : notProvided}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>{t('prontidao.form.field.availability_status_label')}</Text>
             <Text style={styles.detailValue}>{candidatura.status_disponibilidade || notProvided}</Text>
           </View>
