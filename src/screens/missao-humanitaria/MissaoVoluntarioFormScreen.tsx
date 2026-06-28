@@ -821,6 +821,17 @@ function StepDisponibilidade({
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t('prontidao.form.availability_info')}</Text>
 
+      <DatePickerField
+        label={t('prontidao.form.field.availability_start_label')}
+        value={form.disponibilidade_inicio}
+        onChange={v => update({ disponibilidade_inicio: v })}
+      />
+      <DatePickerField
+        label={t('prontidao.form.field.availability_end_label')}
+        value={form.disponibilidade_fim}
+        onChange={v => update({ disponibilidade_fim: v })}
+      />
+
       <MissaoCalendarioPicker
         eventoId={eventoId}
         selectedStart={form.disponibilidade_inicio || null}
@@ -838,22 +849,6 @@ function StepDisponibilidade({
           })}
         </Text>
       )}
-    </View>
-  );
-}
-
-function StepLogistica({
-  form,
-  update,
-}: {
-  form: FormState;
-  update: (partial: Partial<FormState>) => void;
-}): React.JSX.Element {
-  const { t } = useTranslation();
-
-  return (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepInfo}>{t('prontidao.form.logistics_info')}</Text>
 
       <TextFieldSimple
         label={t('prontidao.form.field.availability_status_label')}
@@ -861,77 +856,38 @@ function StepLogistica({
         onChangeText={v => update({ status_disponibilidade: v })}
         placeholder={t('prontidao.form.field.availability_status_placeholder')}
       />
-      <DatePickerField
-        label={t('prontidao.form.field.travel_window_start_label')}
-        value={form.periodo_ida_inicio}
-        onChange={v => update({ periodo_ida_inicio: v })}
-      />
-      <DatePickerField
-        label={t('prontidao.form.field.travel_window_end_label')}
-        value={form.periodo_ida_fim}
-        onChange={v => update({ periodo_ida_fim: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.max_stay_days_label')}
-        value={form.permanencia_max_dias}
-        onChangeText={v => update({ permanencia_max_dias: v.replace(/[^0-9]/g, '') })}
-      />
-      <DatePickerField
-        label={t('prontidao.form.field.return_deadline_label')}
-        value={form.retorno_limite}
-        onChange={v => update({ retorno_limite: v })}
-      />
-      <SwitchRow
-        label={t('prontidao.form.field.can_extend_label')}
-        value={form.pode_estender}
-        onValueChange={v => update({ pode_estender: v })}
-      />
       <SwitchRow
         label={t('prontidao.form.field.route_flexibility_label')}
         value={form.flexibilidade_rota}
         onValueChange={v => update({ flexibilidade_rota: v })}
       />
-      <SwitchRow
-        label={t('prontidao.form.field.ticket_purchased_label')}
-        value={form.passagem_comprada}
-        onValueChange={v => update({ passagem_comprada: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.outbound_flight_label')}
-        value={form.voo_ida_numero}
-        onChangeText={v => update({ voo_ida_numero: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.outbound_airline_label')}
-        value={form.companhia_ida}
-        onChangeText={v => update({ companhia_ida: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.departure_airport_label')}
-        value={form.aeroporto_saida}
-        onChangeText={v => update({ aeroporto_saida: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.arrival_datetime_label')}
-        value={form.chegada_data_hora}
-        onChangeText={v => update({ chegada_data_hora: v })}
-        placeholder={t('prontidao.form.field.datetime_placeholder')}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.return_flight_label')}
-        value={form.voo_volta_numero}
-        onChangeText={v => update({ voo_volta_numero: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.return_airline_label')}
-        value={form.companhia_volta}
-        onChangeText={v => update({ companhia_volta: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.return_airport_label')}
-        value={form.aeroporto_retorno}
-        onChangeText={v => update({ aeroporto_retorno: v })}
-      />
+    </View>
+  );
+}
+
+function StepLogistica({
+  form,
+  update,
+  missaoPermiteVeiculo,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+  missaoPermiteVeiculo: boolean;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  const relationshipOptions: SelectOption[] = [
+    { label: t('prontidao.relationship.conjuge'), value: 'conjuge' },
+    { label: t('prontidao.relationship.pais'), value: 'pais' },
+    { label: t('prontidao.relationship.filhos'), value: 'filhos' },
+    { label: t('prontidao.relationship.irmaos'), value: 'irmaos' },
+    { label: t('prontidao.relationship.outro'), value: 'outro' },
+  ];
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.logistics_info')}</Text>
+
       <DatePickerField
         label={t('prontidao.form.field.arrival_date_label')}
         value={form.chegada_estimada}
@@ -942,56 +898,86 @@ function StepLogistica({
         value={form.partida_estimada}
         onChange={v => update({ partida_estimada: v })}
       />
+
       <SwitchRow
-        label={t('prontidao.form.field.own_transport_label')}
-        value={form.transporte_proprio}
-        onValueChange={v => update({ transporte_proprio: v })}
+        label={t('prontidao.form.field.ticket_purchased_label')}
+        value={form.passagem_comprada}
+        onValueChange={v => update({ passagem_comprada: v })}
       />
-      <TextFieldSimple
-        label={t('prontidao.form.field.transport_notes_label')}
-        value={form.transporte_obs}
-        onChangeText={v => update({ transporte_obs: v })}
-      />
-      <SwitchRow
-        label={t('prontidao.form.field.has_ppe_label')}
-        value={form.tem_epi}
-        onValueChange={v => update({ tem_epi: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.ppe_notes_label')}
-        value={form.epi_obs}
-        onChangeText={v => update({ epi_obs: v })}
-        multiline
-      />
+
+      {form.passagem_comprada && (
+        <>
+          <TextFieldSimple
+            label={t('prontidao.form.field.outbound_flight_label')}
+            value={form.voo_ida_numero}
+            onChangeText={v => update({ voo_ida_numero: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.outbound_airline_label')}
+            value={form.companhia_ida}
+            onChangeText={v => update({ companhia_ida: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.departure_airport_label')}
+            value={form.aeroporto_saida}
+            onChangeText={v => update({ aeroporto_saida: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.arrival_datetime_label')}
+            value={form.chegada_data_hora}
+            onChangeText={v => update({ chegada_data_hora: v })}
+            placeholder={t('prontidao.form.field.datetime_placeholder')}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.return_flight_label')}
+            value={form.voo_volta_numero}
+            onChangeText={v => update({ voo_volta_numero: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.return_airline_label')}
+            value={form.companhia_volta}
+            onChangeText={v => update({ companhia_volta: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.return_airport_label')}
+            value={form.aeroporto_retorno}
+            onChangeText={v => update({ aeroporto_retorno: v })}
+          />
+        </>
+      )}
+
+      {missaoPermiteVeiculo && (
+        <>
+          <SwitchRow
+            label={t('prontidao.form.field.own_transport_label')}
+            value={form.transporte_proprio}
+            onValueChange={v => update({ transporte_proprio: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.transport_notes_label')}
+            value={form.transporte_obs}
+            onChangeText={v => update({ transporte_obs: v })}
+          />
+        </>
+      )}
+
       <TextFieldSimple
         label={t('prontidao.form.field.emergency_name_label')}
         value={form.emergencia_nome}
         onChangeText={v => update({ emergencia_nome: v })}
       />
-      <TextFieldSimple
+      <SearchSelectModal
         label={t('prontidao.form.field.emergency_relation_label')}
+        placeholder={t('prontidao.form.field.emergency_relation_placeholder')}
         value={form.emergencia_relacao}
-        onChangeText={v => update({ emergencia_relacao: v })}
+        options={relationshipOptions}
+        onChange={v => update({ emergencia_relacao: v })}
+        searchPlaceholder={t('prontidao.form.field.search_relation_placeholder')}
       />
       <TextFieldSimple
         label={t('prontidao.form.field.emergency_phone_label')}
         value={form.emergencia_telefone}
         onChangeText={v => update({ emergencia_telefone: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.accident_notify_name_label')}
-        value={form.pessoa_acidente_nome}
-        onChangeText={v => update({ pessoa_acidente_nome: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.accident_notify_phone_label')}
-        value={form.pessoa_acidente_telefone}
-        onChangeText={v => update({ pessoa_acidente_telefone: v })}
-      />
-      <SwitchRow
-        label={t('prontidao.form.field.accident_notify_aware_label')}
-        value={form.pessoa_acidente_ciente}
-        onValueChange={v => update({ pessoa_acidente_ciente: v })}
       />
       <SwitchRow
         label={t('prontidao.form.field.emergency_treatment_auth_label')}
@@ -1143,28 +1129,30 @@ function StepMotivacao({
         onChangeText={v => update({ autonomia_dias: v })}
       />
       <SwitchRow
-        label={t('prontidao.form.field.equipment_responsibility_label')}
-        value={form.declara_equipamentos_responsabilidade}
-        onValueChange={v => update({ declara_equipamentos_responsabilidade: v })}
-      />
-      <TextFieldSimple
-        label={t('prontidao.form.field.additional_obs_label')}
-        value={form.observacoes_candidato}
-        onChangeText={v => update({ observacoes_candidato: v })}
-        placeholder={t('prontidao.form.field.additional_obs_placeholder')}
-        multiline
-      />
-    </View>
-  );
-}
+            label={t('prontidao.form.field.equipment_responsibility_label')}
+            value={form.declara_equipamentos_responsabilidade}
+            onValueChange={v => update({ declara_equipamentos_responsabilidade: v })}
+          />
+          <TextFieldSimple
+            label={t('prontidao.form.field.additional_obs_label')}
+            value={form.observacoes_candidato}
+            onChangeText={v => update({ observacoes_candidato: v })}
+            placeholder={t('prontidao.form.field.additional_obs_placeholder')}
+            multiline
+          />
+        </View>
+      );
+    }
 
 function StepAceites({
   eventoId,
-  aceitesSalvos,
+  checked,
+  onChange,
   onAceitesConfirmed,
 }: {
   eventoId: number;
-  aceitesSalvos: string[];
+  checked: Record<string, boolean>;
+  onChange: (checked: Record<string, boolean>) => void;
   onAceitesConfirmed: (tipos: string[]) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
@@ -1176,25 +1164,8 @@ function StepAceites({
     staleTime: 1000 * 60 * 10,
   });
 
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
-
-  useEffect((): void => {
-    if (aceitesSalvos.length === 0) {
-      return;
-    }
-
-    setChecked(prev => {
-      const next = { ...prev };
-      aceitesSalvos.forEach(tipo => {
-        next[tipo] = true;
-      });
-
-      return next;
-    });
-  }, [aceitesSalvos]);
-
   const toggle = (tipo: string): void => {
-    setChecked(prev => ({ ...prev, [tipo]: !prev[tipo] }));
+    onChange({ ...checked, [tipo]: !checked[tipo] });
   };
 
   const allMandatoryChecked = aceites
@@ -1270,11 +1241,25 @@ function StepAceites({
 function StepRevisao({
   form,
   internacional,
+  eventoId,
+  checked,
+  onChange,
 }: {
   form: FormState;
   internacional: boolean;
+  eventoId: number;
+  checked: Record<string, boolean>;
+  onChange: (checked: Record<string, boolean>) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const lang = i18n.language ?? 'pt_BR';
+
+  const { data: aceites = [] } = useQuery<AceiteConfig[]>({
+    queryKey: ['prontidao', 'aceites', eventoId, lang],
+    queryFn: () => prontidaoService.getAceitesPublicos(eventoId, lang),
+    staleTime: 1000 * 60 * 10,
+  });
+
   const legalPracticeLabel = form.pode_atuar_legalmente_exterior === 'sim'
     ? t('common.yes')
     : form.pode_atuar_legalmente_exterior === 'nao'
@@ -1320,11 +1305,6 @@ function StepRevisao({
     [
       t('prontidao.form.field.outbound_flight_label'),
       [form.voo_ida_numero, form.companhia_ida, form.aeroporto_saida].filter(Boolean).join(' - ')
-        || t('prontidao.form.summary.not_filled'),
-    ],
-    [
-      t('prontidao.form.field.accident_notify_name_label'),
-      [form.pessoa_acidente_nome, form.pessoa_acidente_telefone].filter(Boolean).join(' - ')
         || t('prontidao.form.summary.not_filled'),
     ],
     [
@@ -1437,6 +1417,33 @@ function StepRevisao({
         ))}
       </View>
 
+      {aceites.length > 0 && (
+        <View style={[reviewStyles.docSection, { marginTop: spacing.md }]}>
+          <Text style={reviewStyles.docSectionTitle}>{t('prontidao.aceites.step_title')}</Text>
+          <Text style={reviewStyles.docSectionInfo}>{t('prontidao.aceites.intro')}</Text>
+          {aceites.map(aceite => (
+            <TouchableOpacity
+              key={aceite.tipo_aceite}
+              style={[aceitesStyles.item, { marginVertical: 4, backgroundColor: colors.background.surface }]}
+              onPress={() => onChange({ ...checked, [aceite.tipo_aceite]: !checked[aceite.tipo_aceite] })}
+              activeOpacity={0.8}
+            >
+              <View style={aceitesStyles.checkbox}>
+                {checked[aceite.tipo_aceite] && (
+                  <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />
+                )}
+              </View>
+              <View style={aceitesStyles.textBlock}>
+                <Text style={aceitesStyles.text}>{aceite.texto}</Text>
+                {aceite.obrigatorio && (
+                  <Text style={aceitesStyles.required}>{t('prontidao.aceites.required_label')}</Text>
+                )}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
       <Text style={styles.termsText}>{t('prontidao.form.submit_terms')}</Text>
     </View>
   );
@@ -1498,6 +1505,30 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       .filter(Boolean))),
     [candidaturaState?.aceites],
   );
+
+  const [checkedAceites, setCheckedAceites] = useState<Record<string, boolean>>({});
+
+  const lang = i18n.language ?? 'pt_BR';
+  const { data: aceitesList = [] } = useQuery<AceiteConfig[]>({
+    queryKey: ['prontidao', 'aceites', eventoId, lang],
+    queryFn: () => prontidaoService.getAceitesPublicos(eventoId, lang),
+    staleTime: 1000 * 60 * 10,
+  });
+
+  useEffect((): void => {
+    if (aceitesSalvos.length === 0) {
+      return;
+    }
+
+    setCheckedAceites(prev => {
+      const next = { ...prev };
+      aceitesSalvos.forEach(tipo => {
+        next[tipo] = true;
+      });
+
+      return next;
+    });
+  }, [aceitesSalvos]);
 
   // ── Profession options ───────────────────────────────────────
   const profissaoQuery = useQuery({
@@ -1874,8 +1905,27 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       }
     }
 
+    const allMandatoryChecked = aceitesList
+      .filter(a => a.obrigatorio)
+      .every(a => checkedAceites[a.tipo_aceite]);
+
+    if (!allMandatoryChecked) {
+      Alert.alert(
+        t('prontidao.aceites.error.title'),
+        t('prontidao.aceites.error.body'),
+      );
+      return;
+    }
+
     setIsSaving(true);
     try {
+      const checkedTipos = aceitesList
+        .filter(a => checkedAceites[a.tipo_aceite])
+        .map(a => a.tipo_aceite);
+      if (checkedTipos.length > 0) {
+        await aceitesMutation.mutateAsync(checkedTipos);
+      }
+
       await saveMutation.mutateAsync(buildPayload('enviar'));
       void queryClient.invalidateQueries({ queryKey: ['prontidao', 'candidatura', eventoId] });
       navigation.replace('MissaoStatus', { eventoId, internacional });
@@ -1940,19 +1990,34 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       case 'disponibilidade':
         return <StepDisponibilidade form={form} update={update} eventoId={eventoId} />;
       case 'logistica':
-        return <StepLogistica form={form} update={update} />;
+        return (
+          <StepLogistica
+            form={form}
+            update={update}
+            missaoPermiteVeiculo={!!candidaturaState?.evento?.missao_permite_veiculo}
+          />
+        );
       case 'motivacao':
         return <StepMotivacao form={form} update={update} />;
       case 'aceites':
         return (
           <StepAceites
             eventoId={eventoId}
-            aceitesSalvos={aceitesSalvos}
+            checked={checkedAceites}
+            onChange={setCheckedAceites}
             onAceitesConfirmed={handleAceitesConfirmed}
           />
         );
       case 'revisao':
-        return <StepRevisao form={form} internacional={internacional} />;
+        return (
+          <StepRevisao
+            form={form}
+            internacional={internacional}
+            eventoId={eventoId}
+            checked={checkedAceites}
+            onChange={setCheckedAceites}
+          />
+        );
     }
   };
 
