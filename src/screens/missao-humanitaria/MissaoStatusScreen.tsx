@@ -208,6 +208,14 @@ export function MissaoStatusScreen(): React.JSX.Element {
             <Text style={styles.detailValue}>{usuario?.alergias || notProvided}</Text>
           </View>
           <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.blood_type_label')}</Text>
+            <Text style={styles.detailValue}>{candidatura.tipo_sanguineo || notProvided}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.declare_fit_risk_label')}</Text>
+            <Text style={styles.detailValue}>{candidatura.declara_apto_risco ? t('common.yes') : t('common.no')}</Text>
+          </View>
+          <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>{t('prontidao.form.field.availability_status_label')}</Text>
             <Text style={styles.detailValue}>{candidatura.status_disponibilidade || notProvided}</Text>
           </View>

@@ -64,6 +64,25 @@ interface FormState {
   saude_fisica_obs: string;
   saude_emocional_obs: string;
   restricao_alimentar: string;
+  tipo_sanguineo: string;
+  medicamentos_missao: string;
+  alergias_medicamentos: string;
+  alergias_alimentos: string;
+  alergias_insetos: string;
+  alergias_latex: string;
+  alergias_outros: string;
+  eventos_medicos_graves: string;
+  condicao_respiratoria: string;
+  limitacao_fisica: string;
+  apto_caminhar: boolean;
+  apto_alojamento: boolean;
+  apto_baixa_sanitaria: boolean;
+  declara_apto_risco: boolean;
+  acompanhamento_psicologico: boolean;
+  medicacao_controlada: boolean;
+  historico_crise_emocional: boolean;
+  obedece_ordens_pressao: boolean;
+  ciente_sofrimento: boolean;
   alergias: string;
   comorbidades: boolean;
   comorbidades_detalhe: string;
@@ -143,6 +162,25 @@ const EMPTY_FORM: FormState = {
   saude_fisica_obs: '',
   saude_emocional_obs: '',
   restricao_alimentar: '',
+  tipo_sanguineo: '',
+  medicamentos_missao: '',
+  alergias_medicamentos: '',
+  alergias_alimentos: '',
+  alergias_insetos: '',
+  alergias_latex: '',
+  alergias_outros: '',
+  eventos_medicos_graves: '',
+  condicao_respiratoria: '',
+  limitacao_fisica: '',
+  apto_caminhar: false,
+  apto_alojamento: false,
+  apto_baixa_sanitaria: false,
+  declara_apto_risco: false,
+  acompanhamento_psicologico: false,
+  medicacao_controlada: false,
+  historico_crise_emocional: false,
+  obedece_ordens_pressao: false,
+  ciente_sofrimento: false,
   alergias: '',
   comorbidades: false,
   comorbidades_detalhe: '',
@@ -532,6 +570,110 @@ function StepSaude({
         value={form.restricao_alimentar}
         onChangeText={v => update({ restricao_alimentar: v })}
         placeholder={t('prontidao.form.field.dietary_placeholder')}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.blood_type_label')}
+        value={form.tipo_sanguineo}
+        onChangeText={v => update({ tipo_sanguineo: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.mission_medications_label')}
+        value={form.medicamentos_missao}
+        onChangeText={v => update({ medicamentos_missao: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.medication_allergies_label')}
+        value={form.alergias_medicamentos}
+        onChangeText={v => update({ alergias_medicamentos: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.food_allergies_label')}
+        value={form.alergias_alimentos}
+        onChangeText={v => update({ alergias_alimentos: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.insect_allergies_label')}
+        value={form.alergias_insetos}
+        onChangeText={v => update({ alergias_insetos: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.latex_allergy_label')}
+        value={form.alergias_latex}
+        onChangeText={v => update({ alergias_latex: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.other_allergies_label')}
+        value={form.alergias_outros}
+        onChangeText={v => update({ alergias_outros: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.severe_medical_events_label')}
+        value={form.eventos_medicos_graves}
+        onChangeText={v => update({ eventos_medicos_graves: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.respiratory_condition_label')}
+        value={form.condicao_respiratoria}
+        onChangeText={v => update({ condicao_respiratoria: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.physical_limitation_label')}
+        value={form.limitacao_fisica}
+        onChangeText={v => update({ limitacao_fisica: v })}
+        multiline
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.fit_walk_label')}
+        value={form.apto_caminhar}
+        onValueChange={v => update({ apto_caminhar: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.fit_lodging_label')}
+        value={form.apto_alojamento}
+        onValueChange={v => update({ apto_alojamento: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.fit_low_sanitation_label')}
+        value={form.apto_baixa_sanitaria}
+        onValueChange={v => update({ apto_baixa_sanitaria: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.declare_fit_risk_label')}
+        value={form.declara_apto_risco}
+        onValueChange={v => update({ declara_apto_risco: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.psych_followup_label')}
+        value={form.acompanhamento_psicologico}
+        onValueChange={v => update({ acompanhamento_psicologico: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.controlled_medication_label')}
+        value={form.medicacao_controlada}
+        onValueChange={v => update({ medicacao_controlada: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.emotional_crisis_history_label')}
+        value={form.historico_crise_emocional}
+        onValueChange={v => update({ historico_crise_emocional: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.obey_pressure_label')}
+        value={form.obedece_ordens_pressao}
+        onValueChange={v => update({ obedece_ordens_pressao: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.aware_suffering_label')}
+        value={form.ciente_sofrimento}
+        onValueChange={v => update({ ciente_sofrimento: v })}
       />
       <TextFieldSimple
         label={t('prontidao.form.field.allergies_label')}
@@ -1017,6 +1159,14 @@ function StepRevisao({
       form.alergias || t('prontidao.form.summary.not_filled'),
     ],
     [
+      t('prontidao.form.field.blood_type_label'),
+      form.tipo_sanguineo || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.declare_fit_risk_label'),
+      form.declara_apto_risco ? t('common.yes') : t('common.no'),
+    ],
+    [
       t('prontidao.form.summary.motivation'),
       form.motivacao
         ? form.motivacao.slice(0, 80) + (form.motivacao.length > 80 ? '...' : '')
@@ -1245,6 +1395,25 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       saude_fisica_obs:          candidatura?.saude_fisica_obs          ?? prev.saude_fisica_obs,
       saude_emocional_obs:       candidatura?.saude_emocional_obs       ?? prev.saude_emocional_obs,
       restricao_alimentar:       candidatura?.restricao_alimentar       ?? prev.restricao_alimentar,
+      tipo_sanguineo:            candidatura?.tipo_sanguineo            ?? prev.tipo_sanguineo,
+      medicamentos_missao:       candidatura?.medicamentos_missao       ?? prev.medicamentos_missao,
+      alergias_medicamentos:     candidatura?.alergias_medicamentos     ?? prev.alergias_medicamentos,
+      alergias_alimentos:        candidatura?.alergias_alimentos        ?? prev.alergias_alimentos,
+      alergias_insetos:          candidatura?.alergias_insetos          ?? prev.alergias_insetos,
+      alergias_latex:            candidatura?.alergias_latex            ?? prev.alergias_latex,
+      alergias_outros:           candidatura?.alergias_outros           ?? prev.alergias_outros,
+      eventos_medicos_graves:    candidatura?.eventos_medicos_graves    ?? prev.eventos_medicos_graves,
+      condicao_respiratoria:     candidatura?.condicao_respiratoria     ?? prev.condicao_respiratoria,
+      limitacao_fisica:          candidatura?.limitacao_fisica          ?? prev.limitacao_fisica,
+      apto_caminhar:             candidatura?.apto_caminhar             ?? prev.apto_caminhar,
+      apto_alojamento:           candidatura?.apto_alojamento           ?? prev.apto_alojamento,
+      apto_baixa_sanitaria:      candidatura?.apto_baixa_sanitaria      ?? prev.apto_baixa_sanitaria,
+      declara_apto_risco:        candidatura?.declara_apto_risco        ?? prev.declara_apto_risco,
+      acompanhamento_psicologico: candidatura?.acompanhamento_psicologico ?? prev.acompanhamento_psicologico,
+      medicacao_controlada:      candidatura?.medicacao_controlada      ?? prev.medicacao_controlada,
+      historico_crise_emocional: candidatura?.historico_crise_emocional ?? prev.historico_crise_emocional,
+      obedece_ordens_pressao:    candidatura?.obedece_ordens_pressao    ?? prev.obedece_ordens_pressao,
+      ciente_sofrimento:         candidatura?.ciente_sofrimento         ?? prev.ciente_sofrimento,
       alergias: (prefillUsuario?.alergias as string | undefined) ?? prev.alergias,
       comorbidades: (prefillUsuario?.comorbidades as boolean | undefined) ?? prev.comorbidades,
       comorbidades_detalhe: (prefillUsuario?.comorbidades_detalhe as string | undefined) ?? prev.comorbidades_detalhe,
@@ -1356,6 +1525,25 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         saude_fisica_obs:       form.saude_fisica_obs || undefined,
         saude_emocional_obs:    form.saude_emocional_obs || undefined,
         restricao_alimentar:    form.restricao_alimentar || undefined,
+        tipo_sanguineo:         form.tipo_sanguineo || undefined,
+        medicamentos_missao:    form.medicamentos_missao || undefined,
+        alergias_medicamentos:  form.alergias_medicamentos || undefined,
+        alergias_alimentos:     form.alergias_alimentos || undefined,
+        alergias_insetos:       form.alergias_insetos || undefined,
+        alergias_latex:         form.alergias_latex || undefined,
+        alergias_outros:        form.alergias_outros || undefined,
+        eventos_medicos_graves: form.eventos_medicos_graves || undefined,
+        condicao_respiratoria:  form.condicao_respiratoria || undefined,
+        limitacao_fisica:       form.limitacao_fisica || undefined,
+        apto_caminhar:          form.apto_caminhar,
+        apto_alojamento:        form.apto_alojamento,
+        apto_baixa_sanitaria:   form.apto_baixa_sanitaria,
+        declara_apto_risco:     form.declara_apto_risco,
+        acompanhamento_psicologico: form.acompanhamento_psicologico,
+        medicacao_controlada:   form.medicacao_controlada,
+        historico_crise_emocional: form.historico_crise_emocional,
+        obedece_ordens_pressao: form.obedece_ordens_pressao,
+        ciente_sofrimento:      form.ciente_sofrimento,
         alergias:               form.alergias || undefined,
         comorbidades:           form.comorbidades,
         comorbidades_detalhe:   form.comorbidades_detalhe || undefined,
