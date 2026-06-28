@@ -128,6 +128,24 @@ interface FormState {
   autorizacao_tratamento_emergencial: boolean;
   habilidades: string;
   experiencia_missao: string;
+  treinamentos_resumo: string;
+  habilidades_praticas: string;
+  participou_missao_humanitaria: boolean;
+  atuou_desastre_real: boolean;
+  tarefas_simples_disposto: string;
+  expectativa_funcao_especifica: string;
+  aceita_realocacao: boolean;
+  restricao_alojamento: string;
+  autorizacao_familia: boolean;
+  condicao_financeira: boolean;
+  acionamento_curto_prazo: boolean;
+  impedimento_migratorio: boolean;
+  equipamentos_epi: string;
+  equipamentos_comunicacao: string;
+  equipamentos_apoio: string;
+  recursos_tecnicos: string;
+  autonomia_dias: string;
+  declara_equipamentos_responsabilidade: boolean;
   motivacao: string;
   observacoes_candidato: string;
 }
@@ -226,6 +244,24 @@ const EMPTY_FORM: FormState = {
   autorizacao_tratamento_emergencial: false,
   habilidades: '',
   experiencia_missao: '',
+  treinamentos_resumo: '',
+  habilidades_praticas: '',
+  participou_missao_humanitaria: false,
+  atuou_desastre_real: false,
+  tarefas_simples_disposto: '',
+  expectativa_funcao_especifica: '',
+  aceita_realocacao: false,
+  restricao_alojamento: '',
+  autorizacao_familia: false,
+  condicao_financeira: false,
+  acionamento_curto_prazo: false,
+  impedimento_migratorio: false,
+  equipamentos_epi: '',
+  equipamentos_comunicacao: '',
+  equipamentos_apoio: '',
+  recursos_tecnicos: '',
+  autonomia_dias: '',
+  declara_equipamentos_responsabilidade: false,
   motivacao: '',
   observacoes_candidato: '',
 };
@@ -991,12 +1027,111 @@ function StepMotivacao({
         placeholder={t('prontidao.form.field.mission_experience_placeholder')}
         multiline
       />
+      <SwitchRow
+        label={t('prontidao.form.field.humanitarian_mission_before_label')}
+        value={form.participou_missao_humanitaria}
+        onValueChange={v => update({ participou_missao_humanitaria: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.real_disaster_before_label')}
+        value={form.atuou_desastre_real}
+        onValueChange={v => update({ atuou_desastre_real: v })}
+      />
       <TextFieldSimple
         label={t('prontidao.form.field.skills_label')}
         value={form.habilidades}
         onChangeText={v => update({ habilidades: v })}
         placeholder={t('prontidao.form.field.skills_placeholder')}
         multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.training_summary_label')}
+        value={form.treinamentos_resumo}
+        onChangeText={v => update({ treinamentos_resumo: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.practical_skills_label')}
+        value={form.habilidades_praticas}
+        onChangeText={v => update({ habilidades_praticas: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.simple_tasks_label')}
+        value={form.tarefas_simples_disposto}
+        onChangeText={v => update({ tarefas_simples_disposto: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.specific_role_expectation_label')}
+        value={form.expectativa_funcao_especifica}
+        onChangeText={v => update({ expectativa_funcao_especifica: v })}
+        multiline
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.accept_reassignment_label')}
+        value={form.aceita_realocacao}
+        onValueChange={v => update({ aceita_realocacao: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.lodging_restriction_label')}
+        value={form.restricao_alojamento}
+        onChangeText={v => update({ restricao_alojamento: v })}
+        multiline
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.family_authorization_label')}
+        value={form.autorizacao_familia}
+        onValueChange={v => update({ autorizacao_familia: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.financial_condition_label')}
+        value={form.condicao_financeira}
+        onValueChange={v => update({ condicao_financeira: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.short_notice_label')}
+        value={form.acionamento_curto_prazo}
+        onValueChange={v => update({ acionamento_curto_prazo: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.migration_impediment_label')}
+        value={form.impedimento_migratorio}
+        onValueChange={v => update({ impedimento_migratorio: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.ppe_equipment_label')}
+        value={form.equipamentos_epi}
+        onChangeText={v => update({ equipamentos_epi: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.communication_equipment_label')}
+        value={form.equipamentos_comunicacao}
+        onChangeText={v => update({ equipamentos_comunicacao: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.support_equipment_label')}
+        value={form.equipamentos_apoio}
+        onChangeText={v => update({ equipamentos_apoio: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.technical_resources_label')}
+        value={form.recursos_tecnicos}
+        onChangeText={v => update({ recursos_tecnicos: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.autonomy_days_label')}
+        value={form.autonomia_dias}
+        onChangeText={v => update({ autonomia_dias: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.equipment_responsibility_label')}
+        value={form.declara_equipamentos_responsabilidade}
+        onValueChange={v => update({ declara_equipamentos_responsabilidade: v })}
       />
       <TextFieldSimple
         label={t('prontidao.form.field.additional_obs_label')}
@@ -1165,6 +1300,18 @@ function StepRevisao({
     [
       t('prontidao.form.field.declare_fit_risk_label'),
       form.declara_apto_risco ? t('common.yes') : t('common.no'),
+    ],
+    [
+      t('prontidao.form.field.humanitarian_mission_before_label'),
+      form.participou_missao_humanitaria ? t('common.yes') : t('common.no'),
+    ],
+    [
+      t('prontidao.form.field.real_disaster_before_label'),
+      form.atuou_desastre_real ? t('common.yes') : t('common.no'),
+    ],
+    [
+      t('prontidao.form.field.autonomy_days_label'),
+      form.autonomia_dias || t('prontidao.form.summary.not_filled'),
     ],
     [
       t('prontidao.form.summary.motivation'),
@@ -1391,6 +1538,27 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       aeroporto_retorno:         candidatura?.aeroporto_retorno         ?? prev.aeroporto_retorno,
       habilidades:               candidatura?.habilidades               ?? prev.habilidades,
       experiencia_missao:        candidatura?.experiencia_missao        ?? prev.experiencia_missao,
+      treinamentos_resumo:       candidatura?.treinamentos_resumo       ?? prev.treinamentos_resumo,
+      habilidades_praticas:      candidatura?.habilidades_praticas      ?? prev.habilidades_praticas,
+      participou_missao_humanitaria:
+        candidatura?.participou_missao_humanitaria ?? prev.participou_missao_humanitaria,
+      atuou_desastre_real:       candidatura?.atuou_desastre_real       ?? prev.atuou_desastre_real,
+      tarefas_simples_disposto:  candidatura?.tarefas_simples_disposto  ?? prev.tarefas_simples_disposto,
+      expectativa_funcao_especifica:
+        candidatura?.expectativa_funcao_especifica ?? prev.expectativa_funcao_especifica,
+      aceita_realocacao:         candidatura?.aceita_realocacao         ?? prev.aceita_realocacao,
+      restricao_alojamento:      candidatura?.restricao_alojamento      ?? prev.restricao_alojamento,
+      autorizacao_familia:       candidatura?.autorizacao_familia       ?? prev.autorizacao_familia,
+      condicao_financeira:       candidatura?.condicao_financeira       ?? prev.condicao_financeira,
+      acionamento_curto_prazo:   candidatura?.acionamento_curto_prazo   ?? prev.acionamento_curto_prazo,
+      impedimento_migratorio:    candidatura?.impedimento_migratorio    ?? prev.impedimento_migratorio,
+      equipamentos_epi:          candidatura?.equipamentos_epi          ?? prev.equipamentos_epi,
+      equipamentos_comunicacao:  candidatura?.equipamentos_comunicacao  ?? prev.equipamentos_comunicacao,
+      equipamentos_apoio:        candidatura?.equipamentos_apoio        ?? prev.equipamentos_apoio,
+      recursos_tecnicos:         candidatura?.recursos_tecnicos         ?? prev.recursos_tecnicos,
+      autonomia_dias:            candidatura?.autonomia_dias            ?? prev.autonomia_dias,
+      declara_equipamentos_responsabilidade:
+        candidatura?.declara_equipamentos_responsabilidade ?? prev.declara_equipamentos_responsabilidade,
       motivacao:                 candidatura?.motivacao                 ?? prev.motivacao,
       saude_fisica_obs:          candidatura?.saude_fisica_obs          ?? prev.saude_fisica_obs,
       saude_emocional_obs:       candidatura?.saude_emocional_obs       ?? prev.saude_emocional_obs,
@@ -1567,6 +1735,24 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         motivacao:              form.motivacao || undefined,
         experiencia_missao:     form.experiencia_missao || undefined,
         habilidades:            form.habilidades || undefined,
+        treinamentos_resumo:    form.treinamentos_resumo || undefined,
+        habilidades_praticas:   form.habilidades_praticas || undefined,
+        participou_missao_humanitaria: form.participou_missao_humanitaria,
+        atuou_desastre_real:    form.atuou_desastre_real,
+        tarefas_simples_disposto: form.tarefas_simples_disposto || undefined,
+        expectativa_funcao_especifica: form.expectativa_funcao_especifica || undefined,
+        aceita_realocacao:      form.aceita_realocacao,
+        restricao_alojamento:   form.restricao_alojamento || undefined,
+        autorizacao_familia:    form.autorizacao_familia,
+        condicao_financeira:    form.condicao_financeira,
+        acionamento_curto_prazo: form.acionamento_curto_prazo,
+        impedimento_migratorio: form.impedimento_migratorio,
+        equipamentos_epi:       form.equipamentos_epi || undefined,
+        equipamentos_comunicacao: form.equipamentos_comunicacao || undefined,
+        equipamentos_apoio:     form.equipamentos_apoio || undefined,
+        recursos_tecnicos:      form.recursos_tecnicos || undefined,
+        autonomia_dias:         form.autonomia_dias || undefined,
+        declara_equipamentos_responsabilidade: form.declara_equipamentos_responsabilidade,
         observacoes_candidato:  form.observacoes_candidato || undefined,
         ...internationalFields,
       };

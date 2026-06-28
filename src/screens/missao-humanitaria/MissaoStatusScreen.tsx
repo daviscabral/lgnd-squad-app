@@ -216,6 +216,18 @@ export function MissaoStatusScreen(): React.JSX.Element {
             <Text style={styles.detailValue}>{candidatura.declara_apto_risco ? t('common.yes') : t('common.no')}</Text>
           </View>
           <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.humanitarian_mission_before_label')}</Text>
+            <Text style={styles.detailValue}>{candidatura.participou_missao_humanitaria ? t('common.yes') : t('common.no')}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.real_disaster_before_label')}</Text>
+            <Text style={styles.detailValue}>{candidatura.atuou_desastre_real ? t('common.yes') : t('common.no')}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.autonomy_days_label')}</Text>
+            <Text style={styles.detailValue}>{candidatura.autonomia_dias || notProvided}</Text>
+          </View>
+          <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>{t('prontidao.form.field.availability_status_label')}</Text>
             <Text style={styles.detailValue}>{candidatura.status_disponibilidade || notProvided}</Text>
           </View>
