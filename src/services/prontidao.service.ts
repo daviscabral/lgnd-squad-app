@@ -76,6 +76,13 @@ export interface LookupResult {
   expires_in?: number;
 }
 
+export interface AceiteConfig {
+  tipo_aceite: string;
+  obrigatorio: boolean;
+  ordem: number;
+  texto: string;
+}
+
 export interface DocumentoCandidatura {
   tipo: string;
   status: 'pendente' | 'valido' | 'invalido' | string;
@@ -136,6 +143,24 @@ export const prontidaoService = {
     );
 
     return data.data;
+  },
+
+  async getAceitesPublicos(eventoId: number, lang: string): Promise<AceiteConfig[]> {
+    const langCode = lang.startsWith('en') ? 'en_US' : lang.startsWith('es') ? 'es_ES' : 'pt_BR';
+    const { data } = await api.get<{ ok: boolean; data: { aceites: AceiteConfig[] } }>(
+      '/public/prontidao/aceites',
+      { params: { evento_id: eventoId, lang: langCode } },
+    );
+
+    return data.data.aceites;
+  },
+
+  async registrarAceites(eventoId: number, tipos: string[]): Promise<void> {
+    await api.post(
+      '/me/prontidao/aceites',
+      { aceites: tipos },
+      { params: { evento_id: eventoId } },
+    );
   },
 
   async uploadDocumento(

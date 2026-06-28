@@ -8,15 +8,19 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   listProfissoes,
   Profissao,
 } from '@/services/missaoHumanitaria.service';
-import { type MissaoCandidatura } from '@/services/prontidao.service';
+import { type MissaoCandidatura, type AceiteConfig, prontidaoService } from '@/services/prontidao.service';
 import { useMinhaCandidatura, useSalvarCandidatura } from '@/hooks/useProntidao';
 import { MissaoCalendarioPicker } from '@/components/missao-humanitaria/MissaoCalendarioPicker';
 import { DatePickerField } from '@/components/ui/DatePickerField';
@@ -81,7 +85,7 @@ const EMPTY_FORM: FormState = {
   observacoes_candidato: '',
 };
 
-type StepKey = 'identidade' | 'saude' | 'vacinas' | 'disponibilidade' | 'motivacao' | 'revisao';
+type StepKey = 'identidade' | 'saude' | 'vacinas' | 'disponibilidade' | 'motivacao' | 'aceites' | 'revisao';
 
 function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -459,6 +463,98 @@ function StepMotivacao({
   );
 }
 
+function StepAceites({
+  eventoId,
+  onAceitesConfirmed,
+}: {
+  eventoId: number;
+  onAceitesConfirmed: (tipos: string[]) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+  const lang = i18n.language ?? 'pt_BR';
+
+  const { data: aceites = [], isLoading } = useQuery<AceiteConfig[]>({
+    queryKey: ['prontidao', 'aceites', eventoId, lang],
+    queryFn: () => prontidaoService.getAceitesPublicos(eventoId, lang),
+    staleTime: 1000 * 60 * 10,
+  });
+
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+
+  const toggle = (tipo: string): void => {
+    setChecked(prev => ({ ...prev, [tipo]: !prev[tipo] }));
+  };
+
+  const allMandatoryChecked = aceites
+    .filter(a => a.obrigatorio)
+    .every(a => checked[a.tipo_aceite]);
+
+  useEffect((): void => {
+    if (!isLoading && aceites.length === 0) {
+      onAceitesConfirmed([]);
+    }
+  }, [isLoading, aceites.length, onAceitesConfirmed]);
+
+  if (isLoading) {
+    return (
+      <View style={[styles.stepContent, aceitesStyles.center]}>
+        <ActivityIndicator color={colors.brand.primary} />
+      </View>
+    );
+  }
+
+  if (aceites.length === 0) {
+    return <View style={styles.stepContent} />;
+  }
+
+  const checkedTipos = aceites.filter(a => checked[a.tipo_aceite]).map(a => a.tipo_aceite);
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.aceites.intro')}</Text>
+
+      {aceites.map(aceite => (
+        <TouchableOpacity
+          key={aceite.tipo_aceite}
+          style={aceitesStyles.item}
+          onPress={() => toggle(aceite.tipo_aceite)}
+          activeOpacity={0.8}
+        >
+          <View style={aceitesStyles.checkbox}>
+            {checked[aceite.tipo_aceite] && (
+              <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />
+            )}
+          </View>
+          <View style={aceitesStyles.textBlock}>
+            <Text style={aceitesStyles.text}>{aceite.texto}</Text>
+            {aceite.obrigatorio && (
+              <Text style={aceitesStyles.required}>{t('prontidao.aceites.required_label')}</Text>
+            )}
+          </View>
+        </TouchableOpacity>
+      ))}
+
+      <Button
+        label={t('prontidao.aceites.confirm_cta')}
+        onPress={() => {
+          if (!allMandatoryChecked) {
+            Alert.alert(
+              t('prontidao.aceites.error.title'),
+              t('prontidao.aceites.error.body'),
+            );
+
+            return;
+          }
+
+          onAceitesConfirmed(checkedTipos);
+        }}
+        fullWidth
+        style={{ marginTop: spacing.md }}
+      />
+    </View>
+  );
+}
+
 function StepRevisao({
   form,
   internacional,
@@ -571,12 +667,12 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
 
   // ── Step list is derived from the internacional flag ────────
   const stepKeys: StepKey[] = useMemo((): StepKey[] => {
-    const base: StepKey[] = ['identidade', 'saude', 'disponibilidade', 'motivacao', 'revisao'];
+    const base: StepKey[] = ['identidade', 'saude', 'disponibilidade', 'motivacao', 'aceites', 'revisao'];
     if (!internacional) {
       return base;
     }
 
-    return ['identidade', 'saude', 'vacinas', 'disponibilidade', 'motivacao', 'revisao'];
+    return ['identidade', 'saude', 'vacinas', 'disponibilidade', 'motivacao', 'aceites', 'revisao'];
   }, [internacional]);
 
   const totalSteps = stepKeys.length;
@@ -587,6 +683,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
     vacinas:         'prontidao.form.step_vaccines',
     disponibilidade: 'prontidao.form.step_availability',
     motivacao:       'prontidao.form.step_motivation',
+    aceites:         'prontidao.aceites.step_title',
     revisao:         'prontidao.form.step_summary',
   };
 
@@ -664,6 +761,10 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
 
   // ── Save mutation (generic by eventoId) ──────────────────────
   const saveMutation = useSalvarCandidatura();
+
+  const aceitesMutation = useMutation({
+    mutationFn: (tipos: string[]) => prontidaoService.registrarAceites(eventoId, tipos),
+  });
 
   const buildPayload = useCallback(
     (action?: 'salvar' | 'enviar'): Parameters<typeof saveMutation.mutateAsync>[0] => {
@@ -783,6 +884,18 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
     }
   };
 
+  const handleAceitesConfirmed = useCallback(async (tipos: string[]): Promise<void> => {
+    try {
+      if (tipos.length > 0) {
+        await aceitesMutation.mutateAsync(tipos);
+      }
+
+      setStep(s => s + 1);
+    } catch {
+      Alert.alert(t('common.error'), t('prontidao.aceites.error.save_failed'));
+    }
+  }, [aceitesMutation, t]);
+
   const handleBack = (): void => {
     if (step > 1) {
       setStep(s => s - 1);
@@ -812,6 +925,13 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         return <StepDisponibilidade form={form} update={update} eventoId={eventoId} />;
       case 'motivacao':
         return <StepMotivacao form={form} update={update} />;
+      case 'aceites':
+        return (
+          <StepAceites
+            eventoId={eventoId}
+            onAceitesConfirmed={handleAceitesConfirmed}
+          />
+        );
       case 'revisao':
         return <StepRevisao form={form} internacional={internacional} />;
     }
@@ -842,23 +962,25 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       >
         {renderStep()}
 
-        <View style={styles.navRow}>
-          {step > 1 && (
-            <Button label={t('prontidao.form.back_btn')} onPress={handleBack} variant="ghost" />
-          )}
-          <Button
-            label={
-              step === totalSteps
-                ? t('prontidao.form.submit_cta')
-                : t('prontidao.form.next_btn')
-            }
-            onPress={handleNext}
-            loading={isSaving}
-            disabled={isSaving}
-            variant={step === totalSteps ? 'primary' : 'secondary'}
-            fullWidth={step === 1}
-          />
-        </View>
+        {currentStepKey !== 'aceites' && (
+          <View style={styles.navRow}>
+            {step > 1 && (
+              <Button label={t('prontidao.form.back_btn')} onPress={handleBack} variant="ghost" />
+            )}
+            <Button
+              label={
+                step === totalSteps
+                  ? t('prontidao.form.submit_cta')
+                  : t('prontidao.form.next_btn')
+              }
+              onPress={handleNext}
+              loading={isSaving}
+              disabled={isSaving}
+              variant={step === totalSteps ? 'primary' : 'secondary'}
+              fullWidth={step === 1}
+            />
+          </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -994,5 +1116,45 @@ const reviewStyles = StyleSheet.create({
     fontSize: 11,
     color: colors.text.muted,
     marginTop: 2,
+  },
+});
+
+const aceitesStyles = StyleSheet.create({
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 200,
+  },
+  item: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  textBlock: {
+    flex: 1,
+    gap: 4,
+  },
+  text: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  required: {
+    fontSize: 11,
+    color: colors.brand.primary,
+    fontWeight: '600',
   },
 });
