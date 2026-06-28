@@ -10,6 +10,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { useMinhaCandidaturaState, useUploadDocumento } from '@/hooks/useProntidao';
 import { useUserTimezone } from '@/hooks/useUserTimezone';
 import { formatDate, formatDateTime } from '@/utils/date';
@@ -57,22 +58,66 @@ export function MissaoStatusScreen(): React.JSX.Element {
     ? ['passaporte', 'civp', 'seguro_viagem', 'atestado_medico_missao']
     : ['atestado_medico_missao'];
 
-  const handleUpload = async (tipo: DocumentoTipo): Promise<void> => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
-      copyToCacheDirectory: true,
+  const pickFromSource = (): Promise<'gallery' | 'files' | null> =>
+    new Promise((resolve) => {
+      Alert.alert(
+        t('profile.pick_source_title'),
+        undefined,
+        [
+          { text: t('profile.pick_source_gallery'), onPress: () => resolve('gallery') },
+          { text: t('profile.pick_source_files'), onPress: () => resolve('files') },
+          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
+        ],
+      );
     });
 
-    if (result.canceled || !result.assets?.[0]) {
+  const handleUpload = async (tipo: DocumentoTipo): Promise<void> => {
+    const source = await pickFromSource();
+
+    if (!source) {
       return;
     }
 
-    const asset = result.assets[0];
+    let uri: string;
+    let name: string;
+    let mimeType: string | undefined;
+
+    if (source === 'gallery') {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+        allowsEditing: false,
+      });
+
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      uri = asset.uri;
+      name = asset.fileName ?? `${tipo}.jpg`;
+      mimeType = asset.mimeType ?? 'image/jpeg';
+    } else {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      uri = asset.uri;
+      name = asset.name;
+      mimeType = asset.mimeType ?? undefined;
+    }
+
     try {
       await uploadMutation.mutateAsync({
         eventoId,
         tipo,
-        file: { uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? undefined },
+        file: { uri, name, mimeType },
       });
       Alert.alert(t('common.success'), t('prontidao.status.upload_success'));
     } catch {
