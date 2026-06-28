@@ -24,24 +24,30 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
   const { t }        = useTranslation();
   const { user, login }     = useAuthStore();
 
-  const eventoId     = route.params?.eventoId;
+  const eventoId      = route.params?.eventoId;
   const internacional = route.params?.internacional ?? true;
-  const [numero, setNumero]       = useState('');
-  const [loading, setLoading]     = useState(false);
+  const [numero, setNumero]   = useState('');
+  const [email, setEmail]     = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const isLoggedIn = !!user;
+  const isLoggedIn    = !!user;
   const userNumeroLeg = user?.numero_legendario ?? '';
 
   const handleLookup = async (): Promise<void> => {
     const query = numero.trim() || userNumeroLeg;
-    if (!query) {
+
+    if (!isLoggedIn && (!query || !email.trim())) {
       Alert.alert(t('prontidao.identification.error.required'), t('prontidao.identification.error.required_body'));
       return;
     }
 
     setLoading(true);
     try {
-      const res = await prontidaoService.lookupLegendario(eventoId ?? 0, query);
+      const res = await prontidaoService.lookupLegendario(
+        eventoId ?? 0,
+        query,
+        isLoggedIn ? undefined : email.trim(),
+      );
 
       if (!res.found) {
         Alert.alert(
@@ -66,7 +72,15 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
         internacional,
         prefillUsuario: res.usuario,
       });
-    } catch {
+    } catch (err) {
+      const code = (err as any)?.response?.data?.error?.code;
+      if (code === 'ACCOUNT_CONFLICT') {
+        Alert.alert(
+          t('prontidao.identification.error.account_conflict'),
+          t('prontidao.identification.error.account_conflict_body'),
+        );
+        return;
+      }
       Alert.alert(t('common.error'), t('prontidao.identification.error.search_failed'));
     } finally {
       setLoading(false);
@@ -106,6 +120,21 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
                 placeholder={t('prontidao.identification.legendary_number_placeholder')}
                 placeholderTextColor={colors.text.muted}
                 keyboardType="numeric"
+                returnKeyType="next"
+                editable={!loading}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>{t('prontidao.identification.email_label')}</Text>
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder={t('prontidao.identification.email_placeholder')}
+                placeholderTextColor={colors.text.muted}
+                keyboardType="email-address"
+                autoCapitalize="none"
                 returnKeyType="search"
                 onSubmitEditing={handleLookup}
                 editable={!loading}
@@ -123,7 +152,7 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
               label={t('prontidao.identification.search_cta')}
               onPress={handleLookup}
               loading={loading}
-              disabled={loading || numero.trim() === ''}
+              disabled={loading || numero.trim() === '' || email.trim() === ''}
               fullWidth
             />
 

@@ -342,10 +342,14 @@ const pt_BR = {
   'prontidao.entry.title': 'Missão Humanitária',
   'prontidao.entry.slots_exhausted': 'Vagas esgotadas ou não configuradas',
 
-  'prontidao.identification.hint': 'Informe seu número Legendário para iniciar o processo de inscrição.',
-  'prontidao.identification.error.required': 'Número obrigatório',
-  'prontidao.identification.error.required_body': 'Informe seu número Legendário para continuar.',
-  'prontidao.identification.error.search_failed': 'Não foi possível buscar o número. Tente novamente.',
+  'prontidao.identification.hint': 'Informe seu número Legendário e o e-mail cadastrado para iniciar o processo de inscrição.',
+  'prontidao.identification.email_label': 'E-mail cadastrado',
+  'prontidao.identification.email_placeholder': 'seu@email.com',
+  'prontidao.identification.error.required': 'Campos obrigatórios',
+  'prontidao.identification.error.required_body': 'Informe seu número Legendário e o e-mail cadastrado para continuar.',
+  'prontidao.identification.error.search_failed': 'Não foi possível buscar os dados. Tente novamente.',
+  'prontidao.identification.error.account_conflict': 'E-mail já cadastrado',
+  'prontidao.identification.error.account_conflict_body': 'Este e-mail está vinculado a outra conta. Verifique o e-mail cadastrado ou entre em contato com o suporte.',
 
   'prontidao.status.enviado.label': 'Enviado',
   'prontidao.status.enviado.message': 'Candidatura enviada! A liderança irá analisar em breve.',

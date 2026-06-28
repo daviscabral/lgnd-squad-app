@@ -110,10 +110,15 @@ export const prontidaoService = {
     return data.data.missoes;
   },
 
-  async lookupLegendario(eventoId: number, numero: string): Promise<LookupResult> {
+  async lookupLegendario(eventoId: number, numero: string, email?: string): Promise<LookupResult> {
+    const params: Record<string, string | number> = { evento_id: eventoId, numero_legendario: numero };
+    if (email) {
+      params['email'] = email;
+    }
+
     const { data } = await api.get<{ ok: boolean; data: LookupResult }>(
       '/public/prontidao/lookup',
-      { params: { evento_id: eventoId, numero_legendario: numero } },
+      { params },
     );
 
     return data.data;

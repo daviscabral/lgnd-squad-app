@@ -342,10 +342,14 @@ const en_US = {
   'prontidao.entry.title': 'Humanitarian Mission',
   'prontidao.entry.slots_exhausted': 'No slots available',
 
-  'prontidao.identification.hint': 'Enter your Legendary number to start the application process.',
-  'prontidao.identification.error.required': 'Number required',
-  'prontidao.identification.error.required_body': 'Enter your Legendary number to continue.',
-  'prontidao.identification.error.search_failed': 'Could not fetch number. Please try again.',
+  'prontidao.identification.hint': 'Enter your Legendary number and registered email to start the application process.',
+  'prontidao.identification.email_label': 'Registered email',
+  'prontidao.identification.email_placeholder': 'your@email.com',
+  'prontidao.identification.error.required': 'Required fields',
+  'prontidao.identification.error.required_body': 'Enter your Legendary number and registered email to continue.',
+  'prontidao.identification.error.search_failed': 'Could not fetch your data. Please try again.',
+  'prontidao.identification.error.account_conflict': 'Email already registered',
+  'prontidao.identification.error.account_conflict_body': 'This email is linked to another account. Check your registered email or contact support.',
 
   'prontidao.status.enviado.label': 'Submitted',
   'prontidao.status.enviado.message': 'Application submitted! Leadership will review it shortly.',

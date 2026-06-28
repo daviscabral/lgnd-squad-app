@@ -342,10 +342,14 @@ const es_ES = {
   'prontidao.entry.title': 'Misión Humanitaria',
   'prontidao.entry.slots_exhausted': 'Sin cupos disponibles',
 
-  'prontidao.identification.hint': 'Ingrese su número Legendario para iniciar el proceso de inscripción.',
-  'prontidao.identification.error.required': 'Número requerido',
-  'prontidao.identification.error.required_body': 'Ingrese su número Legendario para continuar.',
-  'prontidao.identification.error.search_failed': 'No se pudo buscar el número. Inténtelo de nuevo.',
+  'prontidao.identification.hint': 'Ingrese su número Legendario y el correo registrado para iniciar el proceso de inscripción.',
+  'prontidao.identification.email_label': 'Correo registrado',
+  'prontidao.identification.email_placeholder': 'su@correo.com',
+  'prontidao.identification.error.required': 'Campos requeridos',
+  'prontidao.identification.error.required_body': 'Ingrese su número Legendario y el correo registrado para continuar.',
+  'prontidao.identification.error.search_failed': 'No se pudieron obtener los datos. Inténtelo de nuevo.',
+  'prontidao.identification.error.account_conflict': 'Correo ya registrado',
+  'prontidao.identification.error.account_conflict_body': 'Este correo está vinculado a otra cuenta. Verifique el correo registrado o contacte al soporte.',
 
   'prontidao.status.enviado.label': 'Enviado',
   'prontidao.status.enviado.message': 'Solicitud enviada. La dirección la revisará en breve.',
