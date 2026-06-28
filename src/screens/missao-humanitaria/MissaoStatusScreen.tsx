@@ -52,11 +52,18 @@ export function MissaoStatusScreen(): React.JSX.Element {
   const config      = statusConfig[status];
 
   const canEdit = status === 'rascunho' || status === 'enviado';
-  const isInternacional = data?.evento?.internacional ?? (internacional ?? false);
+  // Use evento.internacional from the API as the source of truth; the route param
+  // is only an optimistic hint used before data loads.
+  const isInternacional = data?.evento?.internacional ?? internacional ?? false;
+  const notProvided = t('prontidao.form.summary.not_provided');
 
-  const UPLOAD_TYPES: DocumentoTipo[] = isInternacional
-    ? ['passaporte', 'civp', 'seguro_viagem', 'atestado_medico_missao']
-    : ['atestado_medico_missao'];
+  // Only compute upload types once we know the mission type from the API to avoid
+  // briefly showing the wrong list while the query is in flight.
+  const UPLOAD_TYPES: DocumentoTipo[] = data == null
+    ? []
+    : isInternacional
+      ? ['passaporte', 'civp', 'seguro_viagem', 'atestado_medico_missao']
+      : ['atestado_medico_missao'];
 
   const pickFromSource = (): Promise<'gallery' | 'files' | null> =>
     new Promise((resolve) => {
@@ -174,6 +181,46 @@ export function MissaoStatusScreen(): React.JSX.Element {
             </Text>
           </View>
         ) : null}
+
+        <View style={styles.docsCard}>
+          <Text style={styles.infoTitle}>{t('prontidao.status.identity_section')}</Text>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.summary.profession')}</Text>
+            <Text style={styles.detailValue}>{candidatura.profissao || notProvided}</Text>
+          </View>
+          {isInternacional && (
+            <>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>{t('prontidao.form.summary.passport')}</Text>
+                <Text style={styles.detailValue}>
+                  {candidatura.passaporte_numero || notProvided}
+                  {candidatura.passaporte_validade
+                    ? ` (${formatDate(candidatura.passaporte_validade, tz)})`
+                    : ''}
+                </Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>{t('prontidao.form.summary.civp')}</Text>
+                <Text style={styles.detailValue}>{candidatura.civp_numero || notProvided}</Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>{t('prontidao.form.summary.travel_insurance')}</Text>
+                <Text style={styles.detailValue}>
+                  {candidatura.tem_seguro_viagem
+                    ? [
+                        candidatura.seguro_viagem_operadora,
+                        candidatura.seguro_viagem_numero,
+                        candidatura.seguro_viagem_validade
+                          ? formatDate(candidatura.seguro_viagem_validade, tz)
+                          : null,
+                      ].filter(Boolean).join(' - ')
+                      || notProvided
+                    : t('prontidao.form.summary.no_insurance')}
+                </Text>
+              </View>
+            </>
+          )}
+        </View>
 
         <View style={styles.docsCard}>
           <Text style={styles.infoTitle}>{t('prontidao.status.documents_sent')}</Text>
@@ -379,6 +426,24 @@ const styles = StyleSheet.create({
   emptyDocs: {
     color: colors.text.muted,
     fontSize: 13,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: 4,
+  },
+  detailLabel: {
+    color: colors.text.muted,
+    fontSize: 13,
+    flex: 1,
+  },
+  detailValue: {
+    color: colors.text.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 2,
+    textAlign: 'right',
   },
   emptyText: {
     color: colors.text.secondary,

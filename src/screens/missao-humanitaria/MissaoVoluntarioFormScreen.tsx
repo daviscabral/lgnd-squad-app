@@ -29,6 +29,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { formatDate } from '@/utils/date';
 import type { ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
 
 // ── Types ──────────────────────────────────────────────────────
@@ -155,6 +156,10 @@ function getApiErrorMessage(error: unknown): string | null {
   const message = response?.data?.error?.message ?? response?.data?.message;
 
   return typeof message === 'string' && message.trim() ? message.trim() : null;
+}
+
+function formatMaybeDate(value: string, fallback: string): string {
+  return value ? formatDate(value) : fallback;
 }
 
 // ── Reusable field primitives ─────────────────────────────────
@@ -566,9 +571,13 @@ function StepRevisao({
 
   const baseRows: [string, string][] = [
     [
+      t('prontidao.form.summary.profession'),
+      form.profissao || t('prontidao.form.summary.not_filled'),
+    ],
+    [
       t('prontidao.form.summary.availability'),
       form.disponibilidade_inicio
-        ? `${form.disponibilidade_inicio} → ${form.disponibilidade_fim}`
+        ? `${formatDate(form.disponibilidade_inicio)} -> ${formatDate(form.disponibilidade_fim)}`
         : t('prontidao.form.summary.not_selected'),
     ],
     [
@@ -583,7 +592,7 @@ function StepRevisao({
     [
       t('prontidao.form.summary.passport'),
       form.passaporte_numero
-        ? `${form.passaporte_numero} (val. ${form.passaporte_validade})`
+        ? `${form.passaporte_numero} (${formatMaybeDate(form.passaporte_validade, t('prontidao.form.summary.not_provided'))})`
         : t('prontidao.form.summary.not_provided'),
     ],
     [
@@ -593,7 +602,11 @@ function StepRevisao({
     [
       t('prontidao.form.summary.travel_insurance'),
       form.tem_seguro_viagem
-        ? `${form.seguro_viagem_operadora} — ${form.seguro_viagem_numero}`
+        ? [
+            form.seguro_viagem_operadora,
+            form.seguro_viagem_numero,
+            formatMaybeDate(form.seguro_viagem_validade, ''),
+          ].filter(Boolean).join(' - ') || t('prontidao.form.summary.not_provided')
         : t('prontidao.form.summary.no_insurance'),
     ],
     [
@@ -896,13 +909,24 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
     }
   }, [aceitesMutation, t]);
 
-  const handleBack = (): void => {
+  const handleBack = useCallback((): void => {
     if (step > 1) {
       setStep(s => s - 1);
     } else {
       navigation.goBack();
     }
-  };
+  }, [step, navigation]);
+
+  const handleExit = useCallback((): void => {
+    Alert.alert(
+      t('prontidao.form.exit_title'),
+      t('prontidao.form.exit_message'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('prontidao.form.exit_confirm'), style: 'destructive', onPress: () => navigation.goBack() },
+      ],
+    );
+  }, [navigation, t]);
 
   const currentStepKey = stepKeys[step - 1] ?? 'identidade';
 
@@ -944,7 +968,15 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScreenHeader title={screenTitle} onBack={handleBack} />
+      <ScreenHeader
+        title={screenTitle}
+        onBack={handleBack}
+        right={
+          <TouchableOpacity onPress={handleExit} hitSlop={12} style={{ padding: spacing.xs }}>
+            <MaterialCommunityIcons name="close" size={22} color={colors.text.muted} />
+          </TouchableOpacity>
+        }
+      />
 
       <View style={styles.progressBar}>
         <View
@@ -994,10 +1026,14 @@ const styles = StyleSheet.create({
   progressBar: {
     height: 3,
     backgroundColor: colors.border,
+    marginHorizontal: spacing.lg,
+    borderRadius: 2,
+    overflow: 'hidden',
   },
   progressFill: {
     height: 3,
     backgroundColor: colors.brand.primary,
+    borderRadius: 2,
   },
   stepCounter: {
     color: colors.text.muted,

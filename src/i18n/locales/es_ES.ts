@@ -400,6 +400,7 @@ const es_ES = {
   'prontidao.form.summary.no_insurance': 'No tiene',
   'prontidao.form.summary.not_selected': 'No seleccionada',
   'prontidao.form.summary.not_filled': 'Sin completar',
+  'prontidao.form.summary.profession': 'Profesión',
 
   // identification screen
   'prontidao.identification.title': 'Identificación',
@@ -420,6 +421,7 @@ const es_ES = {
   'prontidao.status.not_started': 'Aún no has iniciado una solicitud.',
   'prontidao.status.start_cta': 'Iniciar solicitud',
   'prontidao.status.availability_period': 'Período de disponibilidad',
+  'prontidao.status.identity_section': 'Identidad y viaje',
   'prontidao.status.documents_sent': 'Documentos enviados',
   'prontidao.status.no_documents': 'Ningún documento enviado aún.',
   'prontidao.status.upload_section': 'Enviar documentos',
@@ -480,6 +482,9 @@ const es_ES = {
 
   // form field labels and placeholders
   'prontidao.form.step_counter': 'Paso {{step}} de {{total}}',
+  'prontidao.form.exit_title': 'Salir del formulario',
+  'prontidao.form.exit_message': 'Tu progreso fue guardado. Puedes continuar después.',
+  'prontidao.form.exit_confirm': 'Salir',
   'prontidao.form.back_btn': 'Volver',
   'prontidao.form.next_btn': 'Siguiente',
   'prontidao.form.submit_cta': 'Enviar solicitud',

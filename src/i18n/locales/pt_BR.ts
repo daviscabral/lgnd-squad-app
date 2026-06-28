@@ -400,6 +400,7 @@ const pt_BR = {
   'prontidao.form.summary.no_insurance': 'Não possui',
   'prontidao.form.summary.not_selected': 'Não selecionada',
   'prontidao.form.summary.not_filled': 'Não preenchida',
+  'prontidao.form.summary.profession': 'Profissão',
 
   // identification screen
   'prontidao.identification.title': 'Identificação',
@@ -420,6 +421,7 @@ const pt_BR = {
   'prontidao.status.not_started': 'Você ainda não iniciou uma candidatura.',
   'prontidao.status.start_cta': 'Iniciar candidatura',
   'prontidao.status.availability_period': 'Período de disponibilidade',
+  'prontidao.status.identity_section': 'Identidade e viagem',
   'prontidao.status.documents_sent': 'Documentos enviados',
   'prontidao.status.no_documents': 'Nenhum documento enviado ainda.',
   'prontidao.status.upload_section': 'Enviar documentos',
@@ -480,6 +482,9 @@ const pt_BR = {
 
   // form field labels and placeholders
   'prontidao.form.step_counter': 'Etapa {{step}} de {{total}}',
+  'prontidao.form.exit_title': 'Sair do formulário',
+  'prontidao.form.exit_message': 'Seu progresso foi salvo. Você pode continuar depois.',
+  'prontidao.form.exit_confirm': 'Sair',
   'prontidao.form.back_btn': 'Voltar',
   'prontidao.form.next_btn': 'Próximo',
   'prontidao.form.submit_cta': 'Enviar candidatura',

@@ -400,6 +400,7 @@ const en_US = {
   'prontidao.form.summary.no_insurance': 'None',
   'prontidao.form.summary.not_selected': 'Not selected',
   'prontidao.form.summary.not_filled': 'Not filled in',
+  'prontidao.form.summary.profession': 'Profession',
 
   // identification screen
   'prontidao.identification.title': 'Identification',
@@ -420,6 +421,7 @@ const en_US = {
   'prontidao.status.not_started': 'You have not started an application yet.',
   'prontidao.status.start_cta': 'Start application',
   'prontidao.status.availability_period': 'Availability period',
+  'prontidao.status.identity_section': 'Identity and travel',
   'prontidao.status.documents_sent': 'Submitted documents',
   'prontidao.status.no_documents': 'No documents submitted yet.',
   'prontidao.status.upload_section': 'Submit documents',
@@ -480,6 +482,9 @@ const en_US = {
 
   // form field labels and placeholders
   'prontidao.form.step_counter': 'Step {{step}} of {{total}}',
+  'prontidao.form.exit_title': 'Exit form',
+  'prontidao.form.exit_message': 'Your progress has been saved. You can continue later.',
+  'prontidao.form.exit_confirm': 'Exit',
   'prontidao.form.back_btn': 'Back',
   'prontidao.form.next_btn': 'Next',
   'prontidao.form.submit_cta': 'Submit application',
