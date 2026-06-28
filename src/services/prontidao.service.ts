@@ -176,6 +176,13 @@ export interface AceiteConfig {
   texto: string;
 }
 
+export interface AceiteRegistrado {
+  tipo_aceite: string;
+  aceito?: boolean;
+  aceito_em?: string;
+  versao_termo?: string | null;
+}
+
 export interface DocumentoCandidatura {
   tipo: string;
   status: 'pendente' | 'valido' | 'invalido' | string;
@@ -188,6 +195,7 @@ export interface MinhaCandidaturaState {
   usuario?: Partial<MissaoCandidatura> | null;
   candidatura: MissaoCandidatura | null;
   documentos: DocumentoCandidatura[];
+  aceites?: AceiteRegistrado[];
 }
 
 export { toBackendLangCode } from '@/utils/langCode';

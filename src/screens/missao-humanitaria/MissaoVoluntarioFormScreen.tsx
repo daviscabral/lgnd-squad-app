@@ -1146,9 +1146,11 @@ function StepMotivacao({
 
 function StepAceites({
   eventoId,
+  aceitesSalvos,
   onAceitesConfirmed,
 }: {
   eventoId: number;
+  aceitesSalvos: string[];
   onAceitesConfirmed: (tipos: string[]) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
@@ -1161,6 +1163,21 @@ function StepAceites({
   });
 
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+
+  useEffect((): void => {
+    if (aceitesSalvos.length === 0) {
+      return;
+    }
+
+    setChecked(prev => {
+      const next = { ...prev };
+      aceitesSalvos.forEach(tipo => {
+        next[tipo] = true;
+      });
+
+      return next;
+    });
+  }, [aceitesSalvos]);
 
   const toggle = (tipo: string): void => {
     setChecked(prev => ({ ...prev, [tipo]: !prev[tipo] }));
@@ -1449,6 +1466,13 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
   const { data: candidaturaState } = useMinhaCandidaturaState(eventoId);
   const existingCandidatura = candidaturaState?.candidatura;
   const profileUsuario = candidaturaState?.usuario;
+  const aceitesSalvos = useMemo(
+    () => Array.from(new Set((candidaturaState?.aceites ?? [])
+      .filter(aceite => aceite.aceito !== false)
+      .map(aceite => aceite.tipo_aceite)
+      .filter(Boolean))),
+    [candidaturaState?.aceites],
+  );
 
   // ── Profession options ───────────────────────────────────────
   const profissaoQuery = useQuery({
@@ -1895,6 +1919,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         return (
           <StepAceites
             eventoId={eventoId}
+            aceitesSalvos={aceitesSalvos}
             onAceitesConfirmed={handleAceitesConfirmed}
           />
         );
