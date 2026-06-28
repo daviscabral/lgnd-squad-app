@@ -1,7 +1,7 @@
 import { api, postMultipart } from './api';
 import { toBackendLangCode } from '@/utils/langCode';
 
-export type DocumentoTipo = 'passaporte' | 'civp' | 'seguro_viagem' | 'atestado_medico_missao';
+export type DocumentoTipo = 'passaporte' | 'documento_identidade' | 'civp' | 'seguro_viagem' | 'atestado_medico_missao';
 
 export type MissaoStatus =
   | 'rascunho'
@@ -43,9 +43,27 @@ export interface MissaoCandidatura {
   status: MissaoStatus;
   updated_at?: string;
   observacoes_admin?: string;
+  nome?: string;
+  cpf?: string;
+  email?: string;
+  telefone?: string;
+  data_nascimento?: string;
+  nacionalidade?: string;
+  estado_civil?: string;
+  end_cidade?: string;
+  end_estado?: string;
+  end_pais?: string;
+  igreja_pista_regiao?: string;
+  lider_referencia_lgnd?: string;
+  idioma_nivel_espanhol?: string;
+  idioma_nivel_ingles?: string;
+  idiomas_outros?: string;
   disponibilidade_inicio?: string;
   disponibilidade_fim?: string;
   profissao?: string;
+  registro_profissional_tipo?: string;
+  registro_profissional_numero?: string;
+  registro_profissional_uf?: string;
   passaporte_numero?: string;
   passaporte_validade?: string;
   civp_numero?: string;
@@ -54,6 +72,13 @@ export interface MissaoCandidatura {
   seguro_viagem_numero?: string;
   seguro_viagem_validade?: string;
   restricao_alimentar?: string;
+  alergias?: string;
+  comorbidades?: boolean;
+  comorbidades_detalhe?: string;
+  cirurgias?: boolean;
+  cirurgias_detalhe?: string;
+  medicacao_continua?: boolean;
+  medicacao_continua_detalhe?: string;
   saude_fisica_obs?: string;
   saude_emocional_obs?: string;
   vacina_febre_amarela?: boolean;
@@ -66,6 +91,15 @@ export interface MissaoCandidatura {
   experiencia_missao?: string;
   habilidades?: string;
   observacoes_candidato?: string;
+  emergencia_nome?: string;
+  emergencia_telefone?: string;
+  emergencia_relacao?: string;
+  chegada_estimada?: string;
+  partida_estimada?: string;
+  transporte_proprio?: boolean;
+  transporte_obs?: string;
+  tem_epi?: boolean;
+  epi_obs?: string;
 }
 
 export interface LookupResult {
@@ -95,6 +129,7 @@ export interface DocumentoCandidatura {
 
 export interface MinhaCandidaturaState {
   evento: Missao | null;
+  usuario?: Partial<MissaoCandidatura> | null;
   candidatura: MissaoCandidatura | null;
   documentos: DocumentoCandidatura[];
 }

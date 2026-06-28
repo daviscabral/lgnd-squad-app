@@ -21,7 +21,7 @@ import {
   Profissao,
 } from '@/services/missaoHumanitaria.service';
 import { type MissaoCandidatura, type AceiteConfig, prontidaoService } from '@/services/prontidao.service';
-import { useMinhaCandidatura, useSalvarCandidatura } from '@/hooks/useProntidao';
+import { useMinhaCandidaturaState, useSalvarCandidatura } from '@/hooks/useProntidao';
 import { MissaoCalendarioPicker } from '@/components/missao-humanitaria/MissaoCalendarioPicker';
 import { DatePickerField } from '@/components/ui/DatePickerField';
 import { SearchSelectModal, SelectOption } from '@/components/ui/SearchSelectModal';
@@ -35,7 +35,25 @@ import type { ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
 // ── Types ──────────────────────────────────────────────────────
 
 interface FormState {
+  nome: string;
+  cpf: string;
+  email: string;
+  telefone: string;
+  data_nascimento: string;
+  nacionalidade: string;
+  estado_civil: string;
+  end_cidade: string;
+  end_estado: string;
+  end_pais: string;
+  igreja_pista_regiao: string;
+  lider_referencia_lgnd: string;
+  idioma_nivel_espanhol: string;
+  idioma_nivel_ingles: string;
+  idiomas_outros: string;
   profissao: string;
+  registro_profissional_tipo: string;
+  registro_profissional_numero: string;
+  registro_profissional_uf: string;
   passaporte_numero: string;
   passaporte_validade: string;
   civp_numero: string;
@@ -46,6 +64,13 @@ interface FormState {
   saude_fisica_obs: string;
   saude_emocional_obs: string;
   restricao_alimentar: string;
+  alergias: string;
+  comorbidades: boolean;
+  comorbidades_detalhe: string;
+  cirurgias: boolean;
+  cirurgias_detalhe: string;
+  medicacao_continua: boolean;
+  medicacao_continua_detalhe: string;
   vacina_febre_amarela: boolean;
   vacina_febre_amarela_validade: string;
   vacina_hepatite_a: boolean;
@@ -54,6 +79,15 @@ interface FormState {
   vacina_covid: boolean;
   disponibilidade_inicio: string;
   disponibilidade_fim: string;
+  chegada_estimada: string;
+  partida_estimada: string;
+  transporte_proprio: boolean;
+  transporte_obs: string;
+  tem_epi: boolean;
+  epi_obs: string;
+  emergencia_nome: string;
+  emergencia_telefone: string;
+  emergencia_relacao: string;
   habilidades: string;
   experiencia_missao: string;
   motivacao: string;
@@ -61,7 +95,25 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
+  nome: '',
+  cpf: '',
+  email: '',
+  telefone: '',
+  data_nascimento: '',
+  nacionalidade: '',
+  estado_civil: '',
+  end_cidade: '',
+  end_estado: '',
+  end_pais: '',
+  igreja_pista_regiao: '',
+  lider_referencia_lgnd: '',
+  idioma_nivel_espanhol: 'nenhum',
+  idioma_nivel_ingles: 'nenhum',
+  idiomas_outros: '',
   profissao: '',
+  registro_profissional_tipo: '',
+  registro_profissional_numero: '',
+  registro_profissional_uf: '',
   passaporte_numero: '',
   passaporte_validade: '',
   civp_numero: '',
@@ -72,6 +124,13 @@ const EMPTY_FORM: FormState = {
   saude_fisica_obs: '',
   saude_emocional_obs: '',
   restricao_alimentar: '',
+  alergias: '',
+  comorbidades: false,
+  comorbidades_detalhe: '',
+  cirurgias: false,
+  cirurgias_detalhe: '',
+  medicacao_continua: false,
+  medicacao_continua_detalhe: '',
   vacina_febre_amarela: false,
   vacina_febre_amarela_validade: '',
   vacina_hepatite_a: false,
@@ -80,13 +139,22 @@ const EMPTY_FORM: FormState = {
   vacina_covid: false,
   disponibilidade_inicio: '',
   disponibilidade_fim: '',
+  chegada_estimada: '',
+  partida_estimada: '',
+  transporte_proprio: false,
+  transporte_obs: '',
+  tem_epi: false,
+  epi_obs: '',
+  emergencia_nome: '',
+  emergencia_telefone: '',
+  emergencia_relacao: '',
   habilidades: '',
   experiencia_missao: '',
   motivacao: '',
   observacoes_candidato: '',
 };
 
-type StepKey = 'identidade' | 'saude' | 'vacinas' | 'disponibilidade' | 'motivacao' | 'aceites' | 'revisao';
+type StepKey = 'identidade' | 'saude' | 'vacinas' | 'disponibilidade' | 'logistica' | 'motivacao' | 'aceites' | 'revisao';
 
 function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -238,6 +306,85 @@ function StepIdentidade({
     <View style={styles.stepContent}>
       <Text style={styles.stepInfo}>{t(infoKey)}</Text>
 
+      <TextFieldSimple
+        label={t('prontidao.form.field.full_name_label')}
+        value={form.nome}
+        onChangeText={v => update({ nome: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.cpf_label')}
+        value={form.cpf}
+        onChangeText={v => update({ cpf: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.birth_date_label')}
+        value={form.data_nascimento}
+        onChangeText={v => update({ data_nascimento: v })}
+        placeholder={t('prontidao.form.field.date_format_placeholder')}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.nationality_label')}
+        value={form.nacionalidade}
+        onChangeText={v => update({ nacionalidade: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.marital_status_label')}
+        value={form.estado_civil}
+        onChangeText={v => update({ estado_civil: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.whatsapp_label')}
+        value={form.telefone}
+        onChangeText={v => update({ telefone: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.email_label')}
+        value={form.email}
+        onChangeText={v => update({ email: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.city_label')}
+        value={form.end_cidade}
+        onChangeText={v => update({ end_cidade: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.state_label')}
+        value={form.end_estado}
+        onChangeText={v => update({ end_estado: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.country_label')}
+        value={form.end_pais}
+        onChangeText={v => update({ end_pais: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.church_region_label')}
+        value={form.igreja_pista_regiao}
+        onChangeText={v => update({ igreja_pista_regiao: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.leader_reference_label')}
+        value={form.lider_referencia_lgnd}
+        onChangeText={v => update({ lider_referencia_lgnd: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.spanish_level_label')}
+        value={form.idioma_nivel_espanhol}
+        onChangeText={v => update({ idioma_nivel_espanhol: v })}
+        placeholder={t('prontidao.form.field.language_level_placeholder')}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.english_level_label')}
+        value={form.idioma_nivel_ingles}
+        onChangeText={v => update({ idioma_nivel_ingles: v })}
+        placeholder={t('prontidao.form.field.language_level_placeholder')}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.other_languages_label')}
+        value={form.idiomas_outros}
+        onChangeText={v => update({ idiomas_outros: v })}
+      />
+
       <SearchSelectModal
         label={t('prontidao.form.field.profession_label')}
         placeholder={t('prontidao.form.field.profession_placeholder')}
@@ -245,6 +392,21 @@ function StepIdentidade({
         options={profissaoOptions}
         onChange={v => update({ profissao: v })}
         searchPlaceholder={t('prontidao.form.field.search_profession_placeholder')}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.professional_registry_type_label')}
+        value={form.registro_profissional_tipo}
+        onChangeText={v => update({ registro_profissional_tipo: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.professional_registry_number_label')}
+        value={form.registro_profissional_numero}
+        onChangeText={v => update({ registro_profissional_numero: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.professional_registry_state_label')}
+        value={form.registro_profissional_uf}
+        onChangeText={v => update({ registro_profissional_uf: v })}
       />
 
       {internacional && (
@@ -333,6 +495,45 @@ function StepSaude({
         onChangeText={v => update({ restricao_alimentar: v })}
         placeholder={t('prontidao.form.field.dietary_placeholder')}
       />
+      <TextFieldSimple
+        label={t('prontidao.form.field.allergies_label')}
+        value={form.alergias}
+        onChangeText={v => update({ alergias: v })}
+        multiline
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.chronic_condition_label')}
+        value={form.comorbidades}
+        onValueChange={v => update({ comorbidades: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.chronic_condition_detail_label')}
+        value={form.comorbidades_detalhe}
+        onChangeText={v => update({ comorbidades_detalhe: v })}
+        multiline
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.continuous_medication_label')}
+        value={form.medicacao_continua}
+        onValueChange={v => update({ medicacao_continua: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.continuous_medication_detail_label')}
+        value={form.medicacao_continua_detalhe}
+        onChangeText={v => update({ medicacao_continua_detalhe: v })}
+        multiline
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.surgery_label')}
+        value={form.cirurgias}
+        onValueChange={v => update({ cirurgias: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.surgery_detail_label')}
+        value={form.cirurgias_detalhe}
+        onChangeText={v => update({ cirurgias_detalhe: v })}
+        multiline
+      />
     </View>
   );
 }
@@ -419,6 +620,69 @@ function StepDisponibilidade({
           })}
         </Text>
       )}
+    </View>
+  );
+}
+
+function StepLogistica({
+  form,
+  update,
+}: {
+  form: FormState;
+  update: (partial: Partial<FormState>) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.stepContent}>
+      <Text style={styles.stepInfo}>{t('prontidao.form.logistics_info')}</Text>
+
+      <DatePickerField
+        label={t('prontidao.form.field.arrival_date_label')}
+        value={form.chegada_estimada}
+        onChange={v => update({ chegada_estimada: v })}
+      />
+      <DatePickerField
+        label={t('prontidao.form.field.departure_date_label')}
+        value={form.partida_estimada}
+        onChange={v => update({ partida_estimada: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.own_transport_label')}
+        value={form.transporte_proprio}
+        onValueChange={v => update({ transporte_proprio: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.transport_notes_label')}
+        value={form.transporte_obs}
+        onChangeText={v => update({ transporte_obs: v })}
+      />
+      <SwitchRow
+        label={t('prontidao.form.field.has_ppe_label')}
+        value={form.tem_epi}
+        onValueChange={v => update({ tem_epi: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.ppe_notes_label')}
+        value={form.epi_obs}
+        onChangeText={v => update({ epi_obs: v })}
+        multiline
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.emergency_name_label')}
+        value={form.emergencia_nome}
+        onChangeText={v => update({ emergencia_nome: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.emergency_relation_label')}
+        value={form.emergencia_relacao}
+        onChangeText={v => update({ emergencia_relacao: v })}
+      />
+      <TextFieldSimple
+        label={t('prontidao.form.field.emergency_phone_label')}
+        value={form.emergencia_telefone}
+        onChangeText={v => update({ emergencia_telefone: v })}
+      />
     </View>
   );
 }
@@ -571,6 +835,19 @@ function StepRevisao({
 
   const baseRows: [string, string][] = [
     [
+      t('prontidao.form.field.full_name_label'),
+      form.nome || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.whatsapp_label'),
+      form.telefone || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.city_label'),
+      [form.end_cidade, form.end_estado, form.end_pais].filter(Boolean).join(' / ')
+        || t('prontidao.form.summary.not_filled'),
+    ],
+    [
       t('prontidao.form.summary.profession'),
       form.profissao || t('prontidao.form.summary.not_filled'),
     ],
@@ -579,6 +856,18 @@ function StepRevisao({
       form.disponibilidade_inicio
         ? `${formatDate(form.disponibilidade_inicio)} -> ${formatDate(form.disponibilidade_fim)}`
         : t('prontidao.form.summary.not_selected'),
+    ],
+    [
+      t('prontidao.form.step_logistics'),
+      [
+        form.chegada_estimada && formatDate(form.chegada_estimada),
+        form.partida_estimada && formatDate(form.partida_estimada),
+        form.emergencia_nome,
+      ].filter(Boolean).join(' - ') || t('prontidao.form.summary.not_filled'),
+    ],
+    [
+      t('prontidao.form.field.allergies_label'),
+      form.alergias || t('prontidao.form.summary.not_filled'),
     ],
     [
       t('prontidao.form.summary.motivation'),
@@ -630,6 +919,7 @@ function StepRevisao({
   const requiredDocs: Array<{ tipo: string; reasonKey: string }> = internacional
     ? [
         { tipo: 'passaporte',            reasonKey: 'prontidao.doc.reason.passaporte' },
+        { tipo: 'documento_identidade',  reasonKey: 'prontidao.doc.reason.documento_identidade' },
         { tipo: 'civp',                  reasonKey: 'prontidao.doc.reason.civp' },
         { tipo: 'seguro_viagem',         reasonKey: 'prontidao.doc.reason.seguro_viagem' },
         { tipo: 'atestado_medico_missao', reasonKey: 'prontidao.doc.reason.atestado_medico_missao' },
@@ -680,12 +970,12 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
 
   // ── Step list is derived from the internacional flag ────────
   const stepKeys: StepKey[] = useMemo((): StepKey[] => {
-    const base: StepKey[] = ['identidade', 'saude', 'disponibilidade', 'motivacao', 'aceites', 'revisao'];
+    const base: StepKey[] = ['identidade', 'saude', 'disponibilidade', 'logistica', 'motivacao', 'aceites', 'revisao'];
     if (!internacional) {
       return base;
     }
 
-    return ['identidade', 'saude', 'vacinas', 'disponibilidade', 'motivacao', 'aceites', 'revisao'];
+    return ['identidade', 'saude', 'vacinas', 'disponibilidade', 'logistica', 'motivacao', 'aceites', 'revisao'];
   }, [internacional]);
 
   const totalSteps = stepKeys.length;
@@ -695,6 +985,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
     saude:           'prontidao.form.step_health',
     vacinas:         'prontidao.form.step_vaccines',
     disponibilidade: 'prontidao.form.step_availability',
+    logistica:       'prontidao.form.step_logistics',
     motivacao:       'prontidao.form.step_motivation',
     aceites:         'prontidao.aceites.step_title',
     revisao:         'prontidao.form.step_summary',
@@ -711,7 +1002,9 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
   );
 
   // ── Load existing candidatura for prefill ───────────────────
-  const { data: existingCandidatura } = useMinhaCandidatura(eventoId);
+  const { data: candidaturaState } = useMinhaCandidaturaState(eventoId);
+  const existingCandidatura = candidaturaState?.candidatura;
+  const profileUsuario = candidaturaState?.usuario;
 
   // ── Profession options ───────────────────────────────────────
   const profissaoQuery = useQuery({
@@ -730,7 +1023,10 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       return;
     }
 
-    const prefillUsuario = route.params?.prefillUsuario as Record<string, unknown> | undefined;
+    const prefillUsuario = {
+      ...(route.params?.prefillUsuario as Record<string, unknown> | undefined),
+      ...(profileUsuario as Record<string, unknown> | undefined),
+    };
 
     const hasData = prefillUsuario || existingCandidatura;
     if (!hasData) {
@@ -741,9 +1037,35 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
 
     setForm(prev => ({
       ...prev,
+      nome: (prefillUsuario?.nome as string | undefined) ?? prev.nome,
+      cpf: (prefillUsuario?.cpf as string | undefined) ?? prev.cpf,
+      email: (prefillUsuario?.email as string | undefined) ?? prev.email,
+      telefone: (prefillUsuario?.telefone as string | undefined) ?? prev.telefone,
+      data_nascimento: (prefillUsuario?.data_nascimento as string | undefined)
+        ?? (prefillUsuario?.nascimento as string | undefined)
+        ?? prev.data_nascimento,
+      nacionalidade: (prefillUsuario?.nacionalidade as string | undefined) ?? prev.nacionalidade,
+      estado_civil: (prefillUsuario?.estado_civil as string | undefined) ?? prev.estado_civil,
+      end_cidade: (prefillUsuario?.end_cidade as string | undefined)
+        ?? (prefillUsuario?.cidade as string | undefined)
+        ?? prev.end_cidade,
+      end_estado: (prefillUsuario?.end_estado as string | undefined)
+        ?? (prefillUsuario?.estado as string | undefined)
+        ?? prev.end_estado,
+      end_pais: (prefillUsuario?.end_pais as string | undefined)
+        ?? (prefillUsuario?.pais as string | undefined)
+        ?? prev.end_pais,
+      igreja_pista_regiao: (prefillUsuario?.igreja_pista_regiao as string | undefined) ?? prev.igreja_pista_regiao,
+      lider_referencia_lgnd: (prefillUsuario?.lider_referencia_lgnd as string | undefined) ?? prev.lider_referencia_lgnd,
+      idioma_nivel_espanhol: (prefillUsuario?.idioma_nivel_espanhol as string | undefined) ?? prev.idioma_nivel_espanhol,
+      idioma_nivel_ingles: (prefillUsuario?.idioma_nivel_ingles as string | undefined) ?? prev.idioma_nivel_ingles,
+      idiomas_outros: (prefillUsuario?.idiomas_outros as string | undefined) ?? prev.idiomas_outros,
       profissao: candidatura?.profissao
         ?? (prefillUsuario?.profissao as string | undefined)
         ?? prev.profissao,
+      registro_profissional_tipo: (prefillUsuario?.registro_profissional_tipo as string | undefined) ?? prev.registro_profissional_tipo,
+      registro_profissional_numero: (prefillUsuario?.registro_profissional_numero as string | undefined) ?? prev.registro_profissional_numero,
+      registro_profissional_uf: (prefillUsuario?.registro_profissional_uf as string | undefined) ?? prev.registro_profissional_uf,
       passaporte_numero:         candidatura?.passaporte_numero         ?? prev.passaporte_numero,
       passaporte_validade:       candidatura?.passaporte_validade       ?? prev.passaporte_validade,
       civp_numero:               candidatura?.civp_numero               ?? prev.civp_numero,
@@ -759,6 +1081,13 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       saude_fisica_obs:          candidatura?.saude_fisica_obs          ?? prev.saude_fisica_obs,
       saude_emocional_obs:       candidatura?.saude_emocional_obs       ?? prev.saude_emocional_obs,
       restricao_alimentar:       candidatura?.restricao_alimentar       ?? prev.restricao_alimentar,
+      alergias: (prefillUsuario?.alergias as string | undefined) ?? prev.alergias,
+      comorbidades: (prefillUsuario?.comorbidades as boolean | undefined) ?? prev.comorbidades,
+      comorbidades_detalhe: (prefillUsuario?.comorbidades_detalhe as string | undefined) ?? prev.comorbidades_detalhe,
+      cirurgias: (prefillUsuario?.cirurgias as boolean | undefined) ?? prev.cirurgias,
+      cirurgias_detalhe: (prefillUsuario?.cirurgias_detalhe as string | undefined) ?? prev.cirurgias_detalhe,
+      medicacao_continua: (prefillUsuario?.medicacao_continua as boolean | undefined) ?? prev.medicacao_continua,
+      medicacao_continua_detalhe: (prefillUsuario?.medicacao_continua_detalhe as string | undefined) ?? prev.medicacao_continua_detalhe,
       vacina_febre_amarela:      candidatura?.vacina_febre_amarela      ?? prev.vacina_febre_amarela,
       vacina_febre_amarela_validade: candidatura?.vacina_febre_amarela_validade ?? prev.vacina_febre_amarela_validade,
       vacina_hepatite_a:         candidatura?.vacina_hepatite_a         ?? prev.vacina_hepatite_a,
@@ -766,11 +1095,26 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       vacina_tifoide:            candidatura?.vacina_tifoide            ?? prev.vacina_tifoide,
       vacina_covid:              candidatura?.vacina_covid              ?? prev.vacina_covid,
       observacoes_candidato:     candidatura?.observacoes_candidato     ?? prev.observacoes_candidato,
+      chegada_estimada:          candidatura?.chegada_estimada          ?? prev.chegada_estimada,
+      partida_estimada:          candidatura?.partida_estimada          ?? prev.partida_estimada,
+      transporte_proprio:        candidatura?.transporte_proprio        ?? prev.transporte_proprio,
+      transporte_obs:            candidatura?.transporte_obs            ?? prev.transporte_obs,
+      tem_epi:                   candidatura?.tem_epi                   ?? prev.tem_epi,
+      epi_obs:                   candidatura?.epi_obs                   ?? prev.epi_obs,
+      emergencia_nome: candidatura?.emergencia_nome
+        ?? (prefillUsuario?.contato_emerg_nome as string | undefined)
+        ?? prev.emergencia_nome,
+      emergencia_telefone: candidatura?.emergencia_telefone
+        ?? (prefillUsuario?.contato_emerg_tel as string | undefined)
+        ?? prev.emergencia_telefone,
+      emergencia_relacao: candidatura?.emergencia_relacao
+        ?? (prefillUsuario?.contato_emerg_parentesco as string | undefined)
+        ?? prev.emergencia_relacao,
     }));
 
     setPrefillApplied(true);
   // Intentional: run once when data first arrives, not on every render.
-  }, [existingCandidatura]);
+  }, [existingCandidatura, profileUsuario, prefillApplied, route.params?.prefillUsuario]);
 
   // ── Save mutation (generic by eventoId) ──────────────────────
   const saveMutation = useSalvarCandidatura();
@@ -804,12 +1148,46 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
       return {
         eventoId,
         action,
+        nome:                   form.nome || undefined,
+        cpf:                    form.cpf || undefined,
+        email:                  form.email || undefined,
+        telefone:               form.telefone || undefined,
+        data_nascimento:        form.data_nascimento || undefined,
+        nacionalidade:          form.nacionalidade || undefined,
+        estado_civil:           form.estado_civil || undefined,
+        end_cidade:             form.end_cidade || undefined,
+        end_estado:             form.end_estado || undefined,
+        end_pais:               form.end_pais || undefined,
+        igreja_pista_regiao:    form.igreja_pista_regiao || undefined,
+        lider_referencia_lgnd:  form.lider_referencia_lgnd || undefined,
+        idioma_nivel_espanhol:  form.idioma_nivel_espanhol || undefined,
+        idioma_nivel_ingles:    form.idioma_nivel_ingles || undefined,
+        idiomas_outros:         form.idiomas_outros || undefined,
         profissao:              form.profissao || undefined,
+        registro_profissional_tipo:   form.registro_profissional_tipo || undefined,
+        registro_profissional_numero: form.registro_profissional_numero || undefined,
+        registro_profissional_uf:     form.registro_profissional_uf || undefined,
         disponibilidade_inicio: form.disponibilidade_inicio || undefined,
         disponibilidade_fim:    form.disponibilidade_fim || undefined,
         saude_fisica_obs:       form.saude_fisica_obs || undefined,
         saude_emocional_obs:    form.saude_emocional_obs || undefined,
         restricao_alimentar:    form.restricao_alimentar || undefined,
+        alergias:               form.alergias || undefined,
+        comorbidades:           form.comorbidades,
+        comorbidades_detalhe:   form.comorbidades_detalhe || undefined,
+        cirurgias:              form.cirurgias,
+        cirurgias_detalhe:      form.cirurgias_detalhe || undefined,
+        medicacao_continua:     form.medicacao_continua,
+        medicacao_continua_detalhe: form.medicacao_continua_detalhe || undefined,
+        chegada_estimada:       form.chegada_estimada || undefined,
+        partida_estimada:       form.partida_estimada || undefined,
+        transporte_proprio:     form.transporte_proprio,
+        transporte_obs:         form.transporte_obs || undefined,
+        tem_epi:                form.tem_epi,
+        epi_obs:                form.epi_obs || undefined,
+        emergencia_nome:        form.emergencia_nome || undefined,
+        emergencia_telefone:    form.emergencia_telefone || undefined,
+        emergencia_relacao:     form.emergencia_relacao || undefined,
         motivacao:              form.motivacao || undefined,
         experiencia_missao:     form.experiencia_missao || undefined,
         habilidades:            form.habilidades || undefined,
@@ -947,6 +1325,8 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         return <StepVacinas form={form} update={update} />;
       case 'disponibilidade':
         return <StepDisponibilidade form={form} update={update} eventoId={eventoId} />;
+      case 'logistica':
+        return <StepLogistica form={form} update={update} />;
       case 'motivacao':
         return <StepMotivacao form={form} update={update} />;
       case 'aceites':

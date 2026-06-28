@@ -48,6 +48,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
   const uploadMutation = useUploadDocumento();
 
   const candidatura = data?.candidatura;
+  const usuario     = data?.usuario;
   const status      = candidatura?.status ?? 'rascunho';
   const config      = statusConfig[status];
 
@@ -62,7 +63,7 @@ export function MissaoStatusScreen(): React.JSX.Element {
   const UPLOAD_TYPES: DocumentoTipo[] = data == null
     ? []
     : isInternacional
-      ? ['passaporte', 'civp', 'seguro_viagem', 'atestado_medico_missao']
+      ? ['passaporte', 'documento_identidade', 'civp', 'seguro_viagem', 'atestado_medico_missao']
       : ['atestado_medico_missao'];
 
   const pickFromSource = (): Promise<'gallery' | 'files' | null> =>
@@ -185,8 +186,26 @@ export function MissaoStatusScreen(): React.JSX.Element {
         <View style={styles.docsCard}>
           <Text style={styles.infoTitle}>{t('prontidao.status.identity_section')}</Text>
           <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.full_name_label')}</Text>
+            <Text style={styles.detailValue}>{usuario?.nome || notProvided}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.whatsapp_label')}</Text>
+            <Text style={styles.detailValue}>{usuario?.telefone || notProvided}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.city_label')}</Text>
+            <Text style={styles.detailValue}>
+              {[usuario?.end_cidade, usuario?.end_estado, usuario?.end_pais].filter(Boolean).join(' / ') || notProvided}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>{t('prontidao.form.summary.profession')}</Text>
             <Text style={styles.detailValue}>{candidatura.profissao || notProvided}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{t('prontidao.form.field.allergies_label')}</Text>
+            <Text style={styles.detailValue}>{usuario?.alergias || notProvided}</Text>
           </View>
           {isInternacional && (
             <>
