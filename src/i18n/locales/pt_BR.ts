@@ -357,6 +357,10 @@ const pt_BR = {
   'prontidao.status.reprovado.message': 'Candidatura não aprovada. Entre em contato com a liderança.',
   'prontidao.status.cancelado.label': 'Cancelado',
   'prontidao.status.cancelado.message': 'Candidatura cancelada.',
+  'prontidao.status.lista_espera.label': 'Lista de espera',
+  'prontidao.status.lista_espera.message': 'Você está na lista de espera. Entraremos em contato caso uma vaga seja liberada.',
+  'prontidao.status.aguardando_documentos.label': 'Aguardando documentos',
+  'prontidao.status.aguardando_documentos.message': 'Envie os documentos solicitados para avançar na candidatura.',
   'prontidao.status.rascunho.label': 'Rascunho',
   'prontidao.status.rascunho.message': 'Candidatura em rascunho. Continue preenchendo para enviar.',
 

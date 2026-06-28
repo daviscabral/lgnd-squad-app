@@ -357,6 +357,10 @@ const es_ES = {
   'prontidao.status.reprovado.message': 'Solicitud no aprobada. Contacte al liderazgo.',
   'prontidao.status.cancelado.label': 'Cancelado',
   'prontidao.status.cancelado.message': 'Solicitud cancelada.',
+  'prontidao.status.lista_espera.label': 'Lista de espera',
+  'prontidao.status.lista_espera.message': 'Estás en la lista de espera. Te contactaremos si se libera un lugar.',
+  'prontidao.status.aguardando_documentos.label': 'Esperando documentos',
+  'prontidao.status.aguardando_documentos.message': 'Envía los documentos solicitados para avanzar en tu solicitud.',
   'prontidao.status.rascunho.label': 'Borrador',
   'prontidao.status.rascunho.message': 'Solicitud en borrador. Continúe completando para enviar.',
 

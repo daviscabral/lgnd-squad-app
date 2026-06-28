@@ -33,12 +33,14 @@ export function MissaoStatusScreen(): React.JSX.Element {
     MissaoStatus,
     { label: string; color: string; icon: string; message: string }
   > = {
-    rascunho:   { label: t('prontidao.status.rascunho.label'),   color: colors.text.muted,      icon: '✏️', message: t('prontidao.status.rascunho.message') },
-    enviado:    { label: t('prontidao.status.enviado.label'),    color: colors.brand.accent,    icon: '📤', message: t('prontidao.status.enviado.message') },
-    em_analise: { label: t('prontidao.status.em_analise.label'), color: colors.brand.accent,    icon: '🔍', message: t('prontidao.status.em_analise.message') },
-    aprovado:   { label: t('prontidao.status.aprovado.label'),   color: colors.status.active,   icon: '✅', message: t('prontidao.status.aprovado.message') },
-    reprovado:  { label: t('prontidao.status.reprovado.label'),  color: colors.status.critical, icon: '❌', message: t('prontidao.status.reprovado.message') },
-    cancelado:  { label: t('prontidao.status.cancelado.label'),  color: colors.text.muted,      icon: '🚫', message: t('prontidao.status.cancelado.message') },
+    rascunho:               { label: t('prontidao.status.rascunho.label'),              color: colors.text.muted,      icon: '✏️', message: t('prontidao.status.rascunho.message') },
+    enviado:                { label: t('prontidao.status.enviado.label'),               color: colors.brand.accent,    icon: '📤', message: t('prontidao.status.enviado.message') },
+    em_analise:             { label: t('prontidao.status.em_analise.label'),            color: colors.brand.accent,    icon: '🔍', message: t('prontidao.status.em_analise.message') },
+    lista_espera:           { label: t('prontidao.status.lista_espera.label'),          color: colors.brand.accent,    icon: '⏳', message: t('prontidao.status.lista_espera.message') },
+    aguardando_documentos:  { label: t('prontidao.status.aguardando_documentos.label'), color: colors.status.standby,  icon: '📄', message: t('prontidao.status.aguardando_documentos.message') },
+    aprovado:               { label: t('prontidao.status.aprovado.label'),              color: colors.status.active,   icon: '✅', message: t('prontidao.status.aprovado.message') },
+    reprovado:              { label: t('prontidao.status.reprovado.label'),             color: colors.status.critical, icon: '❌', message: t('prontidao.status.reprovado.message') },
+    cancelado:              { label: t('prontidao.status.cancelado.label'),             color: colors.text.muted,      icon: '🚫', message: t('prontidao.status.cancelado.message') },
   };
 
   const { data, isLoading, error, refetch } = useMinhaCandidaturaState(eventoId);

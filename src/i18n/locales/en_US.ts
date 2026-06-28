@@ -357,6 +357,10 @@ const en_US = {
   'prontidao.status.reprovado.message': 'Application not approved. Contact leadership for more information.',
   'prontidao.status.cancelado.label': 'Cancelled',
   'prontidao.status.cancelado.message': 'Application cancelled.',
+  'prontidao.status.lista_espera.label': 'Waitlist',
+  'prontidao.status.lista_espera.message': 'You are on the waitlist. We will contact you if a spot becomes available.',
+  'prontidao.status.aguardando_documentos.label': 'Awaiting documents',
+  'prontidao.status.aguardando_documentos.message': 'Please submit the requested documents to advance your application.',
   'prontidao.status.rascunho.label': 'Draft',
   'prontidao.status.rascunho.message': 'Draft application. Continue filling in to submit.',
 

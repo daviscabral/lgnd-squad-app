@@ -6,6 +6,8 @@ export type MissaoStatus =
   | 'rascunho'
   | 'enviado'
   | 'em_analise'
+  | 'lista_espera'
+  | 'aguardando_documentos'
   | 'aprovado'
   | 'reprovado'
   | 'cancelado';
