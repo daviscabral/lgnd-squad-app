@@ -133,7 +133,6 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
                 placeholder={t('prontidao.identification.legendary_number_placeholder')}
                 placeholderTextColor={colors.text.muted}
                 keyboardType="numeric"
-                returnKeyType="next"
                 editable={!loading}
               />
             </View>
@@ -148,7 +147,6 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
                 placeholderTextColor={colors.text.muted}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                returnKeyType="search"
                 onSubmitEditing={handleLookup}
                 editable={!loading}
               />
@@ -163,8 +161,6 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
                 placeholder={t('prontidao.identification.cpf_placeholder')}
                 placeholderTextColor={colors.text.muted}
                 keyboardType="numeric"
-                returnKeyType="search"
-                onSubmitEditing={handleLookup}
                 editable={!loading}
               />
             </View>
