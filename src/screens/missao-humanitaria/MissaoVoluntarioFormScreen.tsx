@@ -26,6 +26,7 @@ import { type MissaoCandidatura, type AceiteConfig, type DocumentoCandidatura, t
 import { useMinhaCandidaturaState, useSalvarCandidatura } from '@/hooks/useProntidao';
 import { MissaoCalendarioPicker } from '@/components/missao-humanitaria/MissaoCalendarioPicker';
 import { DatePickerField } from '@/components/ui/DatePickerField';
+import { DateTimePickerField } from '@/components/ui/DateTimePickerField';
 import { SearchSelectModal, SelectOption } from '@/components/ui/SearchSelectModal';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -1065,11 +1066,10 @@ function StepLogistica({
               value={form.aeroporto_saida}
               onChangeText={v => update({ aeroporto_saida: v })}
             />
-            <TextFieldSimple
+            <DateTimePickerField
               label={t('prontidao.form.field.arrival_datetime_label')}
               value={form.chegada_data_hora}
-              onChangeText={v => update({ chegada_data_hora: v })}
-              placeholder={t('prontidao.form.field.datetime_placeholder')}
+              onChange={v => update({ chegada_data_hora: v })}
             />
             <TextFieldSimple
               label={t('prontidao.form.field.return_flight_label')}
