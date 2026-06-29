@@ -10,6 +10,7 @@ export interface Evento {
   tipo?: string;      // 'fire' | 'outro' | ...
   end_cidade?: string;
   end_estado?: string;
+  missao_permite_veiculo?: boolean;
 }
 
 interface CheckinCache {

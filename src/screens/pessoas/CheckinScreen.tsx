@@ -177,7 +177,7 @@ export function CheckinScreen() {
           return checkinService.checkin({
             evento_id: eventoAtivo!.id,
             tipo,
-            com_veiculo: (!isFire && comVeiculo) ? 1 : 0,
+            com_veiculo: (!isFire && !!eventoAtivo?.missao_permite_veiculo && comVeiculo) ? 1 : 0,
           });
         }
 
@@ -205,7 +205,7 @@ export function CheckinScreen() {
       return checkinService.checkin({
         evento_id: eventoAtivo!.id,
         tipo,
-        com_veiculo: (!isFire && comVeiculo) ? 1 : 0,
+        com_veiculo: (!isFire && !!eventoAtivo?.missao_permite_veiculo && comVeiculo) ? 1 : 0,
         lat,
         lng,
         acc,
@@ -303,8 +303,8 @@ export function CheckinScreen() {
           </Card>
         )}
 
-        {/* Veículo — apenas para eventos não-FIRE */}
-        {!isFire && (
+        {/* Veículo — apenas para eventos não-FIRE que permitem veículo */}
+        {!isFire && !!eventoAtivo?.missao_permite_veiculo && (
           <Card>
             <Text style={styles.toggleLabel}>{t('checkin.has_vehicle')}</Text>
             <View style={styles.toggleRow}>
@@ -376,7 +376,14 @@ export function CheckinScreen() {
                     params: { eventoId: eventoAtivo.id },
                   });
                 } else {
-                  navigation.navigate('ProntidaoFlow', { screen: 'ProntidaoMissoes' });
+                  navigation.navigate('ProntidaoFlow', {
+                    screen: 'MissaoEntry',
+                    params: {
+                      eventoId: eventoAtivo.id,
+                      internacional: eventoAtivo.tipo === 'internacional',
+                      missaoNome: eventoAtivo.nome,
+                    },
+                  } as any);
                 }
               }}
             />
