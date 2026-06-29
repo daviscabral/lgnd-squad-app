@@ -149,11 +149,20 @@ export function ProntidaoMissoesScreen(): React.JSX.Element {
     );
   };
 
+  const handleBack = (): void => {
+    const parent = navigation.getParent();
+    if (parent && parent.canGoBack()) {
+      parent.goBack();
+    } else {
+      navigation.navigate('App' as any);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <ScreenHeader
         title={t('prontidao.missoes.title')}
-        onBack={() => navigation.getParent()?.goBack()}
+        onBack={handleBack}
       />
 
       <ScrollView
