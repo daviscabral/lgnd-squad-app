@@ -184,7 +184,7 @@ export function LoginScreen() {
 
           <TouchableOpacity
             style={styles.prontidaoCta}
-            onPress={() => navigation.navigate('ProntidaoPublico')}
+            onPress={() => navigation.navigate('ProntidaoFlow' as any)}
             activeOpacity={0.75}
           >
             <Text style={styles.prontidaoLabel}>{t('prontidao.login_cta.label')}</Text>

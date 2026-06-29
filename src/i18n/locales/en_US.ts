@@ -354,6 +354,8 @@ const en_US = {
   'prontidao.identification.error.search_failed': 'Could not fetch your data. Please try again.',
   'prontidao.identification.error.account_conflict': 'Email already registered',
   'prontidao.identification.error.account_conflict_body': 'This email is linked to another account. Check your registered email or contact support.',
+  'prontidao.identification.error.account_exists_conflict': 'Information Conflict',
+  'prontidao.identification.error.account_exists_conflict_body': 'An account already exists with some of this information. Please provide the correct details or log in to continue.',
 
   'prontidao.status.enviado.label': 'Submitted',
   'prontidao.status.enviado.message': 'Application submitted! Leadership will review it shortly.',

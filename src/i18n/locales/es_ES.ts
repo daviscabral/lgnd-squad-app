@@ -354,6 +354,8 @@ const es_ES = {
   'prontidao.identification.error.search_failed': 'No se pudieron obtener los datos. Inténtelo de nuevo.',
   'prontidao.identification.error.account_conflict': 'Correo ya registrado',
   'prontidao.identification.error.account_conflict_body': 'Este correo está vinculado a otra cuenta. Verifique el correo registrado o contacte al soporte.',
+  'prontidao.identification.error.account_exists_conflict': 'Conflicto de Información',
+  'prontidao.identification.error.account_exists_conflict_body': 'Ya existe una cuenta con alguna de esta información. Por favor, proporcione los datos correctos o inicie sesión para continuar.',
 
   'prontidao.status.enviado.label': 'Enviado',
   'prontidao.status.enviado.message': 'Solicitud enviada. La dirección la revisará en breve.',

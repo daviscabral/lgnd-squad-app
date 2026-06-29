@@ -1615,7 +1615,7 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
   );
 
   // ── Load existing candidatura for prefill ───────────────────
-  const { data: candidaturaState } = useMinhaCandidaturaState(eventoId);
+  const { data: candidaturaState, isLoading: isCandidaturaLoading } = useMinhaCandidaturaState(eventoId);
   const existingCandidatura = candidaturaState?.candidatura;
   const profileUsuario = candidaturaState?.usuario;
   const aceitesSalvos = useMemo(
@@ -2142,43 +2142,51 @@ export function MissaoVoluntarioFormScreen(): React.JSX.Element {
         }
       />
 
-      <View style={styles.progressBar}>
-        <View
-          style={[styles.progressFill, { width: `${(step / totalSteps) * 100}%` as any }]}
-        />
-      </View>
-      <Text style={styles.stepCounter}>
-        {t('prontidao.form.step_counter', { step, total: totalSteps })}
-      </Text>
-
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {renderStep()}
-
-        {currentStepKey !== 'aceites' && (
-          <View style={styles.navRow}>
-            {step > 1 && (
-              <Button label={t('prontidao.form.back_btn')} onPress={handleBack} variant="ghost" />
-            )}
-            <Button
-              label={
-                step === totalSteps
-                  ? t('prontidao.form.submit_cta')
-                  : t('prontidao.form.next_btn')
-              }
-              onPress={handleNext}
-              loading={isSaving}
-              disabled={isSaving}
-              variant={step === totalSteps ? 'primary' : 'secondary'}
-              fullWidth={step === 1}
+      {isCandidaturaLoading ? (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={colors.brand.primary} />
+        </View>
+      ) : (
+        <>
+          <View style={styles.progressBar}>
+            <View
+              style={[styles.progressFill, { width: `${(step / totalSteps) * 100}%` as any }]}
             />
           </View>
-        )}
-      </ScrollView>
+          <Text style={styles.stepCounter}>
+            {t('prontidao.form.step_counter', { step, total: totalSteps })}
+          </Text>
+
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderStep()}
+
+            {currentStepKey !== 'aceites' && (
+              <View style={styles.navRow}>
+                {step > 1 && (
+                  <Button label={t('prontidao.form.back_btn')} onPress={handleBack} variant="ghost" />
+                )}
+                <Button
+                  label={
+                    step === totalSteps
+                      ? t('prontidao.form.submit_cta')
+                      : t('prontidao.form.next_btn')
+                  }
+                  onPress={handleNext}
+                  loading={isSaving}
+                  disabled={isSaving}
+                  variant={step === totalSteps ? 'primary' : 'secondary'}
+                  fullWidth={step === 1}
+                />
+              </View>
+            )}
+          </ScrollView>
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }

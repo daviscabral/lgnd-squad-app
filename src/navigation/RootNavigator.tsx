@@ -48,7 +48,6 @@ export function RootNavigator() {
         {isAuthenticated ? (
           <>
             <Stack.Screen name="App" component={AppNavigator} />
-            <Stack.Screen name="ProntidaoFlow" component={ProntidaoNavigator} />
             <Stack.Screen
               name="Configuracoes"
               component={ConfiguracoesScreen}
@@ -63,6 +62,7 @@ export function RootNavigator() {
         ) : (
           <Stack.Screen name="Auth" component={AuthNavigator} />
         )}
+        <Stack.Screen name="ProntidaoFlow" component={ProntidaoNavigator} />
       </Stack.Navigator>
     </NavigationContainer>
   );

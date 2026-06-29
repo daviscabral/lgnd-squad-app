@@ -84,6 +84,13 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
         );
         return;
       }
+      if (code === 'ACCOUNT_EXISTS_CONFLICT') {
+        Alert.alert(
+          t('prontidao.identification.error.account_exists_conflict'),
+          t('prontidao.identification.error.account_exists_conflict_body'),
+        );
+        return;
+      }
       Alert.alert(t('common.error'), t('prontidao.identification.error.search_failed'));
     } finally {
       setLoading(false);

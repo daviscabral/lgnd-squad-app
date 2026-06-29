@@ -354,6 +354,8 @@ const pt_BR = {
   'prontidao.identification.error.search_failed': 'Não foi possível buscar os dados. Tente novamente.',
   'prontidao.identification.error.account_conflict': 'E-mail já cadastrado',
   'prontidao.identification.error.account_conflict_body': 'Este e-mail está vinculado a outra conta. Verifique o e-mail cadastrado ou entre em contato com o suporte.',
+  'prontidao.identification.error.account_exists_conflict': 'Conflito de Informações',
+  'prontidao.identification.error.account_exists_conflict_body': 'Já existe uma conta com alguma dessas informações. Por favor, informe os dados corretos ou autentique-se para dar sequência.',
 
   'prontidao.status.enviado.label': 'Enviado',
   'prontidao.status.enviado.message': 'Candidatura enviada! A liderança irá analisar em breve.',
