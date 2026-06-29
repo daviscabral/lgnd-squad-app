@@ -420,7 +420,7 @@ const en_US = {
   'prontidao.identification.legendary_number_label': 'Legendary Number',
   'prontidao.identification.legendary_number_placeholder': 'E.g.: 12345',
   'prontidao.identification.searching': 'Searching...',
-  'prontidao.identification.search_cta': 'Search',
+  'prontidao.identification.search_cta': 'Search or Create New Account',
   'prontidao.identification.login_cta': 'Already have an account — log in',
   'prontidao.identification.error.not_found': 'Not found',
   'prontidao.identification.error.not_found_body': 'This Legendary number is not registered. Please check or contact leadership.',

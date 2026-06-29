@@ -420,7 +420,7 @@ const pt_BR = {
   'prontidao.identification.legendary_number_label': 'Número Legendário',
   'prontidao.identification.legendary_number_placeholder': 'Ex: 12345',
   'prontidao.identification.searching': 'Buscando...',
-  'prontidao.identification.search_cta': 'Buscar',
+  'prontidao.identification.search_cta': 'Buscar ou Criar Nova Conta',
   'prontidao.identification.login_cta': 'Já tenho conta — fazer login',
   'prontidao.identification.error.not_found': 'Não encontrado',
   'prontidao.identification.error.not_found_body': 'Este número Legendário não está cadastrado. Verifique ou entre em contato com a liderança.',
