@@ -689,6 +689,7 @@ export function MissoesScreen() {
             observacoes={observacoes}
             loading={missionJoinQuery.isLoading || requestMutation.isPending}
             isMissaoEvent={missionJoin?.tipo === 'missao'}
+            requiresCandidatura={!!missionJoin?.has_vagas}
             candidaturaStatus={missionJoin?.candidatura_status ?? null}
             onEquipeSelect={setSelectedEquipeId}
             onTurnoSelect={setSelectedTurnoId}
@@ -2372,6 +2373,7 @@ function MissionJoinCard({
   observacoes,
   loading,
   isMissaoEvent,
+  requiresCandidatura,
   candidaturaStatus,
   onEquipeSelect,
   onTurnoSelect,
@@ -2386,6 +2388,7 @@ function MissionJoinCard({
   observacoes: string;
   loading: boolean;
   isMissaoEvent?: boolean;
+  requiresCandidatura?: boolean;
   candidaturaStatus?: string | null;
   onEquipeSelect: (id: number | null) => void;
   onTurnoSelect: (id: number | null) => void;
@@ -2394,7 +2397,7 @@ function MissionJoinCard({
 }) {
   const hasPendingRequest = request?.status === 'PENDENTE';
   const candidaturaAprovada = candidaturaStatus === 'aprovado';
-  const blockedByCandidatura = isMissaoEvent && !candidaturaAprovada;
+  const blockedByCandidatura = isMissaoEvent && requiresCandidatura && !candidaturaAprovada;
 
   return (
     <Card style={styles.joinCard}>

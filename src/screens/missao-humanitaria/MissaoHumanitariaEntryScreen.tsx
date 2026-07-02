@@ -8,6 +8,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/auth.store';
+import { useProntidaoIntentStore } from '@/store/prontidao-intent.store';
 import { useMinhaCandidatura, useMissaoVagas } from '@/hooks/useProntidao';
 import { type ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
 import { colors } from '@/theme/colors';
@@ -26,17 +27,34 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
   const route = useRoute<EntryRoute>();
   const { t } = useTranslation();
   const { user } = useAuthStore();
+  const setPendingAuthIntent = useProntidaoIntentStore((state) => state.setPendingAuthIntent);
   const isLoggedIn = !!user;
 
   const eventoId     = route.params?.eventoId ?? VENEZUELA_EVENTO_ID;
   const missaoNome   = route.params?.missaoNome;
   // Default to true so the legacy Venezuela flow keeps showing all international fields
   const internacional = route.params?.internacional ?? true;
+  // Backward-compat fallback: older API versions don't return tem_vagas, treat as true
+  const temVagas = route.params?.temVagas ?? true;
 
   const { data: vagas, isLoading } = useMissaoVagas(eventoId);
   const { data: candidatura } = useMinhaCandidatura(eventoId);
 
   const hasCandidatura = isLoggedIn && candidatura != null;
+  const selectedMissionIntent = {
+    eventoId,
+    internacional,
+    missaoNome,
+    temVagas,
+  };
+
+  const handleLoginRequired = React.useCallback(() => {
+    setPendingAuthIntent(selectedMissionIntent);
+    const parent = navigation.getParent();
+    if (parent) {
+      parent.navigate('Auth' as never, { screen: 'Login' } as never);
+    }
+  }, [navigation, selectedMissionIntent, setPendingAuthIntent]);
 
   // MissaoVaga exposes capacidade and ocupacao; derive available slots inline.
   const totalVagas = vagas?.reduce((sum, v) => sum + Math.max(0, v.capacidade - v.ocupacao), 0) ?? 0;
@@ -54,7 +72,7 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
           {missaoNome && (
             <Text style={styles.cardTitle}>{missaoNome}</Text>
           )}
-          {!isLoading && (
+          {temVagas && !isLoading && (
             <Text style={styles.vagasText}>
               {totalVagas > 0
                 ? t('prontidao.entry.vagas_available', { count: totalVagas })
@@ -74,7 +92,25 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
         </View>
 
         <View style={styles.actions}>
-          {hasCandidatura ? (
+          {!temVagas ? (
+            <>
+              <Text style={styles.openCheckinInfo}>
+                {t('prontidao.entry.no_vagas_info')}
+              </Text>
+              <Button
+                label={isLoggedIn ? t('prontidao.entry.open_checkin_cta') : t('prontidao.identification.login_cta')}
+                onPress={() => {
+                  if (isLoggedIn) {
+                    navigation.navigate('Checkin');
+                    return;
+                  }
+                  handleLoginRequired();
+                }}
+                variant="primary"
+                fullWidth
+              />
+            </>
+          ) : hasCandidatura ? (
             <>
               <Button
                 label={t('prontidao.status.title')}
@@ -199,5 +235,11 @@ const styles = StyleSheet.create({
   actions: {
     gap: spacing.sm,
     paddingBottom: spacing.xl,
+  },
+  openCheckinInfo: {
+    color: colors.text.secondary,
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: 'center',
   },
 });

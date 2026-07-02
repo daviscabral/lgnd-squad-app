@@ -23,12 +23,16 @@ type ProntidaoNav = NativeStackNavigationProp<ProntidaoStackParamList, 'Prontida
 // Color thresholds for the slots badge
 const SLOTS_HIGH_THRESHOLD = 3;
 
-function vagasBadgeColor(vagas: number): string {
-  if (vagas === 0) {
+function vagasBadgeColor(missao: Missao): string {
+  if (!missao.tem_vagas) {
+    return colors.status.active;
+  }
+
+  if (missao.vagas_disponiveis === 0) {
     return colors.status.critical;
   }
 
-  if (vagas <= SLOTS_HIGH_THRESHOLD) {
+  if (missao.vagas_disponiveis <= SLOTS_HIGH_THRESHOLD) {
     return colors.status.standby;
   }
 
@@ -42,7 +46,13 @@ type MissaoCardProps = {
 
 function MissaoCard({ missao, onPress }: MissaoCardProps): React.JSX.Element {
   const { t } = useTranslation();
-  const badgeColor = vagasBadgeColor(missao.vagas_disponiveis);
+  const badgeColor = vagasBadgeColor(missao);
+
+  const slotLabel = !missao.tem_vagas
+    ? t('prontidao.missoes.open_checkin')
+    : missao.vagas_disponiveis === 0
+      ? t('prontidao.missoes.slots_full')
+      : `${missao.vagas_disponiveis} ${t('prontidao.missoes.slots_available')}`;
 
   return (
     <View style={styles.card}>
@@ -65,11 +75,7 @@ function MissaoCard({ missao, onPress }: MissaoCardProps): React.JSX.Element {
           )}
 
           <View style={[styles.vagasBadge, { backgroundColor: badgeColor }]}>
-            <Text style={styles.badgeText}>
-              {missao.vagas_disponiveis === 0
-                ? t('prontidao.missoes.slots_full')
-                : `${missao.vagas_disponiveis} ${t('prontidao.missoes.slots_available')}`}
-            </Text>
+            <Text style={styles.badgeText}>{slotLabel}</Text>
           </View>
         </View>
       </View>
@@ -94,6 +100,7 @@ export function ProntidaoMissoesScreen(): React.JSX.Element {
       eventoId: missao.id,
       internacional: missao.internacional,
       missaoNome: missao.nome,
+      temVagas: missao.tem_vagas,
     });
   };
 

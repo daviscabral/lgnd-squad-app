@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, ActivityIndicator } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useAuthStore } from '@/store/auth.store';
+import { useProntidaoIntentStore } from '@/store/prontidao-intent.store';
 import { AuthNavigator } from './AuthNavigator';
 import { AppNavigator } from './AppNavigator';
 import { ConfiguracoesScreen } from '@/screens/configuracoes/ConfiguracoesScreen';
@@ -12,14 +13,29 @@ import { ProntidaoNavigator } from './ProntidaoNavigator';
 import { colors } from '@/theme/colors';
 
 const Stack = createNativeStackNavigator();
+const navigationRef = createNavigationContainerRef<any>();
 
 export function RootNavigator() {
   const { i18n } = useTranslation();
   const { isAuthenticated, isLoading, restoreSession } = useAuthStore();
+  const pendingAuthIntent = useProntidaoIntentStore((state) => state.pendingAuthIntent);
+  const clearPendingAuthIntent = useProntidaoIntentStore((state) => state.clearPendingAuthIntent);
 
   useEffect(() => {
     restoreSession();
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !pendingAuthIntent || !navigationRef.isReady()) {
+      return;
+    }
+
+    (navigationRef as any).navigate('ProntidaoFlow', {
+      screen: 'MissaoEntry',
+      params: pendingAuthIntent,
+    });
+    clearPendingAuthIntent();
+  }, [clearPendingAuthIntent, isAuthenticated, pendingAuthIntent]);
 
   if (isLoading) {
     return (
@@ -31,6 +47,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer
+      ref={navigationRef}
       key={i18n.resolvedLanguage ?? i18n.language}
       theme={{
         dark: true,

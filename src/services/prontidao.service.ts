@@ -27,6 +27,8 @@ export interface Missao {
   end_cidade?: string;
   end_estado?: string;
   vagas_disponiveis: number;
+  // true when at least one slot row exists in missao_vagas; false means open check-in (no candidacy required)
+  tem_vagas: boolean;
 }
 
 export interface MissaoVaga {

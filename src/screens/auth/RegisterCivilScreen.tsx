@@ -25,6 +25,7 @@ import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/store/auth.store';
 import { Evento } from '@/store/evento.store';
 import { useNetworkStore } from '@/store/network.store';
+import { useProntidaoIntentStore } from '@/store/prontidao-intent.store';
 import { Button } from '@/components/ui/Button';
 import { EventSelector } from '@/components/ui/EventSelector';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
@@ -138,6 +139,7 @@ export function RegisterCivilScreen({ route }: Props) {
   const navigation = useNavigation<Nav>();
   const login = useAuthStore((s) => s.login);
   const isOffline = useNetworkStore((state) => state.isOffline);
+  const pendingAuthIntent = useProntidaoIntentStore((state) => state.pendingAuthIntent);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Evento | null>(null);
   const [legendarioDocumentMode, setLegendarioDocumentMode] = useState<LegendarioDocumentMode>('cpf');
@@ -178,10 +180,21 @@ export function RegisterCivilScreen({ route }: Props) {
 
   const eventos = eventosQuery.data ?? [];
   React.useEffect(() => {
-    if (!selectedEvent && eventos.length > 0) {
-      setSelectedEvent(eventos[0]);
+    if (eventos.length === 0 || selectedEvent) {
+      return;
     }
-  }, [eventos, selectedEvent]);
+
+    const pendingEvent = pendingAuthIntent
+      ? eventos.find((evento) => evento.id === pendingAuthIntent.eventoId)
+      : null;
+
+    if (pendingEvent) {
+      setSelectedEvent(pendingEvent);
+      return;
+    }
+
+    setSelectedEvent(eventos[0]);
+  }, [eventos, pendingAuthIntent, selectedEvent]);
 
   const title = tipoCivil === 'legendario' ? t('register_civil.title_legendario') : t('register_civil.title_nao_legendario');
 

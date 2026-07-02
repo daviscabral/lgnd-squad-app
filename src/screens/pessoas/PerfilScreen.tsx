@@ -662,29 +662,29 @@ export function PerfilScreen() {
         <Input label={t('profile.field_allergies')} value={form.alergias} onChangeText={(value) => handleChange('alergias', value)} />
         <Input label={t('profile.field_health_issues')} value={form.problemas_saude} onChangeText={(value) => handleChange('problemas_saude', value)} />
         <View style={styles.inlineRow}>
-          <Input label="Peso (kg)" value={form.peso} onChangeText={(value) => handleChange('peso', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
-          <Input label="Altura (m)" value={form.altura} onChangeText={(value) => handleChange('altura', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
+          <Input label={t('profile.field_weight')} value={form.peso} onChangeText={(value) => handleChange('peso', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
+          <Input label={t('profile.field_height')} value={form.altura} onChangeText={(value) => handleChange('altura', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
         </View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('comorbidades')} style={styles.checkboxRow}>
           <Text style={styles.checkboxIndicator}>{form.comorbidades ? '[x]' : '[ ]'}</Text>
-          <Text style={styles.checkboxText}>Comorbidades</Text>
+          <Text style={styles.checkboxText}>{t('profile.field_comorbidities')}</Text>
         </TouchableOpacity>
         {form.comorbidades && (
-          <Input label="Comorbidades - detalhes" value={form.comorbidades_detalhe} onChangeText={(value) => handleChange('comorbidades_detalhe', value)} />
+          <Input label={t('profile.field_comorbidities_detail')} value={form.comorbidades_detalhe} onChangeText={(value) => handleChange('comorbidades_detalhe', value)} />
         )}
         <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('cirurgias')} style={styles.checkboxRow}>
           <Text style={styles.checkboxIndicator}>{form.cirurgias ? '[x]' : '[ ]'}</Text>
-          <Text style={styles.checkboxText}>Cirurgias realizadas</Text>
+          <Text style={styles.checkboxText}>{t('profile.field_surgeries')}</Text>
         </TouchableOpacity>
         {form.cirurgias && (
-          <Input label="Cirurgias - detalhes" value={form.cirurgias_detalhe} onChangeText={(value) => handleChange('cirurgias_detalhe', value)} />
+          <Input label={t('profile.field_surgeries_detail')} value={form.cirurgias_detalhe} onChangeText={(value) => handleChange('cirurgias_detalhe', value)} />
         )}
         <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('medicacao_continua')} style={styles.checkboxRow}>
           <Text style={styles.checkboxIndicator}>{form.medicacao_continua ? '[x]' : '[ ]'}</Text>
-          <Text style={styles.checkboxText}>Medicação contínua</Text>
+          <Text style={styles.checkboxText}>{t('profile.field_continuous_medication')}</Text>
         </TouchableOpacity>
         {form.medicacao_continua && (
-          <Input label="Medicação - detalhes" value={form.medicacao_continua_detalhe} onChangeText={(value) => handleChange('medicacao_continua_detalhe', value)} />
+          <Input label={t('profile.field_continuous_medication_detail')} value={form.medicacao_continua_detalhe} onChangeText={(value) => handleChange('medicacao_continua_detalhe', value)} />
         )}
       </Card>
 

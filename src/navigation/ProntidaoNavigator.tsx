@@ -10,8 +10,8 @@ import { MissaoStatusScreen } from '@/screens/missao-humanitaria/MissaoStatusScr
 
 export type ProntidaoStackParamList = {
   ProntidaoMissoes: undefined;
-  // Entry point for a specific mission candidatura — eventoId comes from the mission list.
-  MissaoEntry: { eventoId: number; internacional?: boolean; missaoNome?: string };
+  // Entry point for a specific mission. temVagas=false means open check-in (no candidacy required).
+  MissaoEntry: { eventoId: number; internacional?: boolean; missaoNome?: string; temVagas?: boolean };
   MissaoIdentificacao: { eventoId?: number; internacional?: boolean } | undefined;
   MissaoForm: {
     step?: number;

@@ -367,7 +367,9 @@ export function LojaScreen() {
   }, [catalogoQuery.data?.config]);
 
   const produtos = catalogoQuery.data?.produtos ?? [];
-  const lojaConfig = catalogoQuery.data?.config ?? { enabled: true, disabled_reason: '' };
+  // Safe default: treat store as disabled when status is unknown (no data, error, or missing config).
+  // This prevents the checkout form from appearing while a background refetch is in progress.
+  const lojaConfig = catalogoQuery.data?.config ?? { enabled: false, disabled_reason: '' };
   const isLojaEnabled = lojaConfig.enabled;
   const lojaDisabledReason = lojaConfig.disabled_reason?.trim() || '';
   const showOfflineStoreNotice = isOffline;
@@ -375,8 +377,6 @@ export function LojaScreen() {
   const showStoreUnavailableNotice = showOfflineStoreNotice || showStoreDisabledNotice;
   const storeNoticeTitle = showOfflineStoreNotice ? t('shop.offline.title') : t('shop.disabled.title');
   const storeNoticeMessage = showOfflineStoreNotice ? t('shop.offline.message') : t('shop.disabled.message');
-  const storeNoticeDetailLabel = showOfflineStoreNotice ? t('shop.offline.reason_label') : t('shop.disabled.reason_label');
-  const storeNoticeDetailText = showOfflineStoreNotice ? t('shop.offline.reason_text') : lojaDisabledReason;
   const produtosAgrupados = groupProdutos(produtos);
   const meusPedidos = meusPedidosQuery.data ?? catalogoQuery.data?.meus_pedidos ?? [];
   const adminPedidos = adminPedidosQuery.data?.pedidos ?? [];
@@ -541,25 +541,23 @@ export function LojaScreen() {
 
         {activeTab === 'catalogo' && (
           <>
-            {catalogoQuery.isLoading ? (
+            {(catalogoQuery.isLoading || catalogoQuery.isFetching) ? (
               <Card><Text style={styles.muted}>Carregando catálogo...</Text></Card>
             ) : showStoreUnavailableNotice ? (
               <Card style={styles.storeDisabledCard}>
-                <View style={styles.storeDisabledHeader}>
-                  <MaterialCommunityIcons
-                    name={showOfflineStoreNotice ? 'alert-circle-outline' : 'store-off-outline'}
-                    size={28}
-                    color={colors.brand.accent}
-                  />
-                  <Text style={styles.storeDisabledTitle}>{storeNoticeTitle}</Text>
-                </View>
-                <Text style={styles.storeDisabledText}>{storeNoticeMessage}</Text>
-                {storeNoticeDetailText ? (
-                  <View style={styles.storeDisabledReasonBox}>
-                    <Text style={styles.storeDisabledReasonLabel}>{storeNoticeDetailLabel}</Text>
-                    <Text style={styles.storeDisabledReasonText}>{storeNoticeDetailText}</Text>
-                  </View>
-                ) : null}
+                {showOfflineStoreNotice ? (
+                  <>
+                    <View style={styles.storeDisabledHeader}>
+                      <MaterialCommunityIcons name="alert-circle-outline" size={28} color={colors.brand.accent} />
+                      <Text style={styles.storeDisabledTitle}>{storeNoticeTitle}</Text>
+                    </View>
+                    <Text style={styles.storeDisabledText}>{storeNoticeMessage}</Text>
+                  </>
+                ) : (
+                  <Text style={styles.storeDisabledReasonText}>
+                    {lojaDisabledReason || storeNoticeMessage}
+                  </Text>
+                )}
                 {canStockAdmin && !showOfflineStoreNotice ? (
                   <Text style={styles.helperText}>
                     A configuração pode ser alterada na aba Estoque, em "Status da loja no app".
