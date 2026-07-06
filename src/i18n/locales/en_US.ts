@@ -1,5 +1,7 @@
 const en_US = {
   // ── Common ──────────────────────────────────────────────────────────────
+  'common.apply': 'Apply',
+  'common.clear': 'Clear',
   'common.cancel': 'Cancel',
   'common.confirm': 'Confirm',
   'common.close': 'Close',
@@ -140,6 +142,7 @@ const en_US = {
   'home.basic_btn': 'Open registration',
   'home.address_ok': 'Address ready for logistics and operations.',
   'home.address_pending': 'Still missing ZIP, street, number, neighborhood, city or state.',
+  'home.address_pending_foreign': 'City is still missing for operational use.',
   'home.address_btn': 'Complete address',
   'home.health_ok': 'Emergency contact is available.',
   'home.health_pending': 'Add name, phone and relationship of emergency contact.',
@@ -178,6 +181,7 @@ const en_US = {
   'profile.field_legendary_number': 'Legendary number',
   'profile.field_squad_number': 'Squad number',
   'profile.field_zip': 'ZIP code',
+  'profile.field_postal_code': 'Postal code',
   'profile.zip_loading': 'Looking up address by ZIP...',
   'profile.field_street': 'Street',
   'profile.field_number': 'Number',

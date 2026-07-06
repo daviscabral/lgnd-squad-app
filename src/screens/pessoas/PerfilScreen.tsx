@@ -23,8 +23,10 @@ import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { api } from '@/services/api';
 import { meService } from '@/services/me.service';
 import { changeLocale } from '@/i18n';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { DatePickerField } from '@/components/ui/DatePickerField';
 import { Input } from '@/components/ui/Input';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
@@ -201,8 +203,16 @@ export function PerfilScreen() {
     setForm(buildFormState(participant));
   }, [participant]);
 
+  const isForeign = useMemo(() => {
+    const pais = (form?.end_pais ?? '').trim().toLowerCase();
+    return pais !== '' && !['brasil', 'br', 'brazil'].includes(pais);
+  }, [form?.end_pais]);
+
   useEffect(() => {
-    if (!form) return;
+    if (!form || isForeign) {
+      setCepLoading(false);
+      return;
+    }
 
     const cep = form.end_cep.replace(/\D+/g, '');
     if (cep.length !== 8) {
@@ -252,7 +262,7 @@ export function PerfilScreen() {
     return () => {
       cancelled = true;
     };
-  }, [form?.end_cep]);
+  }, [form?.end_cep, isForeign]);
 
   const isLegendario = (participant?.tipo_pessoa ?? participant?.role) === 'legendario';
   const shouldRequireCpf = useMemo(
@@ -600,14 +610,20 @@ export function PerfilScreen() {
         <Input label={t('profile.field_name')} value={form.nome} onChangeText={(value) => handleChange('nome', value)} />
         <Input label={t('profile.field_email')} value={form.email} onChangeText={(value) => handleChange('email', value)} autoCapitalize="none" keyboardType="email-address" />
         <View style={styles.inlineRow}>
-          <TouchableOpacity activeOpacity={0.8} onPress={() => handleSelectPhoneCountry('telefone_country', 'telefone_dial_code', 'telefone')} style={[styles.selectField, styles.phoneCountryField]}>
+          <View style={[styles.selectContainer, styles.phoneCountryField]}>
             <Text style={styles.selectLabel}>{t('profile.field_country')}</Text>
-            <Text style={styles.selectValue}>{PHONE_COUNTRIES.find((item) => item.code === form.telefone_country)?.label ?? form.telefone_country}</Text>
-          </TouchableOpacity>
+            <TouchableOpacity activeOpacity={0.8} onPress={() => handleSelectPhoneCountry('telefone_country', 'telefone_dial_code', 'telefone')} style={styles.selectField}>
+              <Text style={styles.selectValue}>{PHONE_COUNTRIES.find((item) => item.code === form.telefone_country)?.label ?? form.telefone_country}</Text>
+            </TouchableOpacity>
+          </View>
           <Input label="DDI" value={form.telefone_dial_code} onChangeText={(value) => handleChange('telefone_dial_code', value.replace(/\D+/g, ''))} containerStyle={styles.phoneDialField} keyboardType="number-pad" />
         </View>
         <Input label={t('profile.field_phone')} value={form.telefone} onChangeText={(value) => handleChange('telefone', value)} keyboardType="phone-pad" />
-        <Input label={t('profile.field_birthdate')} value={form.data_nascimento} onChangeText={(value) => handleChange('data_nascimento', value)} placeholder="AAAA-MM-DD" />
+        <DatePickerField
+          label={t('profile.field_birthdate')}
+          value={form.data_nascimento}
+          onChange={(value) => handleChange('data_nascimento', value)}
+        />
         <Input label={t('profile.field_profession')} value={form.profissao} onChangeText={(value) => handleChange('profissao', value)} />
         {isLegendario && (
           <>
@@ -615,12 +631,14 @@ export function PerfilScreen() {
               <Input label={t('profile.field_cpf')} value={form.cpf} onChangeText={(value) => handleChange('cpf', value)} keyboardType="number-pad" />
             ) : (
               <>
-                <TouchableOpacity activeOpacity={0.8} onPress={handleSelectDocumentType} style={styles.selectField}>
+                <View style={styles.selectContainer}>
                   <Text style={styles.selectLabel}>{t('profile.field_document_type')}</Text>
-                  <Text style={[styles.selectValue, !form.documento_tipo && styles.selectPlaceholder]}>
-                    {form.documento_tipo || t('profile.document_type_placeholder')}
-                  </Text>
-                </TouchableOpacity>
+                  <TouchableOpacity activeOpacity={0.8} onPress={handleSelectDocumentType} style={styles.selectField}>
+                    <Text style={[styles.selectValue, !form.documento_tipo && styles.selectPlaceholder]}>
+                      {form.documento_tipo || t('profile.document_type_placeholder')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 <Input label={t('profile.field_document_number')} value={form.documento_numero} onChangeText={(value) => handleChange('documento_numero', value)} />
               </>
             )}
@@ -632,29 +650,40 @@ export function PerfilScreen() {
 
       <Card style={styles.infoCard}>
         <Text style={styles.sectionLabel}>{t('profile.section_address')}</Text>
-        <Input label={t('profile.field_zip')} value={form.end_cep} onChangeText={(value) => handleChange('end_cep', value)} keyboardType="number-pad" />
-        {cepLoading && <Text style={styles.helperText}>{t('profile.zip_loading')}</Text>}
+        <Input
+          label={isForeign ? t('profile.field_postal_code') : t('profile.field_zip')}
+          value={form.end_cep}
+          onChangeText={(value) => handleChange('end_cep', value)}
+          keyboardType={isForeign ? 'default' : 'number-pad'}
+        />
+        {!isForeign && cepLoading && <Text style={styles.helperText}>{t('profile.zip_loading')}</Text>}
+        <Input label={t('profile.field_country')} value={form.end_pais} onChangeText={(value) => handleChange('end_pais', value)} />
         <Input label={t('profile.field_street')} value={form.end_rua} onChangeText={(value) => handleChange('end_rua', value)} />
         <View style={styles.inlineRow}>
           <Input label={t('profile.field_number')} value={form.end_numero} onChangeText={(value) => handleChange('end_numero', value)} containerStyle={styles.inlineField} />
           <Input label={t('profile.field_complement')} value={form.end_complemento} onChangeText={(value) => handleChange('end_complemento', value)} containerStyle={styles.inlineField} />
         </View>
-        <Input label={t('profile.field_neighborhood')} value={form.end_bairro} onChangeText={(value) => handleChange('end_bairro', value)} />
+        {!isForeign && (
+          <Input label={t('profile.field_neighborhood')} value={form.end_bairro} onChangeText={(value) => handleChange('end_bairro', value)} />
+        )}
         <View style={styles.inlineRow}>
           <Input label={t('profile.field_city')} value={form.end_cidade} onChangeText={(value) => handleChange('end_cidade', value)} containerStyle={styles.inlineField} />
-          <Input label={t('profile.field_state')} value={form.end_estado} onChangeText={(value) => handleChange('end_estado', value)} containerStyle={styles.inlineFieldSmall} autoCapitalize="characters" />
+          {!isForeign && (
+            <Input label={t('profile.field_state')} value={form.end_estado} onChangeText={(value) => handleChange('end_estado', value)} containerStyle={styles.inlineFieldSmall} autoCapitalize="characters" />
+          )}
         </View>
-        <Input label={t('profile.field_country')} value={form.end_pais} onChangeText={(value) => handleChange('end_pais', value)} />
       </Card>
 
       <Card style={styles.infoCard}>
         <Text style={styles.sectionLabel}>{t('profile.section_health')}</Text>
         <Input label={t('profile.field_emergency_contact')} value={form.contato_emerg_nome} onChangeText={(value) => handleChange('contato_emerg_nome', value)} />
         <View style={styles.inlineRow}>
-          <TouchableOpacity activeOpacity={0.8} onPress={() => handleSelectPhoneCountry('contato_emerg_tel_country', 'contato_emerg_tel_dial_code', 'contato_emerg_tel')} style={[styles.selectField, styles.phoneCountryField]}>
+          <View style={[styles.selectContainer, styles.phoneCountryField]}>
             <Text style={styles.selectLabel}>{t('profile.field_country')}</Text>
-            <Text style={styles.selectValue}>{PHONE_COUNTRIES.find((item) => item.code === form.contato_emerg_tel_country)?.label ?? form.contato_emerg_tel_country}</Text>
-          </TouchableOpacity>
+            <TouchableOpacity activeOpacity={0.8} onPress={() => handleSelectPhoneCountry('contato_emerg_tel_country', 'contato_emerg_tel_dial_code', 'contato_emerg_tel')} style={styles.selectField}>
+              <Text style={styles.selectValue}>{PHONE_COUNTRIES.find((item) => item.code === form.contato_emerg_tel_country)?.label ?? form.contato_emerg_tel_country}</Text>
+            </TouchableOpacity>
+          </View>
           <Input label="DDI" value={form.contato_emerg_tel_dial_code} onChangeText={(value) => handleChange('contato_emerg_tel_dial_code', value.replace(/\D+/g, ''))} containerStyle={styles.phoneDialField} keyboardType="number-pad" />
         </View>
         <Input label={t('profile.field_emergency_phone')} value={form.contato_emerg_tel} onChangeText={(value) => handleChange('contato_emerg_tel', value)} keyboardType="phone-pad" />
@@ -666,21 +695,33 @@ export function PerfilScreen() {
           <Input label={t('profile.field_height')} value={form.altura} onChangeText={(value) => handleChange('altura', value)} containerStyle={styles.inlineField} keyboardType="decimal-pad" />
         </View>
         <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('comorbidades')} style={styles.checkboxRow}>
-          <Text style={styles.checkboxIndicator}>{form.comorbidades ? '[x]' : '[ ]'}</Text>
+          <MaterialCommunityIcons
+            name={form.comorbidades ? 'check-circle' : 'circle-outline'}
+            size={22}
+            color={form.comorbidades ? colors.brand.primary : colors.text.muted}
+          />
           <Text style={styles.checkboxText}>{t('profile.field_comorbidities')}</Text>
         </TouchableOpacity>
         {form.comorbidades && (
           <Input label={t('profile.field_comorbidities_detail')} value={form.comorbidades_detalhe} onChangeText={(value) => handleChange('comorbidades_detalhe', value)} />
         )}
         <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('cirurgias')} style={styles.checkboxRow}>
-          <Text style={styles.checkboxIndicator}>{form.cirurgias ? '[x]' : '[ ]'}</Text>
+          <MaterialCommunityIcons
+            name={form.cirurgias ? 'check-circle' : 'circle-outline'}
+            size={22}
+            color={form.cirurgias ? colors.brand.primary : colors.text.muted}
+          />
           <Text style={styles.checkboxText}>{t('profile.field_surgeries')}</Text>
         </TouchableOpacity>
         {form.cirurgias && (
           <Input label={t('profile.field_surgeries_detail')} value={form.cirurgias_detalhe} onChangeText={(value) => handleChange('cirurgias_detalhe', value)} />
         )}
         <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggle('medicacao_continua')} style={styles.checkboxRow}>
-          <Text style={styles.checkboxIndicator}>{form.medicacao_continua ? '[x]' : '[ ]'}</Text>
+          <MaterialCommunityIcons
+            name={form.medicacao_continua ? 'check-circle' : 'circle-outline'}
+            size={22}
+            color={form.medicacao_continua ? colors.brand.primary : colors.text.muted}
+          />
           <Text style={styles.checkboxText}>{t('profile.field_continuous_medication')}</Text>
         </TouchableOpacity>
         {form.medicacao_continua && (
@@ -839,23 +880,30 @@ const styles = StyleSheet.create({
   roleBadgeText: { fontSize: 11, fontWeight: '700', color: colors.brand.primary, letterSpacing: 1 },
 
   infoCard: { gap: spacing.sm },
+  selectContainer: {
+    gap: spacing.xs,
+  },
   selectField: {
-    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
     backgroundColor: colors.background.surface,
+    minHeight: 52,
   },
   selectLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: colors.text.secondary,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   selectValue: {
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text.primary,
+    flex: 1,
   },
   selectPlaceholder: {
     color: colors.text.secondary,
@@ -894,10 +942,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.xs,
-  },
-  checkboxIndicator: {
-    fontSize: 18,
-    color: colors.brand.primary,
   },
   checkboxText: {
     fontSize: 15,

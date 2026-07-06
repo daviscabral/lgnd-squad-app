@@ -118,18 +118,24 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
     documentoTipo: participant.documento_tipo,
     pais: participant.end_pais,
   });
+  const isForeign = (() => {
+    const pais = (participant.end_pais ?? '').trim().toLowerCase();
+    return pais !== '' && !['brasil', 'br', 'brazil'].includes(pais);
+  })();
   const accountOk = filled(participant.nome)
     && filled(participant.email)
     && filled(participant.telefone)
     && (!isLegendario || ((shouldRequireCpf ? filled(participant.cpf) : filled(participant.documento_numero)) && filled(participant.numero_legendario)));
-  const addressOk = [
-    participant.end_cep,
-    participant.end_rua,
-    participant.end_numero,
-    participant.end_bairro,
-    participant.end_cidade,
-    participant.end_estado,
-  ].every(filled);
+  const addressOk = isForeign
+    ? filled(participant.end_cidade)
+    : [
+        participant.end_cep,
+        participant.end_rua,
+        participant.end_numero,
+        participant.end_bairro,
+        participant.end_cidade,
+        participant.end_estado,
+      ].every(filled);
   const healthOk = [
     participant.contato_emerg_nome,
     participant.contato_emerg_tel,
@@ -156,7 +162,7 @@ function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
       key: 'address',
       titleKey: 'home.card_address',
       tone: addressOk ? 'complete' : 'pending',
-      summaryKey: addressOk ? 'home.address_ok' : 'home.address_pending',
+      summaryKey: addressOk ? 'home.address_ok' : (isForeign ? 'home.address_pending_foreign' : 'home.address_pending'),
       buttonLabelKey: addressOk ? undefined : 'home.address_btn',
     },
     {

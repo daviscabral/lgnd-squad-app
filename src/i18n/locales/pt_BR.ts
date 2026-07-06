@@ -1,5 +1,7 @@
 const pt_BR = {
   // ── Common ──────────────────────────────────────────────────────────────
+  'common.apply': 'Aplicar',
+  'common.clear': 'Limpar',
   'common.cancel': 'Cancelar',
   'common.confirm': 'Confirmar',
   'common.close': 'Fechar',
@@ -140,6 +142,7 @@ const pt_BR = {
   'home.basic_btn': 'Abrir cadastro',
   'home.address_ok': 'Endereço pronto para uso logístico e operacional.',
   'home.address_pending': 'Ainda faltam CEP, rua, número, bairro, cidade ou UF.',
+  'home.address_pending_foreign': 'Ainda falta informar a cidade para uso operacional.',
   'home.address_btn': 'Completar endereço',
   'home.health_ok': 'Contato de emergência já está disponível.',
   'home.health_pending': 'Inclua nome, telefone e parentesco do contato de emergência.',
@@ -178,6 +181,7 @@ const pt_BR = {
   'profile.field_legendary_number': 'Número legendário',
   'profile.field_squad_number': 'Número do squad',
   'profile.field_zip': 'CEP',
+  'profile.field_postal_code': 'Código postal',
   'profile.zip_loading': 'Buscando endereço pelo CEP...',
   'profile.field_street': 'Rua',
   'profile.field_number': 'Número',

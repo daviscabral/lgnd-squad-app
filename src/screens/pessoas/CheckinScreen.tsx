@@ -165,7 +165,9 @@ export function CheckinScreen() {
 
       // FIRE events: server skips location validation for participante in the 24h window
       // and for servidor always — so client-side GPS errors must not block them.
-      const skipClientLocationErrors = isAdmin || isFire;
+      // Events with no city configured have no GPS constraint to enforce either.
+      const eventHasNoLocation = !eventoAtivo?.end_cidade;
+      const skipClientLocationErrors = isAdmin || isFire || eventHasNoLocation;
 
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();

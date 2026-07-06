@@ -10,9 +10,10 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { parseApiDate, isoDateFromDate, formatDate } from '@/utils/date';
+import { parseApiDate, isoDateFromDate } from '@/utils/date';
 
 interface DatePickerFieldProps {
   label: string;
@@ -25,8 +26,10 @@ export function DatePickerField({
   label,
   value,
   onChange,
-  placeholder = 'Selecionar data',
+  placeholder,
 }: DatePickerFieldProps): React.JSX.Element {
+  const { t, i18n } = useTranslation();
+  const pickerLocale = i18n.language.replace('_', '-');
   const [visible, setVisible] = useState(false);
   const [draft, setDraft] = useState<Date>(new Date());
 
@@ -60,7 +63,11 @@ export function DatePickerField({
     onChange('');
   };
 
-  const displayLabel = value ? formatDate(value) : '';
+  const parsed = value ? parseApiDate(value) : null;
+  const displayLabel = parsed
+    ? parsed.toLocaleDateString(pickerLocale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '';
+  const resolvedPlaceholder = placeholder ?? t('common.select_date', 'Selecionar data');
 
   return (
     <View style={styles.group}>
@@ -68,7 +75,7 @@ export function DatePickerField({
 
       <TouchableOpacity style={styles.field} onPress={openPicker} activeOpacity={0.7}>
         <Text style={[styles.fieldText, !displayLabel && styles.fieldPlaceholder]}>
-          {displayLabel || placeholder}
+          {displayLabel || resolvedPlaceholder}
         </Text>
         <MaterialCommunityIcons
           name="calendar-outline"
@@ -99,6 +106,7 @@ export function DatePickerField({
               mode="date"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
               themeVariant="dark"
+              locale={pickerLocale}
               onChange={handleChange}
               style={styles.picker}
             />
@@ -106,17 +114,17 @@ export function DatePickerField({
             {Platform.OS === 'ios' && (
               <View style={styles.actions}>
                 <TouchableOpacity onPress={applyDraft} style={styles.action}>
-                  <Text style={styles.actionText}>Aplicar</Text>
+                  <Text style={styles.actionText}>{t('common.apply')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={clearValue} style={styles.action}>
-                  <Text style={styles.actionText}>Limpar</Text>
+                  <Text style={styles.actionText}>{t('common.clear')}</Text>
                 </TouchableOpacity>
               </View>
             )}
 
             {Platform.OS !== 'ios' && (
               <TouchableOpacity onPress={clearValue} style={[styles.actions, { justifyContent: 'center' }]}>
-                <Text style={styles.actionText}>Limpar</Text>
+                <Text style={styles.actionText}>{t('common.clear')}</Text>
               </TouchableOpacity>
             )}
           </Pressable>

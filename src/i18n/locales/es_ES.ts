@@ -1,5 +1,7 @@
 const es_ES = {
   // ── Common ──────────────────────────────────────────────────────────────
+  'common.apply': 'Aplicar',
+  'common.clear': 'Limpiar',
   'common.cancel': 'Cancelar',
   'common.confirm': 'Confirmar',
   'common.close': 'Cerrar',
@@ -140,6 +142,7 @@ const es_ES = {
   'home.basic_btn': 'Abrir registro',
   'home.address_ok': 'Dirección lista para uso logístico y operativo.',
   'home.address_pending': 'Faltan código postal, calle, número, barrio, ciudad o estado.',
+  'home.address_pending_foreign': 'Falta informar la ciudad para uso operativo.',
   'home.address_btn': 'Completar dirección',
   'home.health_ok': 'Contacto de emergencia disponible.',
   'home.health_pending': 'Añade nombre, teléfono y parentesco del contacto de emergencia.',
@@ -178,6 +181,7 @@ const es_ES = {
   'profile.field_legendary_number': 'Número legendario',
   'profile.field_squad_number': 'Número de squad',
   'profile.field_zip': 'Código postal',
+  'profile.field_postal_code': 'Código postal',
   'profile.zip_loading': 'Buscando dirección por código postal...',
   'profile.field_street': 'Calle',
   'profile.field_number': 'Número',

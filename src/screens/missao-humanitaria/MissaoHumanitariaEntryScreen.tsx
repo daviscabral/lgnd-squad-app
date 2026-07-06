@@ -8,6 +8,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/auth.store';
+import { useEventoStore } from '@/store/evento.store';
 import { useProntidaoIntentStore } from '@/store/prontidao-intent.store';
 import { useMinhaCandidatura, useMissaoVagas } from '@/hooks/useProntidao';
 import { type ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
@@ -28,6 +29,8 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
   const { t } = useTranslation();
   const { user } = useAuthStore();
   const setPendingAuthIntent = useProntidaoIntentStore((state) => state.setPendingAuthIntent);
+  const eventosDisponiveis = useEventoStore((state) => state.eventosDisponiveis);
+  const setEventoAtivo = useEventoStore((state) => state.setEventoAtivo);
   const isLoggedIn = !!user;
 
   const eventoId     = route.params?.eventoId ?? VENEZUELA_EVENTO_ID;
@@ -55,6 +58,20 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
       parent.navigate('Auth' as never, { screen: 'Login' } as never);
     }
   }, [navigation, selectedMissionIntent, setPendingAuthIntent]);
+
+  const handleOpenCheckin = React.useCallback(async () => {
+    const targetEvento = eventosDisponiveis.find((e) => e.id === eventoId);
+
+    if (targetEvento) {
+      try {
+        await setEventoAtivo(targetEvento);
+      } catch {
+        // SecureStore failure is non-fatal — proceed to Checkin with current active event
+      }
+    }
+
+    navigation.navigate('Checkin');
+  }, [eventoId, eventosDisponiveis, navigation, setEventoAtivo]);
 
   // MissaoVaga exposes capacidade and ocupacao; derive available slots inline.
   const totalVagas = vagas?.reduce((sum, v) => sum + Math.max(0, v.capacidade - v.ocupacao), 0) ?? 0;
@@ -101,7 +118,7 @@ export function MissaoHumanitariaEntryScreen(): React.JSX.Element {
                 label={isLoggedIn ? t('prontidao.entry.open_checkin_cta') : t('prontidao.identification.login_cta')}
                 onPress={() => {
                   if (isLoggedIn) {
-                    navigation.navigate('Checkin');
+                    void handleOpenCheckin();
                     return;
                   }
                   handleLoginRequired();
