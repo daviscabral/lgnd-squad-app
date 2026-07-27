@@ -25,6 +25,7 @@ import { spacing } from '@/theme/spacing';
 import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/store/auth.store';
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
+import { useMissoes } from '@/hooks/useProntidao';
 
 const squadLogo = require('../../../assets/logo.png');
 
@@ -73,6 +74,11 @@ export function LoginScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const login = useAuthStore((s) => s.login);
+
+  // Same source of truth as the public missions listing (GET /public/prontidao/missoes),
+  // so the login CTA and the listing never disagree about mission availability.
+  const { data: missoes } = useMissoes();
+  const hasMissoesAtivas = (missoes?.length ?? 0) > 0;
 
   const schema = makeSchema(t);
 
@@ -182,14 +188,16 @@ export function LoginScreen() {
             </View>
           </View>
 
-          <TouchableOpacity
-            style={styles.prontidaoCta}
-            onPress={() => navigation.navigate('ProntidaoFlow' as any)}
-            activeOpacity={0.75}
-          >
-            <Text style={styles.prontidaoLabel}>{t('prontidao.login_cta.label')}</Text>
-            <Text style={styles.prontidaoSubtitle}>{t('prontidao.login_cta.subtitle')}</Text>
-          </TouchableOpacity>
+          {hasMissoesAtivas && (
+            <TouchableOpacity
+              style={styles.prontidaoCta}
+              onPress={() => navigation.navigate('ProntidaoFlow' as any)}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.prontidaoLabel}>{t('prontidao.login_cta.label')}</Text>
+              <Text style={styles.prontidaoSubtitle}>{t('prontidao.login_cta.subtitle')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
