@@ -367,16 +367,30 @@ export function LojaScreen() {
   }, [catalogoQuery.data?.config]);
 
   const produtos = catalogoQuery.data?.produtos ?? [];
-  // Safe default: treat store as disabled when status is unknown (no data, error, or missing config).
-  // This prevents the checkout form from appearing while a background refetch is in progress.
-  const lojaConfig = catalogoQuery.data?.config ?? { enabled: false, disabled_reason: '' };
-  const isLojaEnabled = lojaConfig.enabled;
-  const lojaDisabledReason = lojaConfig.disabled_reason?.trim() || '';
+  // "Store disabled" must only be shown when the API explicitly reports
+  // config.enabled === false. Treating any missing-data state (including a
+  // 401/403/5xx from a permission or server bug) as "disabled" masks real
+  // errors as if they were an intentional store-disabled state — that
+  // masking is what hid the JWT roles-fallback bug behind a misleading
+  // "loja desabilitada" message.
+  const hasCatalogoData = catalogoQuery.data !== undefined;
+  const lojaConfig = catalogoQuery.data?.config ?? null;
+  const isLojaEnabled = lojaConfig?.enabled ?? true;
+  const lojaDisabledReason = lojaConfig?.disabled_reason?.trim() || '';
   const showOfflineStoreNotice = isOffline;
-  const showStoreDisabledNotice = !isLojaEnabled;
-  const showStoreUnavailableNotice = showOfflineStoreNotice || showStoreDisabledNotice;
-  const storeNoticeTitle = showOfflineStoreNotice ? t('shop.offline.title') : t('shop.disabled.title');
-  const storeNoticeMessage = showOfflineStoreNotice ? t('shop.offline.message') : t('shop.disabled.message');
+  const showStoreDisabledNotice = !showOfflineStoreNotice && hasCatalogoData && !isLojaEnabled;
+  const showStoreErrorNotice = !showOfflineStoreNotice && !showStoreDisabledNotice && catalogoQuery.isError;
+  const showStoreUnavailableNotice = showOfflineStoreNotice || showStoreDisabledNotice || showStoreErrorNotice;
+  const storeNoticeTitle = showOfflineStoreNotice
+    ? t('shop.offline.title')
+    : showStoreErrorNotice
+      ? t('shop.error.title')
+      : t('shop.disabled.title');
+  const storeNoticeMessage = showOfflineStoreNotice
+    ? t('shop.offline.message')
+    : showStoreErrorNotice
+      ? t('shop.error.message')
+      : t('shop.disabled.message');
   const produtosAgrupados = groupProdutos(produtos);
   const meusPedidos = meusPedidosQuery.data ?? catalogoQuery.data?.meus_pedidos ?? [];
   const adminPedidos = adminPedidosQuery.data?.pedidos ?? [];
@@ -545,20 +559,28 @@ export function LojaScreen() {
               <Card><Text style={styles.muted}>Carregando catálogo...</Text></Card>
             ) : showStoreUnavailableNotice ? (
               <Card style={styles.storeDisabledCard}>
-                {showOfflineStoreNotice ? (
+                {showOfflineStoreNotice || showStoreErrorNotice ? (
                   <>
                     <View style={styles.storeDisabledHeader}>
                       <MaterialCommunityIcons name="alert-circle-outline" size={28} color={colors.brand.accent} />
                       <Text style={styles.storeDisabledTitle}>{storeNoticeTitle}</Text>
                     </View>
                     <Text style={styles.storeDisabledText}>{storeNoticeMessage}</Text>
+                    {showStoreErrorNotice ? (
+                      <Button
+                        label={t('shop.error.retry')}
+                        variant="secondary"
+                        loading={catalogoQuery.isFetching}
+                        onPress={() => catalogoQuery.refetch()}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <Text style={styles.storeDisabledReasonText}>
                     {lojaDisabledReason || storeNoticeMessage}
                   </Text>
                 )}
-                {canStockAdmin && !showOfflineStoreNotice ? (
+                {canStockAdmin && showStoreDisabledNotice ? (
                   <Text style={styles.helperText}>
                     A configuração pode ser alterada na aba Estoque, em "Status da loja no app".
                   </Text>

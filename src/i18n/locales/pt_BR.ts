@@ -340,6 +340,9 @@ const pt_BR = {
   'shop.offline.message': 'Sem internet no momento, não é possível carregar a loja nem registrar pedidos.',
   'shop.offline.reason_label': 'Motivo',
   'shop.offline.reason_text': 'Conecte-se à internet para visualizar os produtos e continuar a compra.',
+  'shop.error.title': 'Não foi possível carregar a loja',
+  'shop.error.message': 'Ocorreu um erro ao carregar o catálogo. Isso pode ser um problema temporário de permissão ou conexão com o servidor — não significa que a loja está desabilitada.',
+  'shop.error.retry': 'Tentar novamente',
 
   // ── Navigation tabs ──────────────────────────────────────────────────────
   'nav.credential': 'Credencial',

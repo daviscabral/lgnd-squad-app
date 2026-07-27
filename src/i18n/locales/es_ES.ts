@@ -340,6 +340,9 @@ const es_ES = {
   'shop.offline.message': 'Sin internet no es posible cargar la tienda ni enviar pedidos.',
   'shop.offline.reason_label': 'Motivo',
   'shop.offline.reason_text': 'Vuelve a conectarte a internet para ver los productos y continuar la compra.',
+  'shop.error.title': 'No se pudo cargar la tienda',
+  'shop.error.message': 'Ocurrió un error al cargar el catálogo. Puede ser un problema temporal de permisos o de conexión con el servidor — no significa que la tienda esté deshabilitada.',
+  'shop.error.retry': 'Intentar de nuevo',
 
   // ── Navigation tabs ──────────────────────────────────────────────────────
   'nav.credential': 'Credencial',

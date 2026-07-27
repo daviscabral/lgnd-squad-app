@@ -340,6 +340,9 @@ const en_US = {
   'shop.offline.message': 'Without internet, the shop cannot be loaded and orders cannot be submitted.',
   'shop.offline.reason_label': 'Reason',
   'shop.offline.reason_text': 'Reconnect to the internet to view products and continue the purchase.',
+  'shop.error.title': 'Could not load the shop',
+  'shop.error.message': 'An error occurred while loading the catalog. This may be a temporary permission or server connection issue — it does not mean the shop is disabled.',
+  'shop.error.retry': 'Try again',
 
   // ── Navigation tabs ──────────────────────────────────────────────────────
   'nav.credential': 'Credential',
