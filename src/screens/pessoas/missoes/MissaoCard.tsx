@@ -78,7 +78,11 @@ export function MissaoCard({
   );
   const markingWillCloseMission = !concluida && (isQualquer || !hasOtherPendingMembers);
   const metaIcon = isIndividual ? 'account' : 'account-group';
-  const metaLabel = isIndividual ? t('missoes.card.meta_for_you') : missao.equipe_nome;
+  const metaLabel = isIndividual
+    ? t('missoes.card.meta_for_you')
+    : isQualquer
+      ? [missao.equipe_nome, t('missoes.card.tipo_qualquer_inline')].filter(Boolean).join(' · ')
+      : missao.equipe_nome;
 
   const handleToggle = () => {
     if (markingWillCloseMission) {
@@ -103,6 +107,18 @@ export function MissaoCard({
   // Show "Assumir" when QUALQUER + ATIVA + user hasn't assumed yet.
   // Pool tasks use the new "autoatribuir-se" CTA instead, never this one.
   const podeAssumir = !missao.publico_pool && isQualquer && missao.status === 'ATIVA';
+
+  // Desistir for a legacy (non-pool) QUALQUER task already assumed by me.
+  // Safe to reuse the pool's /desistir endpoint here: by the time a QUALQUER
+  // task reaches "em andamento", /assumir already upserted the
+  // missao_usuario_status row, so this doesn't hit the update-only
+  // endpoints' missing-row gap that legacy tasks never touched would.
+  const podeDesistirLegado = !missao.publico_pool
+    && isQualquer
+    && euSouExecutor
+    && emAndamento
+    && !!missao.pode_desistir
+    && !!onDesistir;
 
   // Accent color
   const accentStyle = vencida
@@ -136,9 +152,9 @@ export function MissaoCard({
   } else if (missaoEncerrada && !concluida) {
     helperText = t('missoes.card.helper_closed_by_coordination');
   } else if (isIndividual) {
-    helperText = concluida
-      ? ''
-      : t('missoes.card.helper_tap_to_complete');
+    // No "tap to complete" instruction here anymore — the Concluir/Desfazer
+    // button below is now the only affordance, so it's self-explanatory.
+    helperText = '';
   } else if (isQualquer) {
     if (missao.status === 'ATIVA') {
       helperText = t('missoes.card.helper_nobody_assumed');
@@ -147,19 +163,9 @@ export function MissaoCard({
       helperText = executor
         ? t('missoes.card.helper_in_execution_by', { name: executor.nome })
         : t('missoes.card.helper_in_execution_by_other');
-    } else if (euSouExecutor && emAndamento) {
-      helperText = t('missoes.card.helper_tap_to_complete');
-    } else if (euSouExecutor && concluida) {
-      helperText = missaoEncerrada || !canUndoAfterDeadline ? '' : t('missoes.card.helper_tap_to_undo');
     }
   } else {
-    helperText = missaoEncerrada
-      ? ''
-      : concluida
-        ? (canUndoAfterDeadline ? t('missoes.card.helper_tap_to_mark_pending') : '')
-        : hasOtherPendingMembers
-          ? t('missoes.card.helper_tap_to_complete_your_part')
-          : t('missoes.card.helper_tap_to_complete_for_team');
+    helperText = '';
   }
 
   // Members for collapse
@@ -179,20 +185,20 @@ export function MissaoCard({
       (urgencyMeta.level === 'critical' || urgencyMeta.level === 'overdue') && styles.cardUrgencyCritical,
     ].filter(Boolean) as any}>
       <View style={accentStyle} />
-      <View style={styles.alocContent}>
-        {/* Title row: expands when collapsed; collapses when expanded+concluida; toggles status otherwise */}
+      <View style={styles.missaoCardContent}>
+        {/* Title row: only expands/collapses now — completing/undoing a task
+            is done through the explicit Concluir/Desfazer button below, not
+            by tapping the card. */}
         <TouchableOpacity
-          activeOpacity={isCollapsed || concluida || encerrada ? 0.7 : (podeToggle ? 0.8 : 1)}
+          activeOpacity={isCollapsed || concluida || encerrada ? 0.7 : 1}
           onPress={
             isCollapsed
               ? () => setExpanded(true)
-              : (concluida && !isQualquer && !missaoEncerrada && podeToggle)
-                ? handleToggle
-                : (concluida || encerrada)
-                  ? () => setExpanded(false)
-                  : podeToggle ? handleToggle : undefined
+              : (concluida || encerrada)
+                ? () => setExpanded(false)
+                : undefined
           }
-          disabled={!isCollapsed && !concluida && !encerrada && (disabled || !podeToggle)}
+          disabled={!isCollapsed && !concluida && !encerrada}
         >
           <View style={styles.missaoRow}>
             <MaterialCommunityIcons
@@ -216,14 +222,9 @@ export function MissaoCard({
             <View style={styles.alocRow}>
               <MaterialCommunityIcons name={metaIcon} size={14} color={colors.text.muted} />
               <Text style={[styles.missaoMeta, (concluida || encerrada) && styles.missaoMetaDone]}>{metaLabel}</Text>
-              <View style={[styles.statusBadge, badgeStyle]}>
-                <Text style={styles.statusText}>{badgeLabel}</Text>
+              <View style={[styles.missaoStatusBadge, badgeStyle]}>
+                <Text style={styles.missaoStatusText}>{badgeLabel}</Text>
               </View>
-              {isQualquer && !isIndividual && (
-                <View style={styles.tipoBadge}>
-                  <Text style={styles.tipoText}>{t('missoes.card.tipo_qualquer_badge')}</Text>
-                </View>
-              )}
             </View>
 
             {!!missao.prazo_at && (
@@ -275,6 +276,36 @@ export function MissaoCard({
                 <MaterialCommunityIcons name="hand-pointing-right" size={15} color="#fff" />
                 <Text style={styles.assumirBtnText}>{t('missoes.card.assumir_cta')}</Text>
               </TouchableOpacity>
+            )}
+
+            {/* Legacy team-task actions: explicit buttons replace the tap-to-toggle
+                gesture that used to live on the title row above. */}
+            {podeToggle && (
+              <View style={styles.poolActionsRow}>
+                <View style={styles.poolActionsButtons}>
+                  <TouchableOpacity
+                    style={[styles.poolPrimaryBtn, disabled && styles.cardDisabled]}
+                    activeOpacity={0.8}
+                    disabled={disabled}
+                    onPress={handleToggle}
+                  >
+                    <MaterialCommunityIcons name={concluida ? 'undo' : 'check-circle-outline'} size={15} color="#fff" />
+                    <Text style={styles.poolPrimaryBtnText}>
+                      {concluida ? t('missoes.card.undo_cta') : t('missoes.card.complete_cta_button')}
+                    </Text>
+                  </TouchableOpacity>
+                  {podeDesistirLegado && (
+                    <TouchableOpacity
+                      style={[styles.poolDangerBtn, disabled && styles.cardDisabled]}
+                      activeOpacity={0.8}
+                      disabled={disabled}
+                      onPress={onDesistir}
+                    >
+                      <Text style={styles.poolDangerBtnText}>{t('missoes.card.desistir_cta')}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
             )}
 
             {/* Public pool participation actions: independent lifecycle from the
