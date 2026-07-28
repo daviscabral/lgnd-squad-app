@@ -12,10 +12,20 @@ export interface AlocacoesResponse {
   alocacoes: Alocacao[];
 }
 
+export type MissaoParticipationStatus =
+  | 'PENDENTE'
+  | 'AUTOATRIBUIDA'
+  | 'EM_ANDAMENTO'
+  | 'CONCLUIDA'
+  | 'DESISTIU'
+  | 'REMOVIDA';
+
+export type MissaoGrupoLista = 'disponivel' | 'minha_ativa' | 'aguardando_outros' | 'concluida';
+
 export interface MissaoMembro {
   usuario_id: number;
   nome: string;
-  status_membro: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
+  status_membro: MissaoParticipationStatus;
 }
 
 export interface Missao {
@@ -29,8 +39,10 @@ export interface Missao {
   usuario_id?: number | null;
   usuario_ids?: number[];
   usuario_nomes?: string[];
-  status_usuario: 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
+  status_usuario: MissaoParticipationStatus;
   equipe_nome: string;
+  origem_equipe_id?: number | null;
+  origem_equipe_nome?: string;
   concluded_at: string | null;
   inicio_at: string | null;
   prazo_at: string | null;
@@ -40,6 +52,15 @@ export interface Missao {
   concluido_em_usuario: string | null;
   visualizada: boolean;
   membros: MissaoMembro[];
+  publico_pool: boolean;
+  publico_tipo: 'servidor' | 'participante' | null;
+  vagas_total: number | null;
+  vagas_preenchidas: number;
+  grupo_lista: MissaoGrupoLista;
+  pode_autoatribuir: boolean;
+  pode_iniciar: boolean;
+  pode_finalizar: boolean;
+  pode_desistir: boolean;
 }
 
 export interface MissoesResponse {
@@ -213,7 +234,7 @@ export interface MissionManagementState {
   selected_equipe_id: number | null;
   alocacoes: MissionManagerAllocation[];
   participantes: MissionManagerParticipant[];
-  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'created_at' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data' | 'usuario_id' | 'usuario_ids' | 'usuario_nomes' | 'membros'> & { equipe_id: number }>;
+  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'created_at' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data' | 'usuario_id' | 'usuario_ids' | 'usuario_nomes' | 'membros' | 'origem_equipe_id' | 'origem_equipe_nome' | 'publico_pool' | 'publico_tipo' | 'vagas_total' | 'vagas_preenchidas'> & { equipe_id: number | null }>;
   recorrencias: MissionRecurringTemplate[];
   mensagens: MissionManagerMessage[];
 }
@@ -295,6 +316,38 @@ export const meService = {
     const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status: Missao['status']; status_usuario: Missao['status_usuario'] } }>(
       '/me/missoes/assumir',
       { missao_id: missaoId },
+    );
+    return data.data;
+  },
+
+  async assumirTarefaPublica(missaoId: number, eventoId: number): Promise<{ missao_id: number; status_usuario: Missao['status_usuario'] }> {
+    const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status_usuario: Missao['status_usuario'] } }>(
+      '/me/missoes/publica/assumir',
+      { missao_id: missaoId, evento_id: eventoId },
+    );
+    return data.data;
+  },
+
+  async iniciarMissao(missaoId: number): Promise<{ missao_id: number; status_usuario: Missao['status_usuario'] }> {
+    const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status_usuario: Missao['status_usuario'] } }>(
+      '/me/missoes/iniciar',
+      { missao_id: missaoId },
+    );
+    return data.data;
+  },
+
+  async finalizarMissao(missaoId: number): Promise<{ missao_id: number; status_usuario: Missao['status_usuario'] }> {
+    const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status_usuario: Missao['status_usuario'] } }>(
+      '/me/missoes/finalizar',
+      { missao_id: missaoId },
+    );
+    return data.data;
+  },
+
+  async desistirMissao(missaoId: number, motivo: string): Promise<{ missao_id: number; status_usuario: Missao['status_usuario'] }> {
+    const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status_usuario: Missao['status_usuario'] } }>(
+      '/me/missoes/desistir',
+      { missao_id: missaoId, motivo },
     );
     return data.data;
   },

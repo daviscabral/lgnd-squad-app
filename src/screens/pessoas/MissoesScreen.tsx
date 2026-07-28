@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   ActivityIndicator,
   Alert,
@@ -14,13 +13,13 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useTranslation } from 'react-i18next';
 
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { useAuthStore } from '@/store/auth.store';
-import { parseApiDate } from '@/utils/date';
-import { Alocacao, Missao, TeamOption, ShiftOption, meService, MissionNotification, MissionManagementState } from '@/services/me.service';
+import { meService, MissionManagementState } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -31,140 +30,30 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MissionPanel } from './missoes/missoes.types';
+import { missoesStyles as styles } from './missoes/missoes.styles';
+import {
+  parseMissionDate,
+  formatMissionDate,
+  missionCreatedAtTimestamp,
+  formatCountLabel,
+  getMissionUrgencyMeta,
+} from './missoes/missoes.utils';
+import { MissionNotificationCard } from './missoes/MissionNotificationCard';
+import { MissaoCard } from './missoes/MissaoCard';
+import { ManagedMissionCard } from './missoes/ManagedMissionCard';
+import { MissionJoinCard } from './missoes/MissionJoinCard';
+import { OverviewPanel } from './missoes/OverviewPanel';
+import { TasksPanel } from './missoes/TasksPanel';
+import { MessagesPanel } from './missoes/MessagesPanel';
+
 const COMPLETED_MISSIONS_PAGE_SIZE = 10;
 const MANAGED_MISSIONS_PAGE_SIZE = 10;
 const MISSION_MESSAGES_PREVIEW_COUNT = 3;
 const MISSION_MESSAGES_PAGE_SIZE = 10;
-type MissionPanel =
-  | 'overview'
-  | 'tasks'
-  | 'messages'
-  | 'manage-team'
-  | 'manage-missions'
-  | 'manage-messages';
-type MissionUrgencyLevel = 'overdue' | 'critical' | 'warning' | 'normal';
-
-function parseMissionDate(value?: string | null): Date | null {
-  return parseApiDate(value);
-}
-
-function formatMissionDate(value?: string | null, options?: Intl.DateTimeFormatOptions): string {
-  const parsed = parseMissionDate(value);
-  if (!parsed) {
-    return '';
-  }
-
-  const retval = parsed.toLocaleDateString('pt-BR', options ?? {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-  return retval;
-}
-
-function missionCreatedAtTimestamp(missao: Pick<Missao, 'created_at' | 'inicio_at' | 'prazo_at' | 'id'>): number {
-  const rawValue = missao.created_at ?? missao.inicio_at ?? missao.prazo_at ?? '';
-  const parsed = rawValue ? parseMissionDate(rawValue)?.getTime() ?? Number.NaN : Number.NaN;
-  return Number.isNaN(parsed) ? missao.id : parsed;
-}
-
-function isMissionCompletedForList(missao: Missao): boolean {
-  return missao.status === 'CONCLUIDA' || missao.status_usuario === 'CONCLUIDA';
-}
-
-function formatMissionDateTime(value?: string | null): string {
-  return formatMissionDate(value);
-}
-
-function formatMissionMessageDateTime(value?: string | null): string {
-  return formatMissionDate(value);
-}
-
-function formatMissionRelativeTime(milliseconds: number): string {
-  const totalMinutes = Math.max(1, Math.round(Math.abs(milliseconds) / 60000));
-  if (totalMinutes < 60) {
-    return `${totalMinutes} min`;
-  }
-
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (minutes === 0) {
-    return `${hours}h`;
-  }
-
-  return `${hours}h ${minutes}min`;
-}
-
-function formatCountLabel(count: number, singular: string, plural: string): string | null {
-  if (count <= 0) return null;
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
-function getMissionUrgencyMeta(
-  missao: Missao,
-  currentUserId: number,
-  nowTimestamp: number,
-): {
-  level: MissionUrgencyLevel;
-  label: string | null;
-  sortRank: number;
-  tone: 'critical' | 'warning' | null;
-  isUrgent: boolean;
-} {
-  const deadlineAt = parseMissionDate(missao.prazo_at);
-  const concluded = missao.status_usuario === 'CONCLUIDA' || missao.status === 'CONCLUIDA';
-  const isQualquer = missao.tipo_conclusao === 'QUALQUER';
-  const canActOnAnyMission = !isQualquer
-    || missao.status === 'ATIVA'
-    || missao.executor_usuario_id === currentUserId;
-
-  if (!deadlineAt || concluded || !canActOnAnyMission) {
-    return { level: 'normal', label: null, sortRank: 3, tone: null, isUrgent: false };
-  }
-
-  const millisecondsLeft = deadlineAt.getTime() - nowTimestamp;
-  const deadlineClock = deadlineAt.toLocaleTimeString('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-  if (millisecondsLeft < 0) {
-    return {
-      level: 'overdue',
-      label: `Atrasada há ${formatMissionRelativeTime(millisecondsLeft)}`,
-      sortRank: 0,
-      tone: 'critical',
-      isUrgent: true,
-    };
-  }
-
-  if (millisecondsLeft <= 30 * 60 * 1000) {
-    return {
-      level: 'critical',
-      label: `Vence em ${formatMissionRelativeTime(millisecondsLeft)}`,
-      sortRank: 1,
-      tone: 'critical',
-      isUrgent: true,
-    };
-  }
-
-  if (millisecondsLeft <= 2 * 60 * 60 * 1000) {
-    return {
-      level: 'warning',
-      label: `Vence hoje às ${deadlineClock}`,
-      sortRank: 2,
-      tone: 'warning',
-      isUrgent: true,
-    };
-  }
-
-  return { level: 'normal', label: null, sortRank: 3, tone: null, isUrgent: false };
-}
 
 export function MissoesScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
@@ -274,11 +163,11 @@ export function MissoesScreen() {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['me', 'ingresso-missao', eventoAtivo?.id] });
-      Alert.alert('Solicitação enviada', 'A coordenação vai analisar seu ingresso na missão e poderá alocar ou realocar conforme a necessidade.');
+      Alert.alert(t('missoes.join.request_sent_title'), t('missoes.join.request_sent_body'));
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar sua solicitação agora.';
-      Alert.alert('Erro', msg);
+      const msg = err?.response?.data?.error?.message ?? t('missoes.join.request_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
     },
   });
 
@@ -297,11 +186,11 @@ export function MissoesScreen() {
     },
     onError: (err: any) => {
       const code = err?.response?.data?.error?.code;
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o status da tarefa agora.';
+      const msg = err?.response?.data?.error?.message ?? t('missoes.card.toggle_error_body');
       if (code === 'MISSAO_VENCIDA' || code === 'MISSAO_REABERTURA_PRAZO_VENCIDO') {
-        Alert.alert('Prazo expirado', msg);
+        Alert.alert(t('missoes.card.deadline_expired_title'), msg);
       } else {
-        Alert.alert('Erro', msg);
+        Alert.alert(t('missoes.common.error_title'), msg);
       }
     },
   });
@@ -313,8 +202,49 @@ export function MissoesScreen() {
       queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível assumir a tarefa agora.';
-      Alert.alert('Erro', msg);
+      const msg = err?.response?.data?.error?.message ?? t('missoes.card.assumir_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const invalidateMissionQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['me', 'missoes', eventoAtivo?.id] });
+    queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
+  };
+
+  const assumirTarefaPublica = useMutation({
+    mutationFn: (missaoId: number) => meService.assumirTarefaPublica(missaoId, eventoAtivo!.id),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.assumir_publica_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const iniciarMissao = useMutation({
+    mutationFn: (missaoId: number) => meService.iniciarMissao(missaoId),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.iniciar_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const finalizarMissao = useMutation({
+    mutationFn: (missaoId: number) => meService.finalizarMissao(missaoId),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.finalizar_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const desistirMissao = useMutation({
+    mutationFn: (vars: { missaoId: number; motivo: string }) => meService.desistirMissao(vars.missaoId, vars.motivo),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.desistir_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
     },
   });
 
@@ -327,8 +257,8 @@ export function MissoesScreen() {
       queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventoAtivo?.id] });
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível concluir a ação de coordenação.';
-      Alert.alert('Erro', msg);
+      const msg = err?.response?.data?.error?.message ?? t('missoes.manage.action_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
     },
   });
 
@@ -413,13 +343,13 @@ export function MissoesScreen() {
       .slice(0, 8) ?? [];
   const currentUserId = currentUser?.id ?? 0;
   const orderedMissionFeed = [...missoesData].sort((left, right) => {
-    const leftCompleted = isMissionCompletedForList(left);
-    const rightCompleted = isMissionCompletedForList(right);
+    const leftCompleted = left.grupo_lista === 'concluida';
+    const rightCompleted = right.grupo_lista === 'concluida';
     if (leftCompleted !== rightCompleted) return leftCompleted ? 1 : -1;
 
     if (!leftCompleted && !rightCompleted) {
-      const leftUrgency = getMissionUrgencyMeta(left, currentUserId, timelineNow);
-      const rightUrgency = getMissionUrgencyMeta(right, currentUserId, timelineNow);
+      const leftUrgency = getMissionUrgencyMeta(left, currentUserId, timelineNow, t);
+      const rightUrgency = getMissionUrgencyMeta(right, currentUserId, timelineNow, t);
       if (leftUrgency.sortRank !== rightUrgency.sortRank) {
         return leftUrgency.sortRank - rightUrgency.sortRank;
       }
@@ -433,12 +363,12 @@ export function MissoesScreen() {
 
     return missionCreatedAtTimestamp(left) - missionCreatedAtTimestamp(right);
   });
-  const incompleteMissionFeed = orderedMissionFeed.filter((missao) => !isMissionCompletedForList(missao));
-  const completedMissionFeed = orderedMissionFeed.filter((missao) => isMissionCompletedForList(missao));
-  const urgentMissionFeed = incompleteMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow).isUrgent);
-  const overdueMissionCount = urgentMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow).level === 'overdue').length;
-  const criticalMissionCount = urgentMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow).level === 'critical').length;
-  const warningMissionCount = urgentMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow).level === 'warning').length;
+  const incompleteMissionFeed = orderedMissionFeed.filter((missao) => missao.grupo_lista !== 'concluida');
+  const completedMissionFeed = orderedMissionFeed.filter((missao) => missao.grupo_lista === 'concluida');
+  const urgentMissionFeed = incompleteMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow, t).isUrgent);
+  const overdueMissionCount = urgentMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow, t).level === 'overdue').length;
+  const criticalMissionCount = urgentMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow, t).level === 'critical').length;
+  const warningMissionCount = urgentMissionFeed.filter((missao) => getMissionUrgencyMeta(missao, currentUserId, timelineNow, t).level === 'warning').length;
   const orderedMissionNotifications = [...missionNotifications].sort((left, right) => {
     const leftTimestamp = left.created_at ? new Date(left.created_at).getTime() : Number.NaN;
     const rightTimestamp = right.created_at ? new Date(right.created_at).getTime() : Number.NaN;
@@ -448,17 +378,16 @@ export function MissoesScreen() {
   });
   const unreadMissionNotifications = orderedMissionNotifications.filter((notification) => !notification.lido_em);
   const overviewMetrics: Array<{ value: string; label: string; urgent: boolean }> = [
-    { value: incompleteMissionFeed.length > 0 ? String(incompleteMissionFeed.length) : 'OK', label: 'Pendentes', urgent: false },
-    { value: urgentMissionFeed.length > 0 ? String(urgentMissionFeed.length) : 'OK', label: 'Urgentes', urgent: urgentMissionFeed.length > 0 },
-    { value: completedMissionFeed.length > 0 ? String(completedMissionFeed.length) : 'Nenhuma', label: 'Concluídas', urgent: false },
-    { value: unreadMissionNotifications.length > 0 ? String(unreadMissionNotifications.length) : 'Nenhuma', label: 'Não lidas', urgent: false },
+    { value: incompleteMissionFeed.length > 0 ? String(incompleteMissionFeed.length) : t('missoes.overview.metric_ok'), label: t('missoes.overview.metric_pending'), urgent: false },
+    { value: urgentMissionFeed.length > 0 ? String(urgentMissionFeed.length) : t('missoes.overview.metric_ok'), label: t('missoes.overview.metric_urgent'), urgent: urgentMissionFeed.length > 0 },
+    { value: completedMissionFeed.length > 0 ? String(completedMissionFeed.length) : t('missoes.overview.metric_none'), label: t('missoes.overview.metric_completed'), urgent: false },
+    { value: unreadMissionNotifications.length > 0 ? String(unreadMissionNotifications.length) : t('missoes.overview.metric_none'), label: t('missoes.overview.metric_unread'), urgent: false },
   ];
   const urgentOverviewParts = [
-    formatCountLabel(overdueMissionCount, 'atrasada', 'atrasadas'),
-    formatCountLabel(criticalMissionCount, 'vencendo em menos de 30 min', 'vencendo em menos de 30 min'),
-    formatCountLabel(warningMissionCount, 'para hoje nas próximas 2 horas', 'para hoje nas próximas 2 horas'),
+    formatCountLabel(overdueMissionCount, t('missoes.overview.overdue_singular'), t('missoes.overview.overdue_plural')),
+    formatCountLabel(criticalMissionCount, t('missoes.overview.critical_window'), t('missoes.overview.critical_window')),
+    formatCountLabel(warningMissionCount, t('missoes.overview.warning_window'), t('missoes.overview.warning_window')),
   ].filter(Boolean) as string[];
-  const visibleCompletedMissionFeed = completedMissionFeed.slice(0, 3);
   const pagedCompletedMissionFeed = completedMissionFeed.slice(
     completedMissionsPage * COMPLETED_MISSIONS_PAGE_SIZE,
     (completedMissionsPage + 1) * COMPLETED_MISSIONS_PAGE_SIZE,
@@ -510,23 +439,28 @@ export function MissoesScreen() {
   }, []);
 
   const showOfflineReadOnlyAlert = () => {
-    Alert.alert('Sem internet', 'O app está offline. As missões e mensagens ficam disponíveis apenas para leitura até a conexão voltar.');
+    Alert.alert(t('missoes.offline.title'), t('missoes.offline.body'));
   };
 
   const isManagementPanel = activePanel === 'manage-team' || activePanel === 'manage-missions' || activePanel === 'manage-messages';
   const managementPanelTitle =
     activePanel === 'manage-team'
-      ? 'Time'
+      ? t('missoes.overview.entry_team_title')
       : activePanel === 'manage-missions'
-        ? 'Missões'
-        : 'Mensagem';
+        ? t('missoes.overview.entry_missions_title')
+        : t('missoes.overview.entry_messages_title');
 
   const missionPanels: Array<{ key: MissionPanel; label: string }> = [
-    { key: 'overview', label: 'Visão geral' },
-    { key: 'tasks', label: `Tarefas${incompleteMissionFeed.length ? ` (${incompleteMissionFeed.length})` : ''}` },
+    { key: 'overview', label: t('missoes.panels.overview') },
+    { key: 'tasks', label: incompleteMissionFeed.length ? t('missoes.panels.tasks_with_count', { count: incompleteMissionFeed.length }) : t('missoes.panels.tasks') },
   ];
   if (orderedMissionNotifications.length > 0) {
-    missionPanels.push({ key: 'messages', label: `Mensagens${unreadMissionNotifications.length ? ` (${unreadMissionNotifications.length})` : ''}` });
+    missionPanels.push({
+      key: 'messages',
+      label: unreadMissionNotifications.length
+        ? t('missoes.panels.messages_with_count', { count: unreadMissionNotifications.length })
+        : t('missoes.panels.messages'),
+    });
   }
   if (managementData?.can_manage && isManagementPanel) {
     missionPanels.push({ key: activePanel, label: managementPanelTitle });
@@ -621,10 +555,10 @@ export function MissoesScreen() {
           <Card style={styles.switchAlertCard}>
             <View style={styles.switchAlertHeader}>
               <MaterialCommunityIcons name="bell-alert-outline" size={18} color={colors.brand.primary} />
-              <Text style={styles.switchAlertTitle}>Há missão pedindo atenção em outro evento</Text>
+              <Text style={styles.switchAlertTitle}>{t('missoes.empty.other_event_alert_title')}</Text>
             </View>
             <Text style={styles.switchAlertText}>
-              Toque no seletor de missão no topo para trocar de evento e ver sua nova alocação ou mensagens pendentes.
+              {t('missoes.empty.other_event_alert_body')}
             </Text>
           </Card>
         )}
@@ -638,16 +572,16 @@ export function MissoesScreen() {
         {error && (
           <Card style={styles.errorCard}>
             <MaterialCommunityIcons name="alert-circle-outline" size={20} color={colors.status.critical} />
-            <Text style={styles.errorText}>Não foi possível carregar as missões.</Text>
+            <Text style={styles.errorText}>{t('missoes.empty.load_error')}</Text>
           </Card>
         )}
 
         {!isLoading && !error && !eventoAtivo && (
           <View style={styles.emptyBox}>
             <MaterialCommunityIcons name="calendar-remove" size={48} color={colors.text.muted} />
-            <Text style={styles.emptyTitle}>Sem missão ativa</Text>
+            <Text style={styles.emptyTitle}>{t('missoes.empty.no_active_mission_title')}</Text>
             <Text style={styles.emptyText}>
-              Você não está alocado em nenhuma missão no momento.
+              {t('missoes.empty.no_active_mission_body')}
             </Text>
           </View>
         )}
@@ -659,9 +593,9 @@ export function MissoesScreen() {
               size={48}
               color={colors.text.muted}
             />
-            <Text style={styles.emptyTitle}>Evento encerrado</Text>
+            <Text style={styles.emptyTitle}>{t('missoes.empty.event_closed_title')}</Text>
             <Text style={styles.emptyText}>
-              As funcionalidades de missão deste evento foram desabilitadas.
+              {t('missoes.empty.event_closed_body')}
             </Text>
           </View>
         )}
@@ -669,12 +603,12 @@ export function MissoesScreen() {
         {!isLoading && eventoAtivo && isOperationalEventActive && data && data.alocacoes.length === 0 && (
           <View style={styles.emptyBox}>
             <MaterialCommunityIcons name="flag-remove" size={48} color={colors.text.muted} />
-            <Text style={styles.emptyTitle}>Sem alocação</Text>
+            <Text style={styles.emptyTitle}>{t('missoes.empty.no_allocation_title')}</Text>
             <Text style={styles.emptyText}>
-              Você está no evento, mas ainda não foi vinculado a uma equipe. O check-in registra sua presença, mas não cria alocação de missão.
+              {t('missoes.empty.no_allocation_body')}
             </Text>
             <Text style={styles.emptyHint}>
-              Para aparecer em "Minhas Missões", é necessário cadastro/alocação em equipe pela coordenação ou um fluxo futuro de autoingresso.
+              {t('missoes.empty.no_allocation_hint')}
             </Text>
           </View>
         )}
@@ -721,250 +655,88 @@ export function MissoesScreen() {
           </ScrollView>
         )}
 
-        {activePanel === 'overview' && !isLoading && isOperationalEventActive && data?.alocacoes.map((aloc: Alocacao, idx: number) => (
-          <AlocacaoCard key={idx} alocacao={aloc} eventoNome={data.evento?.nome} />
-        ))}
-
-        {activePanel === 'overview' && !isLoading && !!eventoAtivo && isOperationalEventActive && data && data.alocacoes.length > 0 && (
-          <Card style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Resumo da missão</Text>
-            <View style={styles.summaryGrid}>
-              {overviewMetrics.map((metric) => (
-                <View key={metric.label} style={styles.summaryMetric}>
-                  <Text style={[styles.summaryMetricValue, metric.urgent && styles.summaryMetricValueUrgent]}>{metric.value}</Text>
-                  <Text style={styles.summaryMetricLabel}>{metric.label}</Text>
-                </View>
-              ))}
-            </View>
-          </Card>
+        {activePanel === 'overview' && (
+          <OverviewPanel
+            isLoading={isLoading}
+            isOperationalEventActive={isOperationalEventActive}
+            data={data}
+            hasEventoAtivo={!!eventoAtivo}
+            incompleteMissionCount={incompleteMissionFeed.length}
+            overviewMetrics={overviewMetrics}
+            urgentMissionCount={urgentMissionFeed.length}
+            urgentOverviewParts={urgentOverviewParts}
+            canManage={!!managementData?.can_manage}
+            onSelectPanel={setActivePanel}
+          />
         )}
 
-        {activePanel === 'overview' && !isLoading && !!eventoAtivo && isOperationalEventActive && data && data.alocacoes.length > 0 && incompleteMissionFeed.length === 0 && (
-          <Card style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Sem missões ativas no momento</Text>
-            <Text style={styles.summaryBody}>
-              Sua equipe não tem nenhuma missão pendente ou em andamento agora.
-            </Text>
-          </Card>
+        {activePanel === 'tasks' && (
+          <TasksPanel
+            isOperationalEventActive={isOperationalEventActive}
+            missoesData={orderedMissionFeed}
+            urgentMissionCount={urgentMissionFeed.length}
+            overdueMissionCount={overdueMissionCount}
+            criticalMissionCount={criticalMissionCount}
+            currentUserId={currentUserId}
+            timelineNow={timelineNow}
+            isOffline={isOffline}
+            eventoId={eventoAtivo?.id}
+            toggleMissionStatus={toggleMissionStatus}
+            assumirMissao={assumirMissao}
+            assumirTarefaPublica={assumirTarefaPublica}
+            iniciarMissao={iniciarMissao}
+            finalizarMissao={finalizarMissao}
+            desistirMissao={desistirMissao}
+            showOfflineReadOnlyAlert={showOfflineReadOnlyAlert}
+            visibleCompletedCount={3}
+            onSeeMoreCompleted={() => setCompletedMissionsModalVisible(true)}
+            hasEventoAtivo={!!eventoAtivo}
+            data={data}
+          />
         )}
 
-        {activePanel === 'overview' && isOperationalEventActive && urgentMissionFeed.length > 0 && (
-          <Card style={styles.urgentSummaryCard}>
-            <View style={styles.urgentSummaryHeader}>
-              <MaterialCommunityIcons name="alert-octagon-outline" size={18} color={colors.status.critical} />
-              <Text style={styles.urgentSummaryTitle}>Atenção imediata nas tarefas</Text>
-            </View>
-            <Text style={styles.urgentSummaryBody}>
-              {urgentOverviewParts.join(', ').replace(/,([^,]*)$/, ' e$1')}.
-            </Text>
-            <TouchableOpacity style={styles.urgentSummaryAction} activeOpacity={0.85} onPress={() => setActivePanel('tasks')}>
-              <Text style={styles.urgentSummaryActionText}>Abrir tarefas urgentes</Text>
-            </TouchableOpacity>
-          </Card>
-        )}
-
-        {activePanel === 'overview' && isOperationalEventActive && managementData?.can_manage && (
-          <Card style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Gestão</Text>
-            <Text style={styles.summaryBody}>
-              Escolha a área que deseja administrar para manter esta visão geral mais limpa e focada.
-            </Text>
-            <View style={styles.managementEntryList}>
-              <TouchableOpacity style={styles.managementEntryCard} activeOpacity={0.85} onPress={() => setActivePanel('manage-team')}>
-                <View style={styles.managementEntryIcon}>
-                  <MaterialCommunityIcons name="account-group-outline" size={18} color={colors.brand.primary} />
-                </View>
-                <View style={styles.managementEntryContent}>
-                  <Text style={styles.managementEntryTitle}>Time</Text>
-                  <Text style={styles.managementEntryBody}>Atribuições, membros e turnos da equipe.</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.muted} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.managementEntryCard} activeOpacity={0.85} onPress={() => setActivePanel('manage-messages')}>
-                <View style={styles.managementEntryIcon}>
-                  <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.brand.primary} />
-                </View>
-                <View style={styles.managementEntryContent}>
-                  <Text style={styles.managementEntryTitle}>Mensagem</Text>
-                  <Text style={styles.managementEntryBody}>Envio e remoção de mensagens para equipe ou membros.</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.muted} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.managementEntryCard} activeOpacity={0.85} onPress={() => setActivePanel('manage-missions')}>
-                <View style={styles.managementEntryIcon}>
-                  <MaterialCommunityIcons name="clipboard-edit-outline" size={18} color={colors.brand.primary} />
-                </View>
-                <View style={styles.managementEntryContent}>
-                  <Text style={styles.managementEntryTitle}>Missões</Text>
-                  <Text style={styles.managementEntryBody}>Criar, editar, concluir e remover missões da equipe.</Text>
-                </View>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.muted} />
-              </TouchableOpacity>
-            </View>
-          </Card>
-        )}
-
-        {activePanel === 'tasks' && isOperationalEventActive && incompleteMissionFeed.length > 0 && (
-          <>
-            <View style={styles.sectionHeader}>
-              <MaterialCommunityIcons name="clipboard-list-outline" size={16} color={colors.brand.primary} />
-              <Text style={styles.sectionTitle}>TAREFAS DA EQUIPE</Text>
-            </View>
-            {urgentMissionFeed.length > 0 && (
-              <Card style={styles.urgentSummaryCard}>
-                <View style={styles.urgentSummaryHeader}>
-                  <MaterialCommunityIcons name="alarm-light-outline" size={18} color={colors.status.critical} />
-                  <Text style={styles.urgentSummaryTitle}>Prioridade agora</Text>
-                </View>
-                <Text style={styles.urgentSummaryBody}>
-                  {overdueMissionCount > 0
-                    ? `${overdueMissionCount} tarefa(s) atrasada(s). Resolva primeiro as tarefas destacadas em vermelho.`
-                    : `${criticalMissionCount} tarefa(s) vencem em menos de 30 minutos. As mais urgentes foram puxadas para o topo.`}
-                </Text>
-              </Card>
-            )}
-            {incompleteMissionFeed.map((m: Missao) => (
-              <MissaoCard
-                key={m.id}
-                missao={m}
-                currentUserId={currentUserId}
-                timelineNow={timelineNow}
-                disabled={isOffline || toggleMissionStatus.isPending || assumirMissao.isPending}
-                onToggle={() => {
-                  if (isOffline) {
-                    showOfflineReadOnlyAlert();
-                    return;
-                  }
-                  toggleMissionStatus.mutate(m.id);
-                }}
-                onAssumirTarefa={() => {
-                  if (isOffline) {
-                    showOfflineReadOnlyAlert();
-                    return;
-                  }
-                  assumirMissao.mutate(m.id);
-                }}
-              />
-            ))}
-            {completedMissionFeed.length > 0 && visibleCompletedMissionFeed.map((m: Missao) => (
-              <MissaoCard
-                key={m.id}
-                missao={m}
-                currentUserId={currentUserId}
-                timelineNow={timelineNow}
-                disabled={isOffline || toggleMissionStatus.isPending || assumirMissao.isPending}
-                onToggle={() => {
-                  if (isOffline) {
-                    showOfflineReadOnlyAlert();
-                    return;
-                  }
-                  toggleMissionStatus.mutate(m.id);
-                }}
-                onAssumirTarefa={() => {
-                  if (isOffline) {
-                    showOfflineReadOnlyAlert();
-                    return;
-                  }
-                  assumirMissao.mutate(m.id);
-                }}
-              />
-            ))}
-            {completedMissionFeed.length > visibleCompletedMissionFeed.length && incompleteMissionFeed.length > 0 && (
-              <TouchableOpacity
-                style={styles.seeMoreButton}
-                activeOpacity={0.8}
-                onPress={() => setCompletedMissionsModalVisible(true)}
-              >
-                <Text style={styles.seeMoreButtonText}>
-                  Ver mais concluídas ({completedMissionFeed.length - visibleCompletedMissionFeed.length})
-                </Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-
-        {activePanel === 'tasks' && isOperationalEventActive && incompleteMissionFeed.length === 0 && !!eventoAtivo && data && data.alocacoes.length > 0 && (
-          <Card style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Sem missões ativas no momento</Text>
-            <Text style={styles.summaryBody}>
-              Sua equipe não tem missões pendentes neste evento.
-            </Text>
-          </Card>
-        )}
-
-        {activePanel === 'messages' && isOperationalEventActive && !!missionNotifications.length && (
-          <>
-            <View style={styles.sectionHeader}>
-              <MaterialCommunityIcons name="bullhorn-outline" size={16} color={colors.brand.primary} />
-              <Text style={styles.sectionTitle}>MENSAGENS DA MISSÃO</Text>
-            </View>
-            {visibleMissionNotifications.map((notification) => (
-              <MissionNotificationCard
-                key={notification.id}
-                notification={notification}
-                onPress={() => {
-                  if (isOffline) {
-                    return;
-                  }
-                  if (!notification.lido_em) {
-                    markNotificationRead.mutate(notification.id);
-                  }
-                }}
-              />
-            ))}
-            {orderedMissionNotifications.length > visibleMissionNotifications.length && (
-              <TouchableOpacity
-                style={styles.seeMoreButton}
-                activeOpacity={0.8}
-                onPress={() => setMissionMessagesModalVisible(true)}
-              >
-                <Text style={styles.seeMoreButtonText}>
-                  Ver mais mensagens ({orderedMissionNotifications.length - visibleMissionNotifications.length})
-                </Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-
-        {activePanel === 'messages' && isOperationalEventActive && !missionNotifications.length && (
-          <Card style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Sem mensagens da missão</Text>
-            <Text style={styles.summaryBody}>
-              Quando a coordenação enviar avisos para sua equipe, eles aparecerão aqui.
-            </Text>
-          </Card>
+        {activePanel === 'messages' && (
+          <MessagesPanel
+            isOperationalEventActive={isOperationalEventActive}
+            hasMissionNotifications={!!missionNotifications.length}
+            visibleMissionNotifications={visibleMissionNotifications}
+            orderedMissionNotificationsCount={orderedMissionNotifications.length}
+            isOffline={isOffline}
+            onMarkRead={(notificationId) => markNotificationRead.mutate(notificationId)}
+            onSeeMore={() => setMissionMessagesModalVisible(true)}
+          />
         )}
 
         {isManagementPanel && isOperationalEventActive && managementData?.can_manage && (
           <>
             <View style={styles.sectionHeader}>
               <MaterialCommunityIcons name="shield-account-outline" size={16} color={colors.brand.primary} />
-              <Text style={styles.sectionTitle}>GESTÃO • {managementPanelTitle.toUpperCase()}</Text>
+              <Text style={styles.sectionTitle}>{t('missoes.manage.section_title', { area: managementPanelTitle.toUpperCase() })}</Text>
             </View>
 
             <Card style={styles.summaryCard}>
               <View style={styles.managementHeaderRow}>
                 <TouchableOpacity style={styles.miniAction} onPress={() => setActivePanel('overview')}>
-                  <Text style={styles.miniActionText}>Voltar</Text>
+                  <Text style={styles.miniActionText}>{t('missoes.manage.back_cta')}</Text>
                 </TouchableOpacity>
                 <View style={styles.managementMiniTabs}>
                   <TouchableOpacity
                     style={[styles.managementMiniTab, activePanel === 'manage-team' && styles.managementMiniTabActive]}
                     onPress={() => setActivePanel('manage-team')}
                   >
-                    <Text style={[styles.managementMiniTabText, activePanel === 'manage-team' && styles.managementMiniTabTextActive]}>Time</Text>
+                    <Text style={[styles.managementMiniTabText, activePanel === 'manage-team' && styles.managementMiniTabTextActive]}>{t('missoes.overview.entry_team_title')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.managementMiniTab, activePanel === 'manage-messages' && styles.managementMiniTabActive]}
                     onPress={() => setActivePanel('manage-messages')}
                   >
-                    <Text style={[styles.managementMiniTabText, activePanel === 'manage-messages' && styles.managementMiniTabTextActive]}>Mensagem</Text>
+                    <Text style={[styles.managementMiniTabText, activePanel === 'manage-messages' && styles.managementMiniTabTextActive]}>{t('missoes.overview.entry_messages_title')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.managementMiniTab, activePanel === 'manage-missions' && styles.managementMiniTabActive]}
                     onPress={() => setActivePanel('manage-missions')}
                   >
-                    <Text style={[styles.managementMiniTabText, activePanel === 'manage-missions' && styles.managementMiniTabTextActive]}>Missões</Text>
+                    <Text style={[styles.managementMiniTabText, activePanel === 'manage-missions' && styles.managementMiniTabTextActive]}>{t('missoes.overview.entry_missions_title')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -972,7 +744,7 @@ export function MissoesScreen() {
 
             {!!managementData.equipes.length && (
               <Card style={styles.joinCard}>
-                <Text style={styles.joinLabel}>Equipe em gestão</Text>
+                <Text style={styles.joinLabel}>{t('missoes.manage.team_in_management')}</Text>
                 <TouchableOpacity
                   style={styles.dropdownTrigger}
                   activeOpacity={0.8}
@@ -983,8 +755,8 @@ export function MissoesScreen() {
                     selectedManagerEquipeId === null && styles.dropdownTriggerPlaceholder,
                   ]}>
                     {selectedManagerEquipeId === 0
-                      ? 'Todas as equipes'
-                      : managementData.equipes.find((equipe) => equipe.id === selectedManagerEquipeId)?.nome ?? 'Selecione a equipe'}
+                      ? t('missoes.manage.all_teams')
+                      : managementData.equipes.find((equipe) => equipe.id === selectedManagerEquipeId)?.nome ?? t('missoes.manage.select_team')}
                   </Text>
                   <MaterialCommunityIcons
                     name={managerEquipeDropdownOpen ? 'chevron-up' : 'chevron-down'}
@@ -1002,7 +774,7 @@ export function MissoesScreen() {
                         }}
                         style={[styles.autocompleteOption, styles.autocompleteOptionFirst]}
                       >
-                        <Text style={styles.autocompleteOptionTitle}>Todas as equipes</Text>
+                        <Text style={styles.autocompleteOptionTitle}>{t('missoes.manage.all_teams')}</Text>
                       </TouchableOpacity>
                     )}
                     {managementData.equipes.map((equipe, index) => (
@@ -1026,9 +798,9 @@ export function MissoesScreen() {
             )}
 
             {activePanel === 'manage-team' && selectedManagerEquipeId !== 0 && <Card style={styles.joinCard}>
-              <Text style={styles.joinLabel}>Atribuições</Text>
+              <Text style={styles.joinLabel}>{t('missoes.manage.assignments_title')}</Text>
               <Input
-                label="Servidor"
+                label={t('missoes.manage.server_label')}
                 value={participantSearch}
                 onChangeText={(value) => {
                   setParticipantSearch(value);
@@ -1036,7 +808,7 @@ export function MissoesScreen() {
                     setSelectedParticipantId(null);
                   }
                 }}
-                placeholder="Busque por nome, função, equipe ou turno"
+                placeholder={t('missoes.manage.participant_search_placeholder')}
                 autoCapitalize="words"
                 autoCorrect={false}
               />
@@ -1045,7 +817,7 @@ export function MissoesScreen() {
                   <View style={styles.selectedParticipantContent}>
                     <Text style={styles.managerRowTitle}>{selectedParticipant.nome}</Text>
                     <Text style={styles.managerRowMeta}>
-                      {selectedParticipant.funcao || 'Sem função'}
+                      {selectedParticipant.funcao || t('missoes.manage.no_role')}
                       {selectedParticipant.equipe_nome ? ` • ${selectedParticipant.equipe_nome}` : ''}
                       {selectedParticipant.turno_nome ? ` • ${selectedParticipant.turno_nome}` : ''}
                     </Text>
@@ -1077,7 +849,7 @@ export function MissoesScreen() {
                     >
                       <Text style={styles.autocompleteOptionTitle}>{participant.nome}</Text>
                       <Text style={styles.autocompleteOptionMeta}>
-                        {participant.funcao || 'Sem função'}
+                        {participant.funcao || t('missoes.manage.no_role')}
                         {participant.equipe_nome ? ` • ${participant.equipe_nome}` : ''}
                         {participant.turno_nome ? ` • ${participant.turno_nome}` : ''}
                       </Text>
@@ -1086,11 +858,11 @@ export function MissoesScreen() {
                 </View>
               )}
               {participantSearch.trim().length > 0 && !filteredParticipants.length && !selectedParticipant && (
-                <Text style={styles.autocompleteEmpty}>Nenhum servidor encontrado.</Text>
+                <Text style={styles.autocompleteEmpty}>{t('missoes.manage.no_server_found')}</Text>
               )}
               {!!managementData.turnos.length && (
                 <>
-                  <Text style={styles.joinLabel}>Turno</Text>
+                  <Text style={styles.joinLabel}>{t('missoes.manage.shift_label')}</Text>
                   <TouchableOpacity
                     style={styles.dropdownTrigger}
                     activeOpacity={0.8}
@@ -1100,7 +872,7 @@ export function MissoesScreen() {
                       styles.dropdownTriggerText,
                       !selectedManagerTurno && styles.dropdownTriggerPlaceholder,
                     ]}>
-                      {selectedManagerTurno?.nome ?? 'Sem turno'}
+                      {selectedManagerTurno?.nome ?? t('missoes.manage.no_shift')}
                     </Text>
                     <MaterialCommunityIcons
                       name={managerTurnoDropdownOpen ? 'chevron-up' : 'chevron-down'}
@@ -1117,7 +889,7 @@ export function MissoesScreen() {
                         }}
                         style={[styles.autocompleteOption, styles.autocompleteOptionFirst]}
                       >
-                        <Text style={styles.autocompleteOptionTitle}>Sem turno</Text>
+                        <Text style={styles.autocompleteOptionTitle}>{t('missoes.manage.no_shift')}</Text>
                       </TouchableOpacity>
                       {managementData.turnos.map((turno) => (
                         <TouchableOpacity
@@ -1136,7 +908,7 @@ export function MissoesScreen() {
                 </>
               )}
               <Button
-                label="SALVAR ATRIBUIÇÃO"
+                label={t('missoes.manage.save_assignment_cta')}
                 variant="secondary"
                 onPress={() => {
                   if (!eventoAtivo?.id || !selectedManagerEquipeId || !selectedParticipantId) return;
@@ -1154,15 +926,15 @@ export function MissoesScreen() {
                 }}
                 disabled={isOffline || !selectedManagerEquipeId || !selectedParticipantId || managementAction.isPending}
               />
-              <Text style={styles.joinLabel}>Membros da equipe</Text>
+              <Text style={styles.joinLabel}>{t('missoes.manage.team_members_title')}</Text>
               {!managementData.alocacoes.length && (
-                <Text style={styles.autocompleteEmpty}>Nenhum membro alocado nesta equipe.</Text>
+                <Text style={styles.autocompleteEmpty}>{t('missoes.manage.no_members_allocated')}</Text>
               )}
               {!!managementData.alocacoes.length && managementData.alocacoes.map((allocation) => (
                 <View key={allocation.usuario_id} style={styles.managerRow}>
                   <View style={styles.managerRowContent}>
                     <Text style={styles.managerRowTitle}>{allocation.nome}</Text>
-                    <Text style={styles.managerRowMeta}>{allocation.turno || 'Sem turno'}</Text>
+                    <Text style={styles.managerRowMeta}>{allocation.turno || t('missoes.manage.no_shift')}</Text>
                   </View>
                   {allocation.usuario_id !== (currentUser?.id ?? 0) && (
                     <TouchableOpacity
@@ -1173,12 +945,12 @@ export function MissoesScreen() {
                           return;
                         }
                         Alert.alert(
-                          'Remover membro',
-                          `Deseja remover ${allocation.nome} desta equipe?`,
+                          t('missoes.manage.remove_member_title'),
+                          t('missoes.manage.remove_member_confirm', { name: allocation.nome }),
                           [
-                            { text: 'Cancelar', style: 'cancel' },
+                            { text: t('missoes.card.cancel_cta'), style: 'cancel' },
                             {
-                              text: 'Remover',
+                              text: t('missoes.manage.remove_cta'),
                               style: 'destructive',
                               onPress: () => {
                                 managementAction.mutate({
@@ -1202,12 +974,12 @@ export function MissoesScreen() {
 
             {activePanel === 'manage-missions' && (
             <Card style={styles.joinCard}>
-              <Text style={styles.joinLabel}>{editingMissionId ? 'Editar missão' : 'Nova missão'}</Text>
-              <Input label="Título da missão" value={managerMissionTitle} onChangeText={setManagerMissionTitle} />
-              <Input label="Descrição" value={managerMissionDescription} onChangeText={setManagerMissionDescription} multiline numberOfLines={3} />
+              <Text style={styles.joinLabel}>{editingMissionId ? t('missoes.manage.edit_mission_title') : t('missoes.manage.new_mission_title')}</Text>
+              <Input label={t('missoes.manage.mission_title_label')} value={managerMissionTitle} onChangeText={setManagerMissionTitle} />
+              <Input label={t('missoes.manage.mission_description_label')} value={managerMissionDescription} onChangeText={setManagerMissionDescription} multiline numberOfLines={3} />
               {editingMissionId !== null && (
                 <Text style={styles.requestStatusText}>
-                  No app, a edição altera título, descrição, início e prazo. Para mudar equipe, destinatário ou tipo de conclusão, use a web.
+                  {t('missoes.manage.edit_mission_hint')}
                 </Text>
               )}
               <View style={styles.choiceList}>
@@ -1221,7 +993,7 @@ export function MissoesScreen() {
                     style={[styles.choiceChip, managerMissionMode === mode && styles.choiceChipActive]}
                   >
                     <Text style={[styles.choiceChipText, managerMissionMode === mode && styles.choiceChipTextActive]}>
-                      {mode === 'AVULSA' ? 'Avulsa' : 'Recorrente diária'}
+                      {mode === 'AVULSA' ? t('missoes.manage.mode_single') : t('missoes.manage.mode_recurring')}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -1229,7 +1001,7 @@ export function MissoesScreen() {
               {managerMissionMode === 'AVULSA' ? (
                 <>
                   <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>Início (opcional)</Text>
+                    <Text style={styles.fieldLabel}>{t('missoes.manage.start_optional_label')}</Text>
                     <TouchableOpacity
                       style={styles.dropdownTrigger}
                       activeOpacity={0.8}
@@ -1239,13 +1011,13 @@ export function MissoesScreen() {
                         styles.dropdownTriggerText,
                         !managerMissionStartAt && styles.dropdownTriggerPlaceholder,
                       ]}>
-                        {formatDateTimeLabel(managerMissionStartAt, 'Selecione data e hora')}
+                        {formatDateTimeLabel(managerMissionStartAt, t('missoes.manage.select_date_time'))}
                       </Text>
                       <MaterialCommunityIcons name="calendar-clock-outline" size={18} color={colors.text.muted} />
                     </TouchableOpacity>
                   </View>
                   <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>Prazo (opcional)</Text>
+                    <Text style={styles.fieldLabel}>{t('missoes.manage.deadline_optional_label')}</Text>
                     <TouchableOpacity
                       style={styles.dropdownTrigger}
                       activeOpacity={0.8}
@@ -1255,7 +1027,7 @@ export function MissoesScreen() {
                         styles.dropdownTriggerText,
                         !managerMissionDeadlineAt && styles.dropdownTriggerPlaceholder,
                       ]}>
-                        {formatDateTimeLabel(managerMissionDeadlineAt, 'Selecione data e hora')}
+                        {formatDateTimeLabel(managerMissionDeadlineAt, t('missoes.manage.select_date_time'))}
                       </Text>
                       <MaterialCommunityIcons name="calendar-clock-outline" size={18} color={colors.text.muted} />
                     </TouchableOpacity>
@@ -1264,7 +1036,7 @@ export function MissoesScreen() {
               ) : (
                 <>
                   <Input
-                    label="Data inicial da recorrência"
+                    label={t('missoes.manage.recurrence_start_date_label')}
                     value={managerMissionRecurringStartDate}
                     onChangeText={setManagerMissionRecurringStartDate}
                     placeholder="YYYY-MM-DD"
@@ -1272,7 +1044,7 @@ export function MissoesScreen() {
                     autoCorrect={false}
                   />
                   <Input
-                    label="Data final da recorrência (opcional)"
+                    label={t('missoes.manage.recurrence_end_date_label')}
                     value={managerMissionRecurringEndDate}
                     onChangeText={setManagerMissionRecurringEndDate}
                     placeholder="YYYY-MM-DD"
@@ -1280,7 +1052,7 @@ export function MissoesScreen() {
                     autoCorrect={false}
                   />
                   <Input
-                    label="Hora de início diária"
+                    label={t('missoes.manage.recurrence_start_time_label')}
                     value={managerMissionRecurringStartTime}
                     onChangeText={setManagerMissionRecurringStartTime}
                     placeholder="08:00"
@@ -1288,7 +1060,7 @@ export function MissoesScreen() {
                     autoCorrect={false}
                   />
                   <Input
-                    label="Hora de prazo diária (opcional)"
+                    label={t('missoes.manage.recurrence_deadline_time_label')}
                     value={managerMissionRecurringDeadlineTime}
                     onChangeText={setManagerMissionRecurringDeadlineTime}
                     placeholder="12:00"
@@ -1304,7 +1076,7 @@ export function MissoesScreen() {
                     style={[styles.choiceChip, managerMissionTargetUsuarioIds.length === 0 && styles.choiceChipActive]}
                   >
                     <Text style={[styles.choiceChipText, managerMissionTargetUsuarioIds.length === 0 && styles.choiceChipTextActive]}>
-                      Equipe toda
+                      {t('missoes.manage.whole_team')}
                     </Text>
                   </TouchableOpacity>
                   {(managementData?.alocacoes ?? []).map((a) => (
@@ -1325,7 +1097,7 @@ export function MissoesScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-                <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CONCLUSÃO</Text>
+                <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('missoes.manage.completion_label')}</Text>
                 <View style={styles.choiceList}>
                   {(['TODOS', 'QUALQUER'] as const).map((type) => (
                     <TouchableOpacity
@@ -1334,14 +1106,14 @@ export function MissoesScreen() {
                       style={[styles.choiceChip, managerMissionType === type && styles.choiceChipActive]}
                     >
                       <Text style={[styles.choiceChipText, managerMissionType === type && styles.choiceChipTextActive]}>
-                        {type === 'TODOS' ? 'Todos os membros' : 'Qualquer membro'}
+                        {type === 'TODOS' ? t('missoes.manage.completion_all_members') : t('missoes.manage.completion_any_member')}
                       </Text>
                     </TouchableOpacity>
                   ))}
                 </View>
               </>
               <Button
-                label={editingMissionId !== null ? 'SALVAR EDIÇÃO' : 'CRIAR MISSÃO'}
+                label={editingMissionId !== null ? t('missoes.manage.save_edit_cta') : t('missoes.manage.create_mission_cta')}
                 onPress={() => {
                   if (!eventoAtivo?.id || selectedManagerEquipeId === null || !managerMissionTitle.trim()) return;
                   if (isOffline) {
@@ -1387,12 +1159,12 @@ export function MissoesScreen() {
               />
               {editingMissionId !== null && (
                 <TouchableOpacity onPress={resetManagerMissionForm} style={styles.miniAction}>
-                  <Text style={styles.miniActionText}>Cancelar edição</Text>
+                  <Text style={styles.miniActionText}>{t('missoes.manage.cancel_edit_cta')}</Text>
                 </TouchableOpacity>
               )}
-              <Text style={styles.joinLabel}>Últimas 5 missões criadas</Text>
+              <Text style={styles.joinLabel}>{t('missoes.manage.latest_missions_title')}</Text>
               {!latestManagedMissions.length && (
-                <Text style={styles.autocompleteEmpty}>Nenhuma missão criada nesta equipe.</Text>
+                <Text style={styles.autocompleteEmpty}>{t('missoes.manage.no_missions_created')}</Text>
               )}
               {latestManagedMissions.map((missao) => (
                 <ManagedMissionCard
@@ -1421,12 +1193,12 @@ export function MissoesScreen() {
                       return;
                     }
                     Alert.alert(
-                      'Remover missão',
-                      `Deseja remover a missão "${missao.titulo}"? Esta ação não pode ser desfeita.`,
+                      t('missoes.manage.remove_mission_title'),
+                      t('missoes.manage.remove_mission_confirm', { title: missao.titulo }),
                       [
-                        { text: 'Cancelar', style: 'cancel' },
+                        { text: t('missoes.card.cancel_cta'), style: 'cancel' },
                         {
-                          text: 'Remover',
+                          text: t('missoes.manage.remove_cta'),
                           style: 'destructive',
                           onPress: () => {
                             managementAction.mutate({
@@ -1455,13 +1227,13 @@ export function MissoesScreen() {
                   onPress={() => setManagedMissionsModalVisible(true)}
                 >
                   <Text style={styles.seeMoreButtonText}>
-                    Ver mais missões ({managedMissionFeed.length - latestManagedMissions.length})
+                    {t('missoes.manage.see_more_missions', { count: managedMissionFeed.length - latestManagedMissions.length })}
                   </Text>
                 </TouchableOpacity>
               )}
               {!!managementData.recorrencias.length && (
                 <>
-                  <Text style={styles.joinLabel}>Recorrências diárias</Text>
+                  <Text style={styles.joinLabel}>{t('missoes.manage.daily_recurrences_title')}</Text>
                   {managementData.recorrencias.map((recorrencia) => (
                     <View key={recorrencia.id} style={styles.managerBlock}>
                       <Text style={styles.managerRowTitle}>{recorrencia.titulo}</Text>
@@ -1475,7 +1247,7 @@ export function MissoesScreen() {
                           month: '2-digit',
                           year: 'numeric',
                         })}
-                        {recorrencia.data_fim ? ` até ${formatMissionDate(recorrencia.data_fim, {
+                        {recorrencia.data_fim ? ` ${t('missoes.manage.until')} ${formatMissionDate(recorrencia.data_fim, {
                           day: '2-digit',
                           month: '2-digit',
                           year: 'numeric',
@@ -1489,12 +1261,12 @@ export function MissoesScreen() {
                             return;
                           }
                           Alert.alert(
-                            'Remover recorrência',
-                            `Deseja remover a recorrência "${recorrencia.titulo}"? Todas as missões diárias geradas por ela serão excluídas.`,
+                            t('missoes.manage.remove_recurrence_title'),
+                            t('missoes.manage.remove_recurrence_confirm', { title: recorrencia.titulo }),
                             [
-                              { text: 'Cancelar', style: 'cancel' },
+                              { text: t('missoes.card.cancel_cta'), style: 'cancel' },
                               {
-                                text: 'Remover',
+                                text: t('missoes.manage.remove_cta'),
                                 style: 'destructive',
                                 onPress: () => {
                                   managementAction.mutate({
@@ -1510,7 +1282,7 @@ export function MissoesScreen() {
                         }}
                         style={styles.miniAction}
                       >
-                        <Text style={styles.miniActionText}>Remover recorrência</Text>
+                        <Text style={styles.miniActionText}>{t('missoes.manage.remove_recurrence_cta')}</Text>
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -1521,17 +1293,17 @@ export function MissoesScreen() {
 
             {activePanel === 'manage-messages' && (
             <Card style={styles.joinCard}>
-              <Text style={styles.joinLabel}>Mensagem da equipe</Text>
-              <Input label="Título" value={managerMessageTitle} onChangeText={setManagerMessageTitle} />
-              <Input label="Mensagem" value={managerMessageBody} onChangeText={setManagerMessageBody} multiline numberOfLines={4} />
-              <Text style={styles.fieldLabel}>PARA</Text>
+              <Text style={styles.joinLabel}>{t('missoes.manage.team_message_title')}</Text>
+              <Input label={t('missoes.manage.title_label')} value={managerMessageTitle} onChangeText={setManagerMessageTitle} />
+              <Input label={t('missoes.manage.message_label')} value={managerMessageBody} onChangeText={setManagerMessageBody} multiline numberOfLines={4} />
+              <Text style={styles.fieldLabel}>{t('missoes.manage.to_label')}</Text>
               <View style={styles.choiceList}>
                 <TouchableOpacity
                   onPress={() => setManagerMessageTargetUsuarioId(null)}
                   style={[styles.choiceChip, managerMessageTargetUsuarioId === null && styles.choiceChipActive]}
                 >
                   <Text style={[styles.choiceChipText, managerMessageTargetUsuarioId === null && styles.choiceChipTextActive]}>
-                    Equipe toda
+                    {t('missoes.manage.whole_team')}
                   </Text>
                 </TouchableOpacity>
                 {(managementData?.alocacoes ?? []).map((a) => (
@@ -1547,7 +1319,7 @@ export function MissoesScreen() {
                 ))}
               </View>
               <Button
-                label="ENVIAR MENSAGEM"
+                label={t('missoes.manage.send_message_cta')}
                 variant="secondary"
                 onPress={() => {
                   if (!eventoAtivo?.id || !selectedManagerEquipeId || !managerMessageTitle.trim() || !managerMessageBody.trim()) return;
@@ -1577,7 +1349,7 @@ export function MissoesScreen() {
                   <Text style={styles.managerRowTitle}>{mensagem.titulo}</Text>
                   <Text style={styles.managerRowMeta}>{mensagem.mensagem}</Text>
                   <Text style={styles.managerRowMeta}>
-                    Para: {mensagem.usuario_nome ?? mensagem.equipe_nome}
+                    {t('missoes.manage.message_to', { target: mensagem.usuario_nome ?? mensagem.equipe_nome })}
                   </Text>
                   <TouchableOpacity
                     onPress={() => {
@@ -1595,7 +1367,7 @@ export function MissoesScreen() {
                     }}
                     style={styles.miniAction}
                   >
-                    <Text style={styles.miniActionText}>Excluir</Text>
+                    <Text style={styles.miniActionText}>{t('missoes.manage.delete_cta')}</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -1615,7 +1387,7 @@ export function MissoesScreen() {
           <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
             <View style={styles.dtpHandle} />
             <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>Mensagens da missão</Text>
+              <Text style={styles.dtpTitle}>{t('missoes.messages.section_title')}</Text>
               <TouchableOpacity onPress={() => setMissionMessagesModalVisible(false)} style={styles.dtpClose}>
                 <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
               </TouchableOpacity>
@@ -1643,17 +1415,17 @@ export function MissoesScreen() {
                   disabled={missionMessagesPage === 0}
                   onPress={() => setMissionMessagesPage((page) => Math.max(0, page - 1))}
                 >
-                  <Text style={styles.paginationButtonText}>Anterior</Text>
+                  <Text style={styles.paginationButtonText}>{t('missoes.manage.previous_page_cta')}</Text>
                 </TouchableOpacity>
                 <Text style={styles.paginationLabel}>
-                  Página {missionMessagesPage + 1} de {missionMessagesTotalPages}
+                  {t('missoes.manage.page_indicator', { page: missionMessagesPage + 1, total: missionMessagesTotalPages })}
                 </Text>
                 <TouchableOpacity
                   style={[styles.paginationButton, missionMessagesPage >= missionMessagesTotalPages - 1 && styles.paginationButtonDisabled]}
                   disabled={missionMessagesPage >= missionMessagesTotalPages - 1}
                   onPress={() => setMissionMessagesPage((page) => Math.min(missionMessagesTotalPages - 1, page + 1))}
                 >
-                  <Text style={styles.paginationButtonText}>Próxima</Text>
+                  <Text style={styles.paginationButtonText}>{t('missoes.manage.next_page_cta')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1671,7 +1443,7 @@ export function MissoesScreen() {
           <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
             <View style={styles.dtpHandle} />
             <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>Missões concluídas</Text>
+              <Text style={styles.dtpTitle}>{t('missoes.manage.completed_missions_title')}</Text>
               <TouchableOpacity onPress={() => setCompletedMissionsModalVisible(false)} style={styles.dtpClose}>
                 <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
               </TouchableOpacity>
@@ -1708,17 +1480,17 @@ export function MissoesScreen() {
                   disabled={completedMissionsPage === 0}
                   onPress={() => setCompletedMissionsPage((page) => Math.max(0, page - 1))}
                 >
-                  <Text style={styles.paginationButtonText}>Anterior</Text>
+                  <Text style={styles.paginationButtonText}>{t('missoes.manage.previous_page_cta')}</Text>
                 </TouchableOpacity>
                 <Text style={styles.paginationLabel}>
-                  Página {completedMissionsPage + 1} de {completedMissionTotalPages}
+                  {t('missoes.manage.page_indicator', { page: completedMissionsPage + 1, total: completedMissionTotalPages })}
                 </Text>
                 <TouchableOpacity
                   style={[styles.paginationButton, completedMissionsPage >= completedMissionTotalPages - 1 && styles.paginationButtonDisabled]}
                   disabled={completedMissionsPage >= completedMissionTotalPages - 1}
                   onPress={() => setCompletedMissionsPage((page) => Math.min(completedMissionTotalPages - 1, page + 1))}
                 >
-                  <Text style={styles.paginationButtonText}>Próxima</Text>
+                  <Text style={styles.paginationButtonText}>{t('missoes.manage.next_page_cta')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1736,7 +1508,7 @@ export function MissoesScreen() {
           <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
             <View style={styles.dtpHandle} />
             <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>Todas as missões</Text>
+              <Text style={styles.dtpTitle}>{t('missoes.manage.all_missions_title')}</Text>
               <TouchableOpacity onPress={() => setManagedMissionsModalVisible(false)} style={styles.dtpClose}>
                 <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
               </TouchableOpacity>
@@ -1769,12 +1541,12 @@ export function MissoesScreen() {
                       return;
                     }
                     Alert.alert(
-                      'Remover missão',
-                      `Deseja remover a missão "${missao.titulo}"? Esta ação não pode ser desfeita.`,
+                      t('missoes.manage.remove_mission_title'),
+                      t('missoes.manage.remove_mission_confirm', { title: missao.titulo }),
                       [
-                        { text: 'Cancelar', style: 'cancel' },
+                        { text: t('missoes.card.cancel_cta'), style: 'cancel' },
                         {
-                          text: 'Remover',
+                          text: t('missoes.manage.remove_cta'),
                           style: 'destructive',
                           onPress: () => {
                             managementAction.mutate({
@@ -1804,17 +1576,17 @@ export function MissoesScreen() {
                   disabled={managedMissionsPage === 0}
                   onPress={() => setManagedMissionsPage((page) => Math.max(0, page - 1))}
                 >
-                  <Text style={styles.paginationButtonText}>Anterior</Text>
+                  <Text style={styles.paginationButtonText}>{t('missoes.manage.previous_page_cta')}</Text>
                 </TouchableOpacity>
                 <Text style={styles.paginationLabel}>
-                  Página {managedMissionsPage + 1} de {managedMissionTotalPages}
+                  {t('missoes.manage.page_indicator', { page: managedMissionsPage + 1, total: managedMissionTotalPages })}
                 </Text>
                 <TouchableOpacity
                   style={[styles.paginationButton, managedMissionsPage >= managedMissionTotalPages - 1 && styles.paginationButtonDisabled]}
                   disabled={managedMissionsPage >= managedMissionTotalPages - 1}
                   onPress={() => setManagedMissionsPage((page) => Math.min(managedMissionTotalPages - 1, page + 1))}
                 >
-                  <Text style={styles.paginationButtonText}>Próxima</Text>
+                  <Text style={styles.paginationButtonText}>{t('missoes.manage.next_page_cta')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1833,7 +1605,7 @@ export function MissoesScreen() {
             <View style={styles.dtpHandle} />
             <View style={styles.dtpHeader}>
               <Text style={styles.dtpTitle}>
-                {missionDatePickerField === 'start' ? 'Início' : 'Prazo'}
+                {missionDatePickerField === 'start' ? t('missoes.manage.start_label') : t('missoes.manage.deadline_label')}
               </Text>
               <TouchableOpacity onPress={() => setMissionDatePickerField(null)} style={styles.dtpClose}>
                 <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
@@ -1844,13 +1616,13 @@ export function MissoesScreen() {
                 onPress={() => setMissionDatePickerMode('date')}
                 style={[styles.choiceChip, missionDatePickerMode === 'date' && styles.choiceChipActive]}
               >
-                <Text style={[styles.choiceChipText, missionDatePickerMode === 'date' && styles.choiceChipTextActive]}>Data</Text>
+                <Text style={[styles.choiceChipText, missionDatePickerMode === 'date' && styles.choiceChipTextActive]}>{t('missoes.manage.date_label')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setMissionDatePickerMode('time')}
                 style={[styles.choiceChip, missionDatePickerMode === 'time' && styles.choiceChipActive]}
               >
-                <Text style={[styles.choiceChipText, missionDatePickerMode === 'time' && styles.choiceChipTextActive]}>Hora</Text>
+                <Text style={[styles.choiceChipText, missionDatePickerMode === 'time' && styles.choiceChipTextActive]}>{t('missoes.manage.time_label')}</Text>
               </TouchableOpacity>
             </View>
             <DateTimePicker
@@ -1863,10 +1635,10 @@ export function MissoesScreen() {
             />
             <View style={styles.dtpActions}>
               <TouchableOpacity onPress={applyMissionDateTimeValue} style={styles.miniAction}>
-                <Text style={styles.miniActionText}>Aplicar</Text>
+                <Text style={styles.miniActionText}>{t('missoes.manage.apply_cta')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={clearMissionDateTimeValue} style={styles.miniAction}>
-                <Text style={styles.miniActionText}>Limpar</Text>
+                <Text style={styles.miniActionText}>{t('missoes.manage.clear_cta')}</Text>
               </TouchableOpacity>
             </View>
           </Pressable>
@@ -1875,1267 +1647,3 @@ export function MissoesScreen() {
     </View>
   );
 }
-
-function MissionNotificationCard({
-  notification,
-  onPress,
-}: {
-  notification: MissionNotification;
-  onPress: () => void;
-}) {
-  const isUnread = !notification.lido_em;
-  const sentAtLabel = formatMissionMessageDateTime(notification.created_at);
-
-  return (
-    <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
-      <Card style={[
-        styles.notificationCard,
-        isUnread ? styles.notificationCardUnread : styles.notificationCardRead,
-      ] as any}>
-        <View style={styles.notifTopRow}>
-          <Text style={[styles.notifTitle, !isUnread && styles.notifTitleRead]}>
-            {notification.titulo}
-          </Text>
-          <View style={[
-            styles.statusBadge,
-            isUnread ? styles.notificationUnread : styles.notificationRead,
-          ]}>
-            <Text style={styles.statusText}>{isUnread ? 'NOVA' : 'LIDA'}</Text>
-          </View>
-        </View>
-        {(!!notification.usuario_nome || !!notification.equipe_nome) && (
-          <Text style={styles.notifMeta}>
-            {notification.usuario_nome
-              ? `Para: ${notification.usuario_nome}`
-              : `Equipe: ${notification.equipe_nome}`}
-          </Text>
-        )}
-        <Text style={[styles.notifBody, !isUnread && styles.notifBodyRead]}>
-          {notification.mensagem}
-        </Text>
-        {!!sentAtLabel && (
-          <Text style={styles.notifTimestamp}>
-            Enviada em {sentAtLabel}
-          </Text>
-        )}
-      </Card>
-    </TouchableOpacity>
-  );
-}
-
-function MissaoCard({
-  missao,
-  currentUserId,
-  onToggle,
-  onAssumirTarefa,
-  disabled,
-  timelineNow,
-}: {
-  missao: Missao;
-  currentUserId: number;
-  onToggle: () => void;
-  onAssumirTarefa: () => void;
-  disabled?: boolean;
-  timelineNow?: number;
-}) {
-  const [membrosExpanded, setMembrosExpanded] = React.useState(false);
-  const [expanded, setExpanded] = React.useState(false);
-
-  const targetUserIds = missao.usuario_ids?.length ? missao.usuario_ids : (missao.usuario_id ? [missao.usuario_id] : []);
-  const isIndividual = targetUserIds.length > 0;
-  const isQualquer = missao.tipo_conclusao === 'QUALQUER';
-  const missaoEncerrada = missao.status === 'CONCLUIDA';
-  const emExecucao = missao.status === 'EM_EXECUCAO';
-  const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
-  const concluida = missao.status_usuario === 'CONCLUIDA';
-  const encerrada = missaoEncerrada && !concluida;
-  const emAndamento = missao.status_usuario === 'EM_ANDAMENTO';
-  const deadlineAt = React.useMemo(
-    () => parseMissionDate(missao.prazo_at),
-    [missao.prazo_at],
-  );
-  const urgencyMeta = getMissionUrgencyMeta(missao, currentUserId, timelineNow ?? Date.now());
-  const vencida = deadlineAt
-    ? deadlineAt.getTime() <= (timelineNow ?? Date.now())
-    : missao.vencida;
-
-  React.useEffect(() => {
-    if (concluida || encerrada) setExpanded(false);
-  }, [concluida, encerrada]);
-
-  const isCollapsed = (concluida || encerrada) && !expanded;
-  const canUndoAfterDeadline = !(vencida && concluida);
-
-  // For QUALQUER: can the current user toggle? Only if they are executor.
-  // For TODOS: always toggleable unless mission is closed.
-  const podeToggle = !missaoEncerrada && (
-    isQualquer
-      ? euSouExecutor && (emExecucao || emAndamento || (concluida && canUndoAfterDeadline))
-      : (!concluida || canUndoAfterDeadline)
-  );
-  const visibleMembros = isIndividual
-    ? missao.membros.filter((m) => targetUserIds.includes(m.usuario_id))
-    : missao.membros;
-  const hasOtherPendingMembers = !isQualquer && visibleMembros.some(
-    (m) => m.usuario_id !== currentUserId && m.status_membro !== 'CONCLUIDA',
-  );
-  const markingWillCloseMission = !concluida && (isQualquer || !hasOtherPendingMembers);
-  const metaIcon = isIndividual ? 'account' : 'account-group';
-  const metaLabel = isIndividual ? 'Para você' : missao.equipe_nome;
-
-  const handleToggle = () => {
-    if (markingWillCloseMission) {
-      Alert.alert(
-        'Confirmar conclusão',
-        vencida
-          ? 'Esta missão está fora do prazo. Ao concluir, isso será registrado na missão.'
-          : isQualquer
-          ? 'Tem certeza que deseja marcar esta missão como concluída? Esta ação não poderá ser desfeita.'
-          : 'Ao marcar sua parte como feita, a missão será concluída para toda a equipe. Esta ação não poderá ser desfeita.',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          { text: 'Concluir', style: 'destructive', onPress: onToggle },
-        ],
-      );
-      return;
-    }
-
-    onToggle();
-  };
-
-  // Show "Assumir" when QUALQUER + ATIVA + user hasn't assumed yet
-  const podeAssumir = isQualquer && missao.status === 'ATIVA';
-
-  // Accent color
-  const accentStyle = vencida
-    ? styles.missaoAccentVencida
-    : concluida
-      ? styles.missaoAccentDone
-      : emExecucao
-        ? styles.missaoAccentExec
-        : styles.missaoAccent;
-
-  // Badge label
-  let badgeLabel = 'PENDENTE';
-  let badgeStyle = styles.statusAtiva;
-  // For TODOS: personal completion ≠ mission done — badge tracks mission status, not user status.
-  // For QUALQUER: user completing = mission done, so personal status drives the badge.
-  const showFeita = isQualquer ? concluida : missaoEncerrada;
-  if (vencida && !concluida) { badgeLabel = 'VENCIDA'; badgeStyle = styles.statusVencida; }
-  else if (showFeita) { badgeLabel = 'FEITA'; badgeStyle = styles.statusDone; }
-  else if (missaoEncerrada) { badgeLabel = 'ENCERRADA'; badgeStyle = styles.statusEncerrada; }
-  else if (emAndamento) { badgeLabel = 'EM ANDAMENTO'; badgeStyle = styles.statusExec; }
-  else if (emExecucao && !euSouExecutor) { badgeLabel = 'EM EXECUÇÃO'; badgeStyle = styles.statusExec; }
-
-  // Helper text
-  let helperText = '';
-  if (vencida && concluida) {
-    helperText = 'Missão concluída após o prazo. Essa conclusão não pode mais ser desfeita.';
-  } else if (vencida && !concluida) {
-    helperText = isIndividual
-      ? 'Prazo expirado. Você ainda pode concluir esta missão; isso será registrado.'
-      : 'Prazo expirado. A conclusão após o prazo será registrada.';
-  } else if (missaoEncerrada && !concluida) {
-    helperText = 'Missão encerrada pela coordenação.';
-  } else if (isIndividual) {
-    helperText = concluida
-      ? ''
-      : 'Toque para marcar como feita.';
-  } else if (isQualquer) {
-    if (missao.status === 'ATIVA') {
-      helperText = 'Nenhum membro assumiu ainda.';
-    } else if (emExecucao && !euSouExecutor) {
-      const executor = visibleMembros.find((m) => m.usuario_id === missao.executor_usuario_id);
-      helperText = executor ? `Em execução por ${executor.nome}.` : 'Em execução por outro membro.';
-    } else if (euSouExecutor && emAndamento) {
-      helperText = 'Toque para marcar como feita.';
-    } else if (euSouExecutor && concluida) {
-      helperText = missaoEncerrada || !canUndoAfterDeadline ? '' : 'Toque para desfazer a conclusão.';
-    }
-  } else {
-    helperText = missaoEncerrada
-      ? ''
-      : concluida
-        ? (canUndoAfterDeadline ? 'Toque para marcar como pendente.' : '')
-        : hasOtherPendingMembers
-          ? 'Toque para marcar sua parte como feita.'
-          : 'Toque para concluir a missão para toda a equipe.';
-  }
-
-  // Members for collapse
-  const showMembros = !isIndividual && visibleMembros.length > 0;
-  const membrosConcluidos = visibleMembros.filter((m) => m.status_membro === 'CONCLUIDA');
-  const membrosPendentes = visibleMembros.filter((m) => m.status_membro !== 'CONCLUIDA');
-  const collapseLabel = isQualquer
-    ? `${membrosConcluidos.length} concluíram`
-    : `${membrosConcluidos.length}/${visibleMembros.length} concluídos`;
-
-  return (
-    <Card style={[
-      styles.missaoCard,
-      disabled && styles.cardDisabled,
-      (concluida || encerrada) && styles.cardConcluida,
-      urgencyMeta.level === 'warning' && styles.cardUrgencyWarning,
-      (urgencyMeta.level === 'critical' || urgencyMeta.level === 'overdue') && styles.cardUrgencyCritical,
-    ].filter(Boolean) as any}>
-      <View style={accentStyle} />
-      <View style={styles.alocContent}>
-        {/* Title row: expands when collapsed; collapses when expanded+concluida; toggles status otherwise */}
-        <TouchableOpacity
-          activeOpacity={isCollapsed || concluida || encerrada ? 0.7 : (podeToggle ? 0.8 : 1)}
-          onPress={
-            isCollapsed
-              ? () => setExpanded(true)
-              : (concluida && !isQualquer && !missaoEncerrada && podeToggle)
-                ? handleToggle
-                : (concluida || encerrada)
-                  ? () => setExpanded(false)
-                  : podeToggle ? handleToggle : undefined
-          }
-          disabled={!isCollapsed && !concluida && !encerrada && (disabled || !podeToggle)}
-        >
-          <View style={styles.missaoRow}>
-            <MaterialCommunityIcons
-              name={concluida || encerrada ? 'check-circle' : emAndamento ? 'progress-check' : 'circle-outline'}
-              size={18}
-              color={concluida ? colors.status.active : encerrada ? colors.brand.primary : emAndamento ? colors.brand.accent : colors.brand.primary}
-            />
-            <Text style={[styles.missaoTitulo, (concluida || encerrada) && styles.missaoTituloDone]}>
-              {missao.titulo}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {!isCollapsed && (
-          <>
-            {!!missao.descricao && (
-              <Text style={[styles.missaoDesc, (concluida || encerrada) && styles.missaoDescDone]}>{missao.descricao}</Text>
-            )}
-
-            {/* Meta row */}
-            <View style={styles.alocRow}>
-              <MaterialCommunityIcons name={metaIcon} size={14} color={colors.text.muted} />
-              <Text style={[styles.missaoMeta, (concluida || encerrada) && styles.missaoMetaDone]}>{metaLabel}</Text>
-              <View style={[styles.statusBadge, badgeStyle]}>
-                <Text style={styles.statusText}>{badgeLabel}</Text>
-              </View>
-              {isQualquer && !isIndividual && (
-                <View style={styles.tipoBadge}>
-                  <Text style={styles.tipoText}>QUALQUER</Text>
-                </View>
-              )}
-            </View>
-
-            {!!missao.prazo_at && (
-              <View style={styles.prazoRow}>
-                <MaterialCommunityIcons
-                  name="clock-alert-outline"
-                  size={12}
-                  color={vencida ? colors.status.critical : colors.text.muted}
-                />
-                <Text style={[styles.prazoText, vencida && styles.prazoTextVencida]}>
-                  Prazo: {formatMissionDate(missao.prazo_at)}
-                </Text>
-              </View>
-            )}
-
-            {!!urgencyMeta.label && (
-              <View style={[
-                styles.urgencyPill,
-                urgencyMeta.tone === 'critical' ? styles.urgencyPillCritical : styles.urgencyPillWarning,
-              ]}>
-                <MaterialCommunityIcons
-                  name={urgencyMeta.level === 'overdue' ? 'alert-circle-outline' : 'clock-fast'}
-                  size={12}
-                  color={urgencyMeta.tone === 'critical' ? colors.status.critical : colors.brand.accent}
-                />
-                <Text style={[
-                  styles.urgencyPillText,
-                  urgencyMeta.tone === 'critical' ? styles.urgencyPillTextCritical : styles.urgencyPillTextWarning,
-                ]}>
-                  {urgencyMeta.label}
-                </Text>
-              </View>
-            )}
-
-            {!!helperText && (
-              <Text style={[styles.missaoHelperText, (concluida || encerrada) && styles.missaoHelperTextDone]}>
-                {helperText}
-              </Text>
-            )}
-
-            {/* Assumir button (QUALQUER + ATIVA) */}
-            {podeAssumir && (
-              <TouchableOpacity
-                style={[styles.assumirBtn, disabled && styles.cardDisabled]}
-                activeOpacity={0.8}
-                disabled={disabled}
-                onPress={onAssumirTarefa}
-              >
-                <MaterialCommunityIcons name="hand-pointing-right" size={15} color="#fff" />
-                <Text style={styles.assumirBtnText}>ASSUMIR TAREFA</Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Members collapse */}
-            {showMembros && (
-              <>
-                <TouchableOpacity
-                  style={styles.collapseRow}
-                  activeOpacity={0.7}
-                  onPress={() => setMembrosExpanded((v) => !v)}
-                >
-                  <MaterialCommunityIcons
-                    name={membrosExpanded ? 'chevron-up' : 'chevron-down'}
-                    size={15}
-                    color={colors.text.muted}
-                  />
-                  <Text style={styles.collapseLabel}>{collapseLabel}</Text>
-                </TouchableOpacity>
-
-                {membrosExpanded && (
-                  <View style={styles.membrosList}>
-                    {membrosConcluidos.map((m) => (
-                      <View key={m.usuario_id} style={styles.membroRow}>
-                        <MaterialCommunityIcons name="check-circle" size={13} color={colors.status.active} />
-                        <Text style={[styles.membroNome, (concluida || encerrada) && styles.membroNomeDone]}>{m.nome}</Text>
-                      </View>
-                    ))}
-                    {!isQualquer && membrosPendentes.map((m) => (
-                      <View key={m.usuario_id} style={styles.membroRow}>
-                        <MaterialCommunityIcons
-                          name={m.status_membro === 'EM_ANDAMENTO' ? 'progress-check' : 'circle-outline'}
-                          size={13}
-                          color={m.status_membro === 'EM_ANDAMENTO' ? colors.brand.accent : colors.text.muted}
-                        />
-                        <Text style={[styles.membroNome, styles.membroNomePendente]}>{m.nome}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </View>
-    </Card>
-  );
-}
-
-function AlocacaoCard({
-  alocacao,
-  eventoNome,
-}: {
-  alocacao: Alocacao;
-  eventoNome?: string;
-}) {
-  return (
-    <Card style={styles.alocCard}>
-      <View style={styles.alocContent}>
-        {/* Event */}
-        {eventoNome && (
-          <View style={styles.alocRow}>
-            <MaterialCommunityIcons name="flag-variant" size={16} color={colors.brand.primary} />
-            <Text style={styles.alocLabel}>MISSÃO</Text>
-            <Text style={styles.alocValue}>{eventoNome}</Text>
-          </View>
-        )}
-
-        {/* Team */}
-        {!!alocacao.equipe && (
-          <View style={styles.alocRow}>
-            <MaterialCommunityIcons name="account-group" size={16} color={colors.text.muted} />
-            <Text style={styles.alocLabel}>EQUIPE</Text>
-            <Text style={styles.alocValue}>{alocacao.equipe}</Text>
-          </View>
-        )}
-
-        {/* Shift */}
-        {!!alocacao.turno && (
-          <View style={styles.alocRow}>
-            <MaterialCommunityIcons name="clock-outline" size={16} color={colors.text.muted} />
-            <Text style={styles.alocLabel}>TURNO</Text>
-            <Text style={styles.alocValue}>{alocacao.turno}</Text>
-          </View>
-        )}
-      </View>
-    </Card>
-  );
-}
-
-function ManagedMissionCard({
-  missao,
-  expanded,
-  onToggleExpanded,
-  onEdit,
-  onToggleStatus,
-  onDelete,
-}: {
-  missao: MissionManagementState['missoes'][number];
-  expanded: boolean;
-  onToggleExpanded: () => void;
-  onEdit: () => void;
-  onToggleStatus: () => void;
-  onDelete: () => void;
-}) {
-  const membrosConcluidos = missao.membros.filter((membro) => membro.status_membro === 'CONCLUIDA');
-  const membrosPendentes = missao.membros.filter((membro) => membro.status_membro !== 'CONCLUIDA');
-  const targetNames = missao.usuario_nomes?.length
-    ? missao.usuario_nomes
-    : (missao.usuario_id ? [`#${missao.usuario_id}`] : []);
-  const podeConcluirDireto = missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA';
-  const createdAtLabel = formatMissionDateTime(missao.created_at);
-
-  return (
-    <View style={styles.managerBlock}>
-      <TouchableOpacity activeOpacity={0.8} onPress={onToggleExpanded} style={styles.managerBlockHeader}>
-        <View style={styles.managerBlockTitleWrap}>
-          <Text style={styles.managerRowTitle}>{missao.titulo}</Text>
-          {!!createdAtLabel && <Text style={styles.managerRowMeta}>Criada em {createdAtLabel}</Text>}
-        </View>
-        <MaterialCommunityIcons
-          name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={18}
-          color={colors.text.muted}
-        />
-      </TouchableOpacity>
-      {!!missao.descricao && <Text style={styles.managerRowMeta}>{missao.descricao}</Text>}
-      {!!targetNames.length && (
-        <Text style={styles.managerRowMeta}>Para: {targetNames.join(', ')}</Text>
-      )}
-      {!!missao.inicio_at && (
-        <Text style={styles.managerRowMeta}>Início: {formatMissionDateTime(missao.inicio_at)}</Text>
-      )}
-      {!!missao.prazo_at && (
-        <Text style={styles.managerRowMeta}>Prazo: {formatMissionDateTime(missao.prazo_at)}</Text>
-      )}
-      <View style={styles.managerMissionStatusRow}>
-        <View style={[styles.statusBadge, missao.status === 'CONCLUIDA' ? styles.statusDone : styles.statusAtiva]}>
-          <Text style={styles.statusText}>{missao.status === 'CONCLUIDA' ? 'CONCLUÍDA' : 'ATIVA'}</Text>
-        </View>
-        <Text style={styles.managerMissionSummary}>
-          {membrosConcluidos.length}/{missao.membros.length} concluíram
-        </Text>
-      </View>
-      {expanded && (
-        <View style={styles.managerMemberLists}>
-          {!!membrosConcluidos.length && (
-            <View style={styles.managerMemberGroup}>
-              <Text style={styles.managerMemberGroupTitle}>Concluíram</Text>
-              {membrosConcluidos.map((membro) => (
-                <View key={`done-${missao.id}-${membro.usuario_id}`} style={styles.membroRow}>
-                  <MaterialCommunityIcons name="check-circle" size={13} color={colors.status.active} />
-                  <Text style={styles.membroNome}>{membro.nome}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          {!!membrosPendentes.length && (
-            <View style={styles.managerMemberGroup}>
-              <Text style={styles.managerMemberGroupTitle}>Ainda não concluíram</Text>
-              {membrosPendentes.map((membro) => (
-                <View key={`pending-${missao.id}-${membro.usuario_id}`} style={styles.membroRow}>
-                  <MaterialCommunityIcons
-                    name={membro.status_membro === 'EM_ANDAMENTO' ? 'progress-check' : 'circle-outline'}
-                    size={13}
-                    color={membro.status_membro === 'EM_ANDAMENTO' ? colors.brand.accent : colors.text.muted}
-                  />
-                  <Text style={styles.membroNome}>{membro.nome}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      )}
-      <View style={styles.choiceList}>
-        <TouchableOpacity onPress={onEdit} style={styles.miniAction}>
-          <Text style={styles.miniActionText}>Editar</Text>
-        </TouchableOpacity>
-        {podeConcluirDireto && (
-          <TouchableOpacity onPress={onToggleStatus} style={styles.miniAction}>
-            <Text style={styles.miniActionText}>{missao.status === 'CONCLUIDA' ? 'Reativar' : 'Concluir'}</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity onPress={onDelete} style={styles.miniAction}>
-          <Text style={styles.miniActionText}>Remover</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
-function MissionJoinCard({
-  request,
-  equipes,
-  turnos,
-  selectedEquipeId,
-  selectedTurnoId,
-  observacoes,
-  loading,
-  isMissaoEvent,
-  requiresCandidatura,
-  candidaturaStatus,
-  onEquipeSelect,
-  onTurnoSelect,
-  onObservacoesChange,
-  onSubmit,
-}: {
-  request: { status: string; equipe_nome: string; turno_nome: string; observacoes: string } | null;
-  equipes: TeamOption[];
-  turnos: ShiftOption[];
-  selectedEquipeId: number | null;
-  selectedTurnoId: number | null;
-  observacoes: string;
-  loading: boolean;
-  isMissaoEvent?: boolean;
-  requiresCandidatura?: boolean;
-  candidaturaStatus?: string | null;
-  onEquipeSelect: (id: number | null) => void;
-  onTurnoSelect: (id: number | null) => void;
-  onObservacoesChange: (value: string) => void;
-  onSubmit: () => void;
-}) {
-  const hasPendingRequest = request?.status === 'PENDENTE';
-  const candidaturaAprovada = candidaturaStatus === 'aprovado';
-  const blockedByCandidatura = isMissaoEvent && requiresCandidatura && !candidaturaAprovada;
-
-  return (
-    <Card style={styles.joinCard}>
-      <View style={styles.sectionHeader}>
-        <MaterialCommunityIcons name="account-plus-outline" size={16} color={colors.brand.primary} />
-        <Text style={styles.sectionTitle}>INGRESSO NA MISSÃO</Text>
-      </View>
-
-      {blockedByCandidatura && (
-        <View style={styles.requestStatusBox}>
-          <Text style={styles.requestStatusTitle}>
-            {candidaturaStatus === null
-              ? 'Candidatura necessária'
-              : 'Candidatura em análise'}
-          </Text>
-          <Text style={styles.requestStatusText}>
-            {candidaturaStatus === null
-              ? 'Para solicitar ingresso nesta missão, você precisa enviar sua candidatura na aba Prontidão.'
-              : 'Sua candidatura ainda não foi aprovada. O ingresso será liberado após a aprovação pela coordenação.'}
-          </Text>
-        </View>
-      )}
-
-      {!blockedByCandidatura && request && (
-        <View style={styles.requestStatusBox}>
-          <Text style={styles.requestStatusTitle}>Status atual: {request.status}</Text>
-          {!!request.equipe_nome && (
-            <Text style={styles.requestStatusText}>Equipe solicitada: {request.equipe_nome}</Text>
-          )}
-          {!!request.turno_nome && (
-            <Text style={styles.requestStatusText}>Turno desejado: {request.turno_nome}</Text>
-          )}
-          {!!request.observacoes && (
-            <Text style={styles.requestStatusText}>Observações: {request.observacoes}</Text>
-          )}
-        </View>
-      )}
-
-      {!blockedByCandidatura && (
-        <>
-          <Text style={styles.joinLabel}>Equipe desejada</Text>
-          <View style={styles.choiceList}>
-            {equipes.map((equipe) => (
-              <TouchableOpacity
-                key={equipe.id}
-                onPress={() => onEquipeSelect(selectedEquipeId === equipe.id ? null : equipe.id)}
-                style={[
-                  styles.choiceChip,
-                  selectedEquipeId === equipe.id && styles.choiceChipActive,
-                ]}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.choiceChipText,
-                  selectedEquipeId === equipe.id && styles.choiceChipTextActive,
-                ]}>
-                  {equipe.nome}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {!!turnos.length && (
-            <>
-              <Text style={styles.joinLabel}>Turno desejado</Text>
-              <View style={styles.choiceList}>
-                {turnos.map((turno) => (
-                  <TouchableOpacity
-                    key={turno.id}
-                    onPress={() => onTurnoSelect(selectedTurnoId === turno.id ? null : turno.id)}
-                    style={[
-                      styles.choiceChip,
-                      selectedTurnoId === turno.id && styles.choiceChipActive,
-                    ]}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[
-                      styles.choiceChipText,
-                      selectedTurnoId === turno.id && styles.choiceChipTextActive,
-                    ]}>
-                      {turno.nome}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          )}
-
-          <Input
-            label="Observações"
-            placeholder="Ex.: posso apoiar à noite, tenho veículo, experiência em apoio..."
-            value={observacoes}
-            onChangeText={onObservacoesChange}
-            multiline
-            numberOfLines={3}
-            containerStyle={styles.noteInput}
-          />
-
-          <Button
-            label={hasPendingRequest ? 'ATUALIZAR SOLICITAÇÃO' : 'SOLICITAR INGRESSO'}
-            onPress={onSubmit}
-            loading={loading}
-            fullWidth
-          />
-        </>
-      )}
-    </Card>
-  );
-}
-
-const styles = StyleSheet.create({
-  flex:    { flex: 1, backgroundColor: colors.background.primary },
-  content: { padding: spacing.lg, gap: spacing.md },
-  center:  { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: spacing.xxl },
-
-  emptyBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: spacing.xxl,
-    gap: spacing.md,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.text.primary },
-  emptyText: {
-    fontSize: 14, color: colors.text.secondary, textAlign: 'center', lineHeight: 20,
-    paddingHorizontal: spacing.lg,
-  },
-  emptyHint: {
-    fontSize: 12, color: colors.text.muted, textAlign: 'center', lineHeight: 18,
-    paddingHorizontal: spacing.xl,
-  },
-  panelTabsRow: {
-    gap: spacing.sm,
-  },
-  panelTabChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background.surface,
-  },
-  panelTabChipActive: {
-    backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.primary,
-  },
-  panelTabChipText: {
-    color: colors.text.secondary,
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  panelTabChipTextActive: {
-    color: colors.text.primary,
-  },
-  summaryCard: {
-    gap: spacing.sm,
-  },
-  summaryTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text.primary,
-  },
-  summaryBody: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    lineHeight: 18,
-  },
-  summaryGrid: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  summaryMetric: {
-    width: '48%',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: 4,
-  },
-  summaryMetricValue: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text.primary,
-  },
-  summaryMetricValueUrgent: {
-    color: colors.status.critical,
-  },
-  summaryMetricLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.text.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  urgentSummaryCard: {
-    gap: spacing.sm,
-    borderColor: 'rgba(255, 68, 68, 0.35)',
-    backgroundColor: 'rgba(255, 68, 68, 0.10)',
-  },
-  urgentSummaryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  urgentSummaryTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.text.primary,
-  },
-  urgentSummaryBody: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    lineHeight: 18,
-  },
-  urgentSummaryAction: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: 'rgba(200,16,46,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(200,16,46,0.35)',
-  },
-  urgentSummaryActionText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.text.primary,
-    letterSpacing: 0.4,
-  },
-  managementEntryList: {
-    gap: spacing.sm,
-  },
-  managementEntryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  managementEntryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(200,16,46,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(200,16,46,0.24)',
-  },
-  managementEntryContent: {
-    flex: 1,
-    gap: 2,
-  },
-  managementEntryTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.text.primary,
-  },
-  managementEntryBody: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    lineHeight: 17,
-  },
-  managementHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  managementMiniTabs: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    flexWrap: 'wrap',
-  },
-  managementMiniTab: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background.surface,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-  },
-  managementMiniTabActive: {
-    borderColor: colors.brand.primary,
-    backgroundColor: 'rgba(200,16,46,0.16)',
-  },
-  managementMiniTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text.secondary,
-  },
-  managementMiniTabTextActive: {
-    color: colors.text.primary,
-  },
-  joinCard: { gap: spacing.md },
-  requestStatusBox: {
-    backgroundColor: 'rgba(245,166,35,0.10)',
-    borderWidth: 1,
-    borderColor: colors.status.standby,
-    borderRadius: 10,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  requestStatusTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
-  requestStatusText: { fontSize: 12, color: colors.text.secondary, lineHeight: 17 },
-  joinLabel: { fontSize: 12, fontWeight: '700', color: colors.text.secondary, textTransform: 'uppercase', letterSpacing: 1 },
-  fieldGroup: { gap: spacing.xs },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: colors.text.secondary, textTransform: 'uppercase', letterSpacing: 1 },
-  choiceList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  choiceChip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  choiceChipActive: {
-    borderColor: colors.brand.primary,
-    backgroundColor: 'rgba(200,16,46,0.16)',
-  },
-  choiceChipText: { color: colors.text.secondary, fontSize: 13, fontWeight: '600' },
-  choiceChipTextActive: { color: colors.text.primary },
-  noteInput: { marginTop: spacing.xs },
-  errorCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderColor: colors.status.critical },
-  errorText: { fontSize: 14, color: colors.status.critical, flex: 1 },
-
-  sectionHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    marginTop: spacing.md,
-  },
-  sectionTitle: {
-    fontSize: 11, fontWeight: '700', color: colors.text.muted, letterSpacing: 1.2,
-  },
-  switchAlertCard: {
-    gap: spacing.xs,
-    borderColor: colors.brand.primary,
-    backgroundColor: 'rgba(200,16,46,0.10)',
-  },
-  switchAlertHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  switchAlertTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text.primary,
-  },
-  switchAlertText: {
-    fontSize: 13,
-    color: colors.text.secondary,
-    lineHeight: 18,
-  },
-  managerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-  },
-  managerRowContent: { flex: 1, gap: 2 },
-  managerRowTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
-  managerRowMeta: { fontSize: 12, color: colors.text.secondary, lineHeight: 17 },
-  selectedParticipantCard: {
-    marginTop: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.background.surface,
-  },
-  selectedParticipantContent: { flex: 1, gap: 2 },
-  selectedParticipantClear: { padding: spacing.xs },
-  dropdownTrigger: {
-    marginTop: spacing.xs,
-    minHeight: 52,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.background.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  dropdownTriggerText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  dropdownTriggerPlaceholder: {
-    color: colors.text.muted,
-  },
-  autocompleteList: {
-    marginTop: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: colors.background.surface,
-  },
-  autocompleteOption: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  autocompleteOptionFirst: {
-    borderTopWidth: 0,
-  },
-  autocompleteOptionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text.primary,
-  },
-  autocompleteOptionMeta: {
-    marginTop: 2,
-    fontSize: 12,
-    color: colors.text.muted,
-  },
-  autocompleteEmpty: {
-    marginTop: spacing.xs,
-    fontSize: 12,
-    color: colors.text.muted,
-  },
-  managerBlock: {
-    gap: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-  },
-  managerBlockHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  managerBlockTitleWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  managerMissionStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  managerMissionSummary: {
-    fontSize: 12,
-    color: colors.text.muted,
-  },
-  managerMemberLists: {
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  managerMemberGroup: {
-    gap: spacing.xs,
-  },
-  managerMemberGroupTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text.secondary,
-  },
-  seeMoreButton: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-  },
-  seeMoreButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text.secondary,
-  },
-  dtpOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: colors.background.primary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
-    maxHeight: '85%',
-  },
-  modalScrollContent: {
-    gap: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  dtpSheet: {
-    backgroundColor: colors.background.primary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
-  },
-  dtpHandle: {
-    width: 48,
-    height: 5,
-    borderRadius: 999,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  dtpHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  dtpTitle: { fontSize: 18, fontWeight: '700', color: colors.text.primary },
-  dtpClose: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  dtpPicker: { alignSelf: 'stretch', marginVertical: spacing.md },
-  dtpActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  paginationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  paginationButton: {
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 8,
-    backgroundColor: colors.background.surface,
-  },
-  paginationButtonDisabled: {
-    opacity: 0.45,
-  },
-  paginationButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text.secondary,
-  },
-  paginationLabel: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 12,
-    color: colors.text.muted,
-  },
-  miniAction: {
-    alignSelf: 'flex-start',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    backgroundColor: colors.background.surface,
-  },
-  miniActionText: { fontSize: 12, fontWeight: '700', color: colors.text.secondary },
-
-  missaoCard: { padding: 0, overflow: 'hidden' },
-  cardDisabled: { opacity: 0.7 },
-  cardConcluida: { backgroundColor: colors.background.primary, borderColor: 'rgba(45,55,72,0.4)' },
-  cardUrgencyWarning: { backgroundColor: 'rgba(245, 166, 35, 0.12)' },
-  cardUrgencyCritical: { backgroundColor: 'rgba(255, 68, 68, 0.12)' },
-  missaoAccent: { height: 3, backgroundColor: colors.brand.primary },
-  missaoAccentDone: { height: 3, backgroundColor: colors.status.active },
-  missaoAccentExec: { height: 3, backgroundColor: colors.brand.accent },
-  missaoAccentVencida: { height: 3, backgroundColor: colors.status.critical },
-  missaoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  missaoTitulo: { fontSize: 14, fontWeight: '600', color: colors.text.primary, flex: 1 },
-  missaoTituloDone: { color: colors.text.muted, textDecorationLine: 'line-through' },
-  missaoDesc: { fontSize: 13, color: colors.text.secondary, lineHeight: 18, marginLeft: 26 },
-  missaoDescDone: { color: colors.text.muted },
-  missaoMeta: { fontSize: 12, color: colors.text.muted, flex: 1 },
-  missaoMetaDone: { opacity: 0.75 },
-  missaoHelperText: { fontSize: 11, color: colors.text.muted, marginLeft: 26 },
-  missaoHelperTextDone: { opacity: 0.7 },
-
-  tipoBadge: {
-    backgroundColor: 'rgba(245,166,35,0.15)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  tipoText: { fontSize: 9, fontWeight: '700', color: colors.brand.accent, letterSpacing: 0.6 },
-
-  assumirBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.brand.primary,
-    borderRadius: 8,
-    paddingVertical: spacing.sm,
-    marginTop: spacing.xs,
-    marginLeft: 26,
-  },
-  assumirBtnText: { color: '#fff', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
-
-  collapseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.sm,
-    marginLeft: 26,
-  },
-  collapseLabel: { fontSize: 11, color: colors.text.muted },
-
-  membrosList: { marginLeft: 26, marginTop: spacing.xs, gap: spacing.xs },
-  membroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  membroNome: { fontSize: 12, color: colors.text.secondary },
-  membroNomeDone: { color: colors.text.muted },
-  membroNomePendente: { color: colors.text.muted },
-  statusBadge: {
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
-  },
-  statusAtiva:   { backgroundColor: 'rgba(200,16,46,0.15)' },
-  statusDone:    { backgroundColor: 'rgba(0,200,81,0.12)' },
-  statusExec:    { backgroundColor: 'rgba(245,166,35,0.18)' },
-  statusEncerrada: { backgroundColor: 'rgba(255,255,255,0.08)' },
-  statusVencida: { backgroundColor: 'rgba(200,16,46,0.25)' },
-  statusText:    { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.text.primary },
-  prazoRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 26, marginTop: 2 },
-  prazoText: { fontSize: 11, color: colors.text.muted },
-  prazoTextVencida: { color: colors.status.critical, fontWeight: '600' },
-  urgencyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 4,
-    marginLeft: 26,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  urgencyPillCritical: {
-    backgroundColor: 'rgba(255, 68, 68, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 68, 68, 0.28)',
-  },
-  urgencyPillWarning: {
-    backgroundColor: 'rgba(245, 166, 35, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 166, 35, 0.28)',
-  },
-  urgencyPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  urgencyPillTextCritical: {
-    color: colors.status.critical,
-  },
-  urgencyPillTextWarning: {
-    color: colors.brand.accent,
-  },
-  notificationCard: { gap: spacing.xs },
-  notificationCardUnread: { borderColor: colors.brand.primary },
-  notificationCardRead: { backgroundColor: colors.background.primary, borderColor: 'rgba(45,55,72,0.4)' },
-  notificationUnread: { backgroundColor: 'rgba(200,16,46,0.15)' },
-  notificationRead: { backgroundColor: colors.background.surface },
-  notifTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  notifTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text.primary,
-  },
-  notifTitleRead: { color: colors.text.muted, fontWeight: '600' },
-  notifMeta: {
-    fontSize: 12,
-    color: colors.text.muted,
-  },
-  notifBody: {
-    fontSize: 14,
-    color: colors.text.secondary,
-    lineHeight: 20,
-  },
-  notifBodyRead: { color: colors.text.muted },
-  notifTimestamp: {
-    fontSize: 12,
-    color: colors.text.muted,
-  },
-
-  alocCard: { padding: 0, overflow: 'hidden' },
-  alocContent: { padding: spacing.md, gap: spacing.sm },
-  alocRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  alocLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.text.muted,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    width: 56,
-  },
-  alocValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text.primary,
-    flex: 1,
-  },
-});
