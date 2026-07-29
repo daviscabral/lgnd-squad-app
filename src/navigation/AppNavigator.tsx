@@ -20,7 +20,6 @@ import { colors } from '@/theme/colors';
 // People screens
 import { HomeScreen }          from '@/screens/pessoas/HomeScreen';
 import { CheckinScreen }       from '@/screens/pessoas/CheckinScreen';
-import { MissoesScreen }       from '@/screens/pessoas/MissoesScreen';
 import { PerfilScreen }        from '@/screens/pessoas/PerfilScreen';
 import { LojaScreen } from '@/screens/loja/LojaScreen';
 
@@ -33,6 +32,9 @@ import { FireScreen } from '@/screens/fire/FireScreen';
 
 // Hakuna screens
 import { HakunaNavigator } from '@/navigation/HakunaNavigator';
+
+// Missões screens
+import { MissoesNavigator } from '@/navigation/MissoesNavigator';
 
 const Tab = createBottomTabNavigator();
 
@@ -151,7 +153,7 @@ export function AppNavigator() {
       {showMissoes && (
         <Tab.Screen
           name="Missoes"
-          component={MissoesScreen}
+          component={MissoesNavigator}
           options={{
             tabBarLabel: t('nav.missions'),
             tabBarBadge: notifBadge,

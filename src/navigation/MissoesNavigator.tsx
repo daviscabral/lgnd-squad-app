@@ -1,0 +1,41 @@
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
+
+import { colors } from '@/theme/colors';
+import { MissoesScreen } from '@/screens/pessoas/MissoesScreen';
+import { MissaoDetailScreen } from '@/screens/pessoas/missoes/MissaoDetailScreen';
+
+export type MissoesStackParamList = {
+  MissoesList: undefined;
+  MissaoDetail: { missaoId: number };
+};
+
+const Stack = createNativeStackNavigator<MissoesStackParamList>();
+
+const screenOptions = {
+  headerStyle: { backgroundColor: colors.background.surface },
+  headerTintColor: colors.text.primary,
+  headerTitleStyle: { color: colors.text.primary, fontWeight: '600' as const },
+  headerBackButtonDisplayMode: 'minimal' as const,
+  contentStyle: { backgroundColor: colors.background.primary },
+};
+
+export function MissoesNavigator() {
+  const { t } = useTranslation();
+
+  return (
+    <Stack.Navigator screenOptions={screenOptions} initialRouteName="MissoesList">
+      <Stack.Screen
+        name="MissoesList"
+        component={MissoesScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="MissaoDetail"
+        component={MissaoDetailScreen}
+        options={{ title: t('missoes.detail.title') }}
+      />
+    </Stack.Navigator>
+  );
+}

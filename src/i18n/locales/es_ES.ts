@@ -804,6 +804,10 @@ const es_ES = {
   'missoes.overview.entry_missions_title': 'Misiones',
   'missoes.overview.entry_missions_body': 'Crear, editar, completar y eliminar misiones del equipo.',
 
+  'missoes.detail.title': 'Detalles de la misión',
+  'missoes.detail.placeholder_title': 'Pantalla en construcción',
+  'missoes.detail.placeholder_body': 'El detalle completo de la misión #{{missaoId}} todavía está en desarrollo.',
+
   'missoes.tasks.no_active_missions_title': 'Sin misiones activas por ahora',
   'missoes.tasks.no_active_missions_body': 'Tu equipo no tiene misiones pendientes en este evento.',
   'missoes.tasks.section_title': 'TAREAS DEL EQUIPO',

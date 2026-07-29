@@ -804,6 +804,10 @@ const en_US = {
   'missoes.overview.entry_missions_title': 'Missions',
   'missoes.overview.entry_missions_body': 'Create, edit, complete, and remove team missions.',
 
+  'missoes.detail.title': 'Mission details',
+  'missoes.detail.placeholder_title': 'Screen under construction',
+  'missoes.detail.placeholder_body': 'The full detail view for mission #{{missaoId}} is still being built.',
+
   'missoes.tasks.no_active_missions_title': 'No active missions right now',
   'missoes.tasks.no_active_missions_body': 'Your team has no pending missions in this event.',
   'missoes.tasks.section_title': 'TEAM TASKS',
