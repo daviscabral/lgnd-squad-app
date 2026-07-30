@@ -650,6 +650,28 @@ export const missoesStyles = StyleSheet.create({
     fontSize: 12,
     color: colors.text.muted,
   },
+  notifRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  notifRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  notifUnreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.brand.primary,
+  },
+  notifDotPlaceholder: { width: 8, height: 8 },
+  notifContent: { flex: 1, gap: 2 },
+  notifPreview: { fontSize: 13, color: colors.text.secondary },
+  notifPreviewRead: { color: colors.text.muted },
+  notifDeleteButton: { padding: spacing.xs },
 
   alocCard: { padding: 0, overflow: 'hidden' },
   alocContent: { padding: spacing.md, gap: spacing.sm },

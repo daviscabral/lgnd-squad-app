@@ -448,6 +448,10 @@ export const meService = {
     await api.post('/me/notificacoes/read', { evento_id: eventoId, mark_all: true });
   },
 
+  async deletarNotificacoes(ids: number[]): Promise<void> {
+    await api.post('/me/notificacoes/read', { action: 'delete', ids });
+  },
+
   async registerPushToken(token: string): Promise<void> {
     await api.post('/me/push-token', { token });
   },

@@ -16,6 +16,7 @@ export function MessagesPanel({
   orderedMissionNotificationsCount,
   isOffline,
   onMarkRead,
+  onDelete,
   onSeeMore,
 }: {
   isOperationalEventActive: boolean;
@@ -24,6 +25,7 @@ export function MessagesPanel({
   orderedMissionNotificationsCount: number;
   isOffline: boolean;
   onMarkRead: (notificationId: number) => void;
+  onDelete: (notificationId: number) => void;
   onSeeMore: () => void;
 }) {
   const { t } = useTranslation();
@@ -61,6 +63,7 @@ export function MessagesPanel({
               onMarkRead(notification.id);
             }
           }}
+          onDelete={onDelete}
         />
       ))}
       {orderedMissionNotificationsCount > visibleMissionNotifications.length && (

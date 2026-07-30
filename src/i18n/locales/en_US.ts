@@ -720,6 +720,9 @@ const en_US = {
 
   'missoes.notifications.badge_new': 'NEW',
   'missoes.notifications.badge_read': 'READ',
+  'missoes.notifications.delete_confirm_title': 'Delete message',
+  'missoes.notifications.delete_confirm_body': 'This message will be removed from your inbox. This action cannot be undone.',
+  'missoes.notifications.delete_cta': 'Delete',
   'missoes.notifications.to_user': 'To: {{name}}',
   'missoes.notifications.to_team': 'Team: {{team}}',
   'missoes.notifications.sent_at': 'Sent on {{date}}',

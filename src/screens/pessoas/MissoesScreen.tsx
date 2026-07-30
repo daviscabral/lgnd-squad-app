@@ -182,6 +182,17 @@ export function MissoesScreen() {
       queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
     },
   });
+  const deleteNotification = useMutation({
+    mutationFn: (id: number) => meService.deletarNotificacoes([id]),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'notificacoes', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.common.error_title');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
   const toggleMissionStatus = useMutation({
     mutationFn: (missaoId: number) => meService.toggleMissao(missaoId),
     onSuccess: () => {
@@ -708,6 +719,13 @@ export function MissoesScreen() {
             orderedMissionNotificationsCount={orderedMissionNotifications.length}
             isOffline={isOffline}
             onMarkRead={(notificationId) => markNotificationRead.mutate(notificationId)}
+            onDelete={(notificationId) => {
+              if (isOffline) {
+                showOfflineReadOnlyAlert();
+                return;
+              }
+              deleteNotification.mutate(notificationId);
+            }}
             onSeeMore={() => setMissionMessagesModalVisible(true)}
           />
         )}
@@ -1409,6 +1427,13 @@ export function MissoesScreen() {
                     if (!notification.lido_em) {
                       markNotificationRead.mutate(notification.id);
                     }
+                  }}
+                  onDelete={(notificationId) => {
+                    if (isOffline) {
+                      showOfflineReadOnlyAlert();
+                      return;
+                    }
+                    deleteNotification.mutate(notificationId);
                   }}
                 />
               ))}

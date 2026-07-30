@@ -720,6 +720,9 @@ const es_ES = {
 
   'missoes.notifications.badge_new': 'NUEVA',
   'missoes.notifications.badge_read': 'LEÍDA',
+  'missoes.notifications.delete_confirm_title': 'Eliminar mensaje',
+  'missoes.notifications.delete_confirm_body': 'Este mensaje se eliminará de tu bandeja de entrada. Esta acción no se puede deshacer.',
+  'missoes.notifications.delete_cta': 'Eliminar',
   'missoes.notifications.to_user': 'Para: {{name}}',
   'missoes.notifications.to_team': 'Equipo: {{team}}',
   'missoes.notifications.sent_at': 'Enviada el {{date}}',

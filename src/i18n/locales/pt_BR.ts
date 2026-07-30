@@ -720,6 +720,9 @@ const pt_BR = {
 
   'missoes.notifications.badge_new': 'NOVA',
   'missoes.notifications.badge_read': 'LIDA',
+  'missoes.notifications.delete_confirm_title': 'Excluir mensagem',
+  'missoes.notifications.delete_confirm_body': 'Esta mensagem será removida da sua caixa de entrada. Esta ação não pode ser desfeita.',
+  'missoes.notifications.delete_cta': 'Excluir',
   'missoes.notifications.to_user': 'Para: {{name}}',
   'missoes.notifications.to_team': 'Equipe: {{team}}',
   'missoes.notifications.sent_at': 'Enviada em {{date}}',
