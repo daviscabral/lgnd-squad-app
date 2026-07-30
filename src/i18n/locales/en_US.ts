@@ -767,6 +767,7 @@ const en_US = {
   'missoes.card.badge_overdue': 'OVERDUE',
   'missoes.card.badge_done': 'DONE',
   'missoes.card.badge_closed': 'CLOSED',
+  'missoes.card.badge_cancelled': 'CANCELLED',
   'missoes.card.badge_in_progress': 'IN PROGRESS',
   'missoes.card.badge_in_execution': 'IN PROGRESS',
   'missoes.card.helper_completed_after_deadline': 'Mission completed after the deadline. This completion can no longer be undone.',

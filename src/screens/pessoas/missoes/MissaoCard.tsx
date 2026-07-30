@@ -40,6 +40,7 @@ export function MissaoCard({
   const isIndividual = targetUserIds.length > 0;
   const isQualquer = missao.tipo_conclusao === 'QUALQUER';
   const missaoEncerrada = missao.status === 'CONCLUIDA';
+  const missaoCancelada = missao.status === 'CANCELADA';
   const emExecucao = missao.status === 'EM_EXECUCAO';
   const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
   const concluida = missao.status_usuario === 'CONCLUIDA';
@@ -65,7 +66,7 @@ export function MissaoCard({
   // For TODOS: always toggleable unless mission is closed.
   // Pool tasks go through assumir/iniciar/finalizar/desistir instead — never
   // the legacy toggle, even if their status would otherwise satisfy it.
-  const podeToggle = !missao.publico_pool && !missaoEncerrada && (
+  const podeToggle = !missao.publico_pool && !missaoEncerrada && !missaoCancelada && (
     isQualquer
       ? euSouExecutor && (emExecucao || emAndamento || (concluida && canUndoAfterDeadline))
       : (!concluida || canUndoAfterDeadline)
@@ -135,7 +136,8 @@ export function MissaoCard({
   // For TODOS: personal completion ≠ mission done — badge tracks mission status, not user status.
   // For QUALQUER: user completing = mission done, so personal status drives the badge.
   const showFeita = isQualquer ? concluida : missaoEncerrada;
-  if (vencida && !concluida) { badgeLabel = t('missoes.card.badge_overdue'); badgeStyle = styles.statusVencida; }
+  if (missaoCancelada) { badgeLabel = t('missoes.card.badge_cancelled'); badgeStyle = styles.statusEncerrada; }
+  else if (vencida && !concluida) { badgeLabel = t('missoes.card.badge_overdue'); badgeStyle = styles.statusVencida; }
   else if (showFeita) { badgeLabel = t('missoes.card.badge_done'); badgeStyle = styles.statusDone; }
   else if (missaoEncerrada) { badgeLabel = t('missoes.card.badge_closed'); badgeStyle = styles.statusEncerrada; }
   else if (emAndamento) { badgeLabel = t('missoes.card.badge_in_progress'); badgeStyle = styles.statusExec; }

@@ -42,7 +42,7 @@ export interface Missao {
   prioridade: 'normal' | 'importante' | 'urgente';
   checklist: MissaoChecklistItem[];
   checklist_progresso: { concluidos: number; total: number };
-  status: 'ATIVA' | 'EM_EXECUCAO' | 'CONCLUIDA';
+  status: 'ATIVA' | 'EM_EXECUCAO' | 'CONCLUIDA' | 'CANCELADA';
   created_at: string | null;
   tipo_conclusao: 'TODOS' | 'QUALQUER';
   executor_usuario_id: number | null;

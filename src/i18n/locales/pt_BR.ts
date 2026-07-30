@@ -767,6 +767,7 @@ const pt_BR = {
   'missoes.card.badge_overdue': 'VENCIDA',
   'missoes.card.badge_done': 'FEITA',
   'missoes.card.badge_closed': 'ENCERRADA',
+  'missoes.card.badge_cancelled': 'CANCELADA',
   'missoes.card.badge_in_progress': 'EM ANDAMENTO',
   'missoes.card.badge_in_execution': 'EM EXECUÇÃO',
   'missoes.card.helper_completed_after_deadline': 'Missão concluída após o prazo. Essa conclusão não pode mais ser desfeita.',

@@ -767,6 +767,7 @@ const es_ES = {
   'missoes.card.badge_overdue': 'VENCIDA',
   'missoes.card.badge_done': 'HECHA',
   'missoes.card.badge_closed': 'CERRADA',
+  'missoes.card.badge_cancelled': 'CANCELADA',
   'missoes.card.badge_in_progress': 'EN CURSO',
   'missoes.card.badge_in_execution': 'EN EJECUCIÓN',
   'missoes.card.helper_completed_after_deadline': 'Misión completada después del plazo. Esta finalización ya no se puede deshacer.',

@@ -163,6 +163,7 @@ export function MissaoDetailScreen({ route }: Props) {
   const isIndividual = targetUserIds.length > 0;
   const isQualquer = missao.tipo_conclusao === 'QUALQUER';
   const missaoEncerrada = missao.status === 'CONCLUIDA';
+  const missaoCancelada = missao.status === 'CANCELADA';
   const emExecucao = missao.status === 'EM_EXECUCAO';
   const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
   const concluida = missao.status_usuario === 'CONCLUIDA';
@@ -171,7 +172,7 @@ export function MissaoDetailScreen({ route }: Props) {
   const vencida = deadlineAt ? deadlineAt.getTime() <= Date.now() : missao.vencida;
   const canUndoAfterDeadline = !(vencida && concluida);
 
-  const podeToggle = !missao.publico_pool && !missaoEncerrada && (
+  const podeToggle = !missao.publico_pool && !missaoEncerrada && !missaoCancelada && (
     isQualquer
       ? euSouExecutor && (emExecucao || emAndamento || (concluida && canUndoAfterDeadline))
       : (!concluida || canUndoAfterDeadline)
@@ -194,7 +195,10 @@ export function MissaoDetailScreen({ route }: Props) {
   let badgeLabel = t('missoes.card.badge_pending');
   let badgeStyle = styles.statusAtiva;
   const showFeita = isQualquer ? concluida : missaoEncerrada;
-  if (vencida && !concluida) {
+  if (missaoCancelada) {
+    badgeLabel = t('missoes.card.badge_cancelled');
+    badgeStyle = styles.statusEncerrada;
+  } else if (vencida && !concluida) {
     badgeLabel = t('missoes.card.badge_overdue');
     badgeStyle = styles.statusVencida;
   } else if (showFeita) {
