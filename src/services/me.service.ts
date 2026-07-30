@@ -68,6 +68,8 @@ export interface Missao {
   competencia_data?: string | null;
   vencida: boolean;
   concluido_em_usuario: string | null;
+  /** Só populado para participações via pool público -- missões legadas TODOS/QUALQUER vêm null. */
+  iniciado_em_usuario: string | null;
   visualizada: boolean;
   membros: MissaoMembro[];
   publico_pool: boolean;

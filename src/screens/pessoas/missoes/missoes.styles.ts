@@ -494,12 +494,17 @@ export const missoesStyles = StyleSheet.create({
   // Bigger inner padding than the shared alocContent (used by AlocacaoCard)
   // — mission cards are the primary scannable list, they need more room.
   missaoCardContent: { padding: spacing.lg, gap: spacing.sm + 2 },
+  missaoTitleGroup: { gap: 4 },
+  missaoMetaRow: { flexWrap: 'wrap', rowGap: spacing.xs },
   missaoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   missaoTitulo: { fontSize: 17, fontWeight: '700', color: colors.text.primary, flex: 1, lineHeight: 22 },
   missaoTituloDone: { color: colors.text.muted, textDecorationLine: 'line-through' },
   missaoDesc: { fontSize: 14, color: colors.text.secondary, lineHeight: 20, marginLeft: 26 },
   missaoDescDone: { color: colors.text.muted },
-  missaoMeta: { fontSize: 13, color: colors.text.muted, flex: 1 },
+  // Sem flex:1 de propósito -- o rótulo, o chip de prioridade e o badge de
+  // status devem ficar agrupados juntos à esquerda, não espalhados pelas
+  // pontas da linha.
+  missaoMeta: { fontSize: 13, color: colors.text.muted },
   missaoMetaDone: { opacity: 0.75 },
   missaoHelperText: { fontSize: 12, color: colors.text.muted, marginLeft: 26, lineHeight: 17 },
   missaoHelperTextDone: { opacity: 0.7 },
@@ -588,6 +593,33 @@ export const missoesStyles = StyleSheet.create({
   prazoRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 26, marginTop: 2 },
   prazoText: { fontSize: 11, color: colors.text.muted },
   prazoTextVencida: { color: colors.status.critical, fontWeight: '600' },
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginLeft: 26,
+    marginTop: 4,
+  },
+  progressBarTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.background.elevated,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.status.active,
+  },
+  progressLabel: { fontSize: 11, fontWeight: '700', color: colors.text.muted },
+  verDetalhesBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 2,
+  },
+  verDetalhesBtnText: { fontSize: 12, fontWeight: '700', color: colors.brand.accent },
   urgencyPill: {
     flexDirection: 'row',
     alignItems: 'center',

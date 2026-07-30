@@ -2,9 +2,12 @@ import React from 'react';
 import { View, Text, TouchableOpacity, Modal, Pressable, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { AlocacoesResponse, Missao, MissaoGrupoLista } from '@/services/me.service';
 import { usePersistedState } from '@/hooks/usePersistedState';
+import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -73,6 +76,7 @@ export function TasksPanel({
   data: AlocacoesResponse | null | undefined;
 }) {
   const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<MissoesStackParamList>>();
   const [desistirTarget, setDesistirTarget] = React.useState<Missao | null>(null);
   const [desistirMotivo, setDesistirMotivo] = React.useState('');
   const [desistirValidationError, setDesistirValidationError] = React.useState(false);
@@ -120,9 +124,10 @@ export function TasksPanel({
     closeDesistirModal();
   };
 
-  const renderMissaoCard = (m: Missao) => (
+  const renderMissaoCard = (m: Missao, alwaysExpanded?: boolean) => (
     <MissaoCard
       key={m.id}
+      alwaysExpanded={alwaysExpanded}
       missao={m}
       currentUserId={currentUserId}
       timelineNow={timelineNow}
@@ -171,6 +176,7 @@ export function TasksPanel({
         setDesistirMotivo('');
         setDesistirValidationError(false);
       }}
+      onViewDetails={() => navigation.navigate('MissaoDetail', { missaoId: m.id })}
     />
   );
 
@@ -237,7 +243,7 @@ export function TasksPanel({
                 <MaterialCommunityIcons name={group.icon} size={14} color={colors.text.muted} />
                 <Text style={styles.sectionTitle}>{t(group.titleKey)} ({group.missions.length})</Text>
               </View>
-              {visibleMissions.map(renderMissaoCard)}
+              {visibleMissions.map((m) => renderMissaoCard(m))}
               {isCompletedGroup && hiddenCount > 0 && (
                 <TouchableOpacity
                   style={styles.seeMoreButton}
@@ -271,7 +277,7 @@ export function TasksPanel({
                     <Text style={styles.kanbanColumnEmptyText}>{t('missoes.kanban.column_empty')}</Text>
                   </View>
                 ) : (
-                  group.missions.map(renderMissaoCard)
+                  group.missions.map((m) => renderMissaoCard(m, true))
                 )}
               </ScrollView>
             </View>

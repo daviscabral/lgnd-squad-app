@@ -18,8 +18,10 @@ export function MissaoCard({
   onIniciar,
   onFinalizar,
   onDesistir,
+  onViewDetails,
   disabled,
   timelineNow,
+  alwaysExpanded,
 }: {
   missao: Missao;
   currentUserId: number;
@@ -29,8 +31,12 @@ export function MissaoCard({
   onIniciar?: () => void;
   onFinalizar?: () => void;
   onDesistir?: () => void;
+  onViewDetails?: () => void;
   disabled?: boolean;
   timelineNow?: number;
+  /** Kanban columns already segment by status, so the collapse-to-save-space
+   * behavior that makes sense in a long vertical list is skipped there. */
+  alwaysExpanded?: boolean;
 }) {
   const { t } = useTranslation();
   const [membrosExpanded, setMembrosExpanded] = React.useState(false);
@@ -59,7 +65,7 @@ export function MissaoCard({
     if (concluida || encerrada) setExpanded(false);
   }, [concluida, encerrada]);
 
-  const isCollapsed = (concluida || encerrada) && !expanded;
+  const isCollapsed = !alwaysExpanded && (concluida || encerrada) && !expanded;
   const canUndoAfterDeadline = !(vencida && concluida);
 
   // For QUALQUER: can the current user toggle? Only if they are executor.
@@ -178,6 +184,23 @@ export function MissaoCard({
     ? t('missoes.card.collapse_qualquer', { done: membrosConcluidos.length })
     : t('missoes.card.collapse_todos', { done: membrosConcluidos.length, total: visibleMembros.length });
 
+  // Mesmo padrão de cor/rótulo já usado em MissaoDetailScreen/MissaoKanbanScreen.
+  const priorityChipStyle = missao.prioridade === 'urgente'
+    ? styles.detailPriorityChipUrgente
+    : missao.prioridade === 'importante'
+      ? styles.detailPriorityChipImportante
+      : styles.detailPriorityChipNormal;
+  const priorityLabel = t(`missoes.detail.prioridade_${missao.prioridade}`);
+
+  // Tipo diz obrigatório, mas uma missão em cache de um build anterior à
+  // introdução do campo pode não ter -- mesma cautela já aplicada em
+  // MissaoDetailScreen.tsx pro mesmo campo.
+  const checklistProgresso = missao.checklist_progresso;
+  const hasChecklistProgress = !!checklistProgresso && checklistProgresso.total > 0;
+  const checklistPercent = hasChecklistProgress
+    ? Math.round((checklistProgresso.concluidos / checklistProgresso.total) * 100)
+    : 0;
+
   return (
     <Card style={[
       styles.missaoCard,
@@ -188,46 +211,60 @@ export function MissaoCard({
     ].filter(Boolean) as any}>
       <View style={accentStyle} />
       <View style={styles.missaoCardContent}>
-        {/* Title row: only expands/collapses now — completing/undoing a task
-            is done through the explicit Concluir/Desfazer button below, not
-            by tapping the card. */}
-        <TouchableOpacity
-          activeOpacity={isCollapsed || concluida || encerrada ? 0.7 : 1}
-          onPress={
-            isCollapsed
-              ? () => setExpanded(true)
-              : (concluida || encerrada)
-                ? () => setExpanded(false)
-                : undefined
-          }
-          disabled={!isCollapsed && !concluida && !encerrada}
-        >
-          <View style={styles.missaoRow}>
-            <MaterialCommunityIcons
-              name={concluida || encerrada ? 'check-circle' : emAndamento ? 'progress-check' : 'circle-outline'}
-              size={18}
-              color={concluida ? colors.status.active : encerrada ? colors.brand.primary : emAndamento ? colors.brand.accent : colors.brand.primary}
-            />
-            <Text style={[styles.missaoTitulo, (concluida || encerrada) && styles.missaoTituloDone]}>
-              {missao.titulo}
-            </Text>
-          </View>
-        </TouchableOpacity>
+        {/* Title + description grouped tighter together than the rest of the
+            card's content rhythm -- they're one unit (what the mission is),
+            distinct from the meta/status block below (who/when/state). */}
+        <View style={styles.missaoTitleGroup}>
+          <TouchableOpacity
+            activeOpacity={isCollapsed || concluida || encerrada ? 0.7 : 1}
+            onPress={
+              isCollapsed
+                ? () => setExpanded(true)
+                : (concluida || encerrada)
+                  ? () => setExpanded(false)
+                  : undefined
+            }
+            disabled={!isCollapsed && !concluida && !encerrada}
+          >
+            <View style={styles.missaoRow}>
+              <MaterialCommunityIcons
+                name={concluida || encerrada ? 'check-circle' : emAndamento ? 'progress-check' : 'circle-outline'}
+                size={18}
+                color={concluida ? colors.status.active : encerrada ? colors.brand.primary : emAndamento ? colors.brand.accent : colors.brand.primary}
+              />
+              <Text style={[styles.missaoTitulo, (concluida || encerrada) && styles.missaoTituloDone]}>
+                {missao.titulo}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {!isCollapsed && !!missao.descricao && (
+            <Text style={[styles.missaoDesc, (concluida || encerrada) && styles.missaoDescDone]}>{missao.descricao}</Text>
+          )}
+        </View>
 
         {!isCollapsed && (
           <>
-            {!!missao.descricao && (
-              <Text style={[styles.missaoDesc, (concluida || encerrada) && styles.missaoDescDone]}>{missao.descricao}</Text>
-            )}
-
             {/* Meta row */}
-            <View style={styles.alocRow}>
+            <View style={[styles.alocRow, styles.missaoMetaRow]}>
               <MaterialCommunityIcons name={metaIcon} size={14} color={colors.text.muted} />
               <Text style={[styles.missaoMeta, (concluida || encerrada) && styles.missaoMetaDone]}>{metaLabel}</Text>
+              <View style={[styles.detailPriorityChip, priorityChipStyle]}>
+                <Text style={styles.detailPriorityChipText}>{priorityLabel}</Text>
+              </View>
               <View style={[styles.missaoStatusBadge, badgeStyle]}>
                 <Text style={styles.missaoStatusText}>{badgeLabel}</Text>
               </View>
             </View>
+
+            {!!missao.inicio_at && (
+              <View style={styles.prazoRow}>
+                <MaterialCommunityIcons name="calendar-start" size={12} color={colors.text.muted} />
+                <Text style={styles.prazoText}>
+                  {t('missoes.card.inicio_previsto_label', { date: formatMissionDate(missao.inicio_at) })}
+                </Text>
+              </View>
+            )}
 
             {!!missao.prazo_at && (
               <View style={styles.prazoRow}>
@@ -238,6 +275,26 @@ export function MissaoCard({
                 />
                 <Text style={[styles.prazoText, vencida && styles.prazoTextVencida]}>
                   {t('missoes.card.deadline_label', { date: formatMissionDate(missao.prazo_at) })}
+                </Text>
+              </View>
+            )}
+
+            {!!missao.iniciado_em_usuario && (
+              <View style={styles.prazoRow}>
+                <MaterialCommunityIcons name="play-circle-outline" size={12} color={colors.text.muted} />
+                <Text style={styles.prazoText}>
+                  {t('missoes.card.inicio_real_label', { date: formatMissionDate(missao.iniciado_em_usuario) })}
+                </Text>
+              </View>
+            )}
+
+            {hasChecklistProgress && (
+              <View style={styles.progressRow}>
+                <View style={styles.progressBarTrack}>
+                  <View style={[styles.progressBarFill, { width: `${checklistPercent}%` }]} />
+                </View>
+                <Text style={styles.progressLabel}>
+                  {t('missoes.card.progresso_label', { percent: checklistPercent })}
                 </Text>
               </View>
             )}
@@ -265,6 +322,17 @@ export function MissaoCard({
               <Text style={[styles.missaoHelperText, (concluida || encerrada) && styles.missaoHelperTextDone]}>
                 {helperText}
               </Text>
+            )}
+
+            {!!onViewDetails && (
+              <TouchableOpacity
+                style={styles.verDetalhesBtn}
+                activeOpacity={0.8}
+                onPress={onViewDetails}
+              >
+                <Text style={styles.verDetalhesBtnText}>{t('missoes.card.ver_detalhes_cta')}</Text>
+                <MaterialCommunityIcons name="chevron-right" size={16} color={colors.brand.accent} />
+              </TouchableOpacity>
             )}
 
             {/* Assumir button (QUALQUER + ATIVA) */}
