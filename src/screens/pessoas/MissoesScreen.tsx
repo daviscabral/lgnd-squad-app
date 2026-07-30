@@ -18,6 +18,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
+import { usePersistedState } from '@/hooks/usePersistedState';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { useAuthStore } from '@/store/auth.store';
@@ -98,7 +99,19 @@ export function MissoesScreen() {
   const [managedMissionsModalVisible, setManagedMissionsModalVisible] = useState(false);
   const [managedMissionsPage, setManagedMissionsPage] = useState(0);
   const [expandedManagedMissionIds, setExpandedManagedMissionIds] = useState<number[]>([]);
-  const [activePanel, setActivePanel] = useState<MissionPanel>('overview');
+  // Painéis de gestão (manage-*) são um drill-down transitório, não uma
+  // "página" -- persistir um deles faria o cold start cair direto num painel
+  // vazio enquanto managementData (assíncrono) ainda não carregou, mesmo
+  // para quem é coordenador. Só as 3 abas principais são persistidas.
+  const shouldPersistActivePanel = React.useCallback(
+    (panel: MissionPanel) => !panel.startsWith('manage-'),
+    [],
+  );
+  const [activePanel, setActivePanel] = usePersistedState<MissionPanel>(
+    'ui:missoes-active-panel',
+    'overview',
+    shouldPersistActivePanel,
+  );
   const [timelineNow, setTimelineNow] = useState(() => Date.now());
 
   const {

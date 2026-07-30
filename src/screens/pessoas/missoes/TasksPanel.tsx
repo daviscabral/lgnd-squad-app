@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { AlocacoesResponse, Missao, MissaoGrupoLista } from '@/services/me.service';
+import { usePersistedState } from '@/hooks/usePersistedState';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -75,7 +76,7 @@ export function TasksPanel({
   const [desistirTarget, setDesistirTarget] = React.useState<Missao | null>(null);
   const [desistirMotivo, setDesistirMotivo] = React.useState('');
   const [desistirValidationError, setDesistirValidationError] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<'list' | 'kanban'>('list');
+  const [viewMode, setViewMode] = usePersistedState<'list' | 'kanban'>('ui:tasks-view-mode', 'kanban');
 
   if (!isOperationalEventActive) {
     return null;
