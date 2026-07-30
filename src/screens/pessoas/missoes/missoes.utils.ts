@@ -1,7 +1,18 @@
 import type { TFunction } from 'i18next';
+import { API_URL } from '@/config/api';
 import { parseApiDate } from '@/utils/date';
 import { Missao } from '@/services/me.service';
 import { MissionUrgencyLevel } from './missoes.types';
+
+/** Mesma convenção já usada em PerfilScreen.tsx para caminhos relativos de upload. */
+export function resolveUploadUrl(relativePath: string): string {
+  if (/^https?:\/\//i.test(relativePath)) {
+    return relativePath;
+  }
+
+  const baseUrl = API_URL.replace(/\/api\/v1\/?$/, '');
+  return `${baseUrl}/${relativePath.replace(/^\/+/, '')}`;
+}
 
 export function parseMissionDate(value?: string | null): Date | null {
   return parseApiDate(value);

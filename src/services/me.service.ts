@@ -34,6 +34,13 @@ export interface MissaoChecklistItem {
   concluido: boolean;
 }
 
+export interface MissaoFoto {
+  id: number;
+  usuario_id: number;
+  caminho: string;
+  criado_em: string;
+}
+
 export interface Missao {
   id: number;
   titulo: string;
@@ -42,6 +49,7 @@ export interface Missao {
   prioridade: 'normal' | 'importante' | 'urgente';
   checklist: MissaoChecklistItem[];
   checklist_progresso: { concluidos: number; total: number };
+  fotos: MissaoFoto[];
   status: 'ATIVA' | 'EM_EXECUCAO' | 'CONCLUIDA' | 'CANCELADA';
   created_at: string | null;
   tipo_conclusao: 'TODOS' | 'QUALQUER';
@@ -368,6 +376,31 @@ export const meService = {
       { item_id: itemId },
     );
     return data.data;
+  },
+
+  async uploadMissaoFotos(
+    missaoId: number,
+    files: Array<{ uri: string; name: string; mimeType?: string }>,
+  ): Promise<MissaoFoto[]> {
+    const formData = new FormData();
+    formData.append('missao_id', String(missaoId));
+    // O backend espera o formato de array multi-arquivo do PHP, que só é
+    // montado quando o nome do campo termina em "[]" -- sem isso, o PHP
+    // mantém apenas o último arquivo enviado, descartando os demais.
+    files.forEach((file) => {
+      formData.append('fotos[]', {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType ?? 'image/jpeg',
+      } as any);
+    });
+
+    const data = await postMultipart<{ ok: boolean; data: { fotos: MissaoFoto[] } }>(
+      '/me/missoes/fotos/upload',
+      formData,
+      { timeoutMs: 120_000 },
+    );
+    return data.data.fotos;
   },
 
   async marcarMissoesVisualizadas(eventoId: number): Promise<void> {

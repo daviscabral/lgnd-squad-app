@@ -31,7 +31,7 @@ export function MissoesNavigator() {
       <Stack.Screen
         name="MissoesList"
         component={MissoesScreen}
-        options={{ headerShown: false }}
+        options={{ headerShown: false, title: t('nav.missions') }}
       />
       <Stack.Screen
         name="MissaoDetail"

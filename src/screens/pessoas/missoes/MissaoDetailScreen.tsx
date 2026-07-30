@@ -8,11 +8,13 @@ import {
   TouchableOpacity,
   Modal,
   Pressable,
+  Image,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
 
 import { colors } from '@/theme/colors';
 import { typography } from '@/theme/typography';
@@ -25,10 +27,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
 import { missoesStyles as styles } from './missoes.styles';
-import { parseMissionDate, formatMissionDate } from './missoes.utils';
+import { parseMissionDate, formatMissionDate, resolveUploadUrl } from './missoes.utils';
 
 type Props = NativeStackScreenProps<MissoesStackParamList, 'MissaoDetail'>;
-type DetailTab = 'inscritos' | 'checklist';
+type DetailTab = 'inscritos' | 'checklist' | 'fotos';
 
 export function MissaoDetailScreen({ route }: Props) {
   const { t } = useTranslation();
@@ -131,6 +133,17 @@ export function MissaoDetailScreen({ route }: Props) {
     },
   });
 
+  const uploadFotos = useMutation({
+    mutationFn: (vars: { missaoId: number; files: Array<{ uri: string; name: string; mimeType?: string }> }) => (
+      meService.uploadMissaoFotos(vars.missaoId, vars.files)
+    ),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.detail.fotos_upload_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
   const anyMutationPending = toggleMissionStatus.isPending
     || assumirMissao.isPending
     || assumirTarefaPublica.isPending
@@ -185,6 +198,9 @@ export function MissaoDetailScreen({ route }: Props) {
   const podeDesistirPool = missao.publico_pool && missao.pode_desistir;
   const podeQueroExecutar = podeAssumirLegado || podeAutoatribuir;
   const podeDesistir = podeDesistirLegado || podeDesistirPool;
+  // Mesmo criterio ja usado para habilitar o botao Concluir -- quem pode
+  // fechar a missao agora e quem esta responsavel por ela no momento.
+  const podeAnexarFotos = podeToggle || podeFinalizarPool;
 
   const visibleMembros = isIndividual
     ? missao.membros.filter((m) => targetUserIds.includes(m.usuario_id))
@@ -228,6 +244,7 @@ export function MissaoDetailScreen({ route }: Props) {
   // a stale cache entry on disk can still lack them at runtime.
   const checklistItems = missao.checklist ?? [];
   const checklistProgresso = missao.checklist_progresso ?? { concluidos: 0, total: 0 };
+  const fotosItems = missao.fotos ?? [];
 
   const openDesistirModal = () => {
     setDesistirMotivo('');
@@ -244,6 +261,26 @@ export function MissaoDetailScreen({ route }: Props) {
 
     desistirMissao.mutate({ missaoId: missao.id, motivo: motivoTrimmed });
     setDesistirModalVisible(false);
+  };
+
+  const pickAndUploadFotos = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      allowsMultipleSelection: true,
+    });
+
+    if (result.canceled || !result.assets?.length) {
+      return;
+    }
+
+    const files = result.assets.map((asset) => ({
+      uri: asset.uri,
+      name: asset.fileName ?? 'foto.jpg',
+      mimeType: asset.mimeType ?? 'image/jpeg',
+    }));
+
+    runOrOfflineGuard(() => uploadFotos.mutate({ missaoId: missao.id, files }));
   };
 
   return (
@@ -316,6 +353,14 @@ export function MissaoDetailScreen({ route }: Props) {
             {t('missoes.detail.tab_checklist')}
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.detailTabChip, activeTab === 'fotos' && styles.detailTabChipActive]}
+          onPress={() => setActiveTab('fotos')}
+        >
+          <Text style={[styles.detailTabChipText, activeTab === 'fotos' && styles.detailTabChipTextActive]}>
+            {t('missoes.detail.tab_fotos', { count: fotosItems.length })}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {activeTab === 'inscritos' && (
@@ -383,6 +428,37 @@ export function MissaoDetailScreen({ route }: Props) {
                 </Text>
               </TouchableOpacity>
             ))
+          )}
+        </View>
+      )}
+
+      {activeTab === 'fotos' && (
+        <View style={styles.detailTabContent}>
+          {!!podeAnexarFotos && (
+            <Button
+              label={t('missoes.detail.fotos_adicionar_cta')}
+              variant="secondary"
+              size="sm"
+              loading={uploadFotos.isPending}
+              disabled={uploadFotos.isPending || isOffline}
+              onPress={pickAndUploadFotos}
+            />
+          )}
+          {fotosItems.length === 0 ? (
+            <View style={styles.detailEmptyState}>
+              <MaterialCommunityIcons name="image-multiple-outline" size={32} color={colors.text.muted} />
+              <Text style={styles.detailEmptyStateText}>{t('missoes.detail.fotos_empty')}</Text>
+            </View>
+          ) : (
+            <View style={styles.detailFotosGrid}>
+              {fotosItems.filter((foto) => !!foto.caminho).map((foto) => (
+                <Image
+                  key={foto.id}
+                  source={{ uri: resolveUploadUrl(foto.caminho) }}
+                  style={styles.detailFotoThumb}
+                />
+              ))}
+            </View>
           )}
         </View>
       )}

@@ -766,6 +766,17 @@ export const missoesStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   detailActionButton: { flexGrow: 1, minWidth: '30%' },
+  detailFotosGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  detailFotoThumb: {
+    width: 96,
+    height: 96,
+    borderRadius: 8,
+    backgroundColor: colors.background.elevated,
+  },
 
   kanbanContainer: { flex: 1, backgroundColor: colors.background.primary },
   kanbanFiltersBar: {
@@ -788,6 +799,11 @@ export const missoesStyles = StyleSheet.create({
   },
   kanbanTeamTriggerText: { fontSize: 13, color: colors.text.primary },
   kanbanBoard: { flex: 1 },
+  // Diferente do MissaoKanbanScreen (tela cheia, contexto de altura limitada
+  // por natureza), este board vive dentro do ScrollView vertical da aba
+  // Tarefas -- flex:1/height:'100%' não têm altura de referência ali, então
+  // precisa de uma altura explícita para os cards não colapsarem/cortarem.
+  tasksKanbanBoardHeight: { height: 520 },
   kanbanBoardContent: { padding: spacing.md, gap: spacing.md },
   kanbanColumn: {
     width: 280,
@@ -799,6 +815,9 @@ export const missoesStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   kanbanColumnScroll: { flex: 1 },
+  // MissaoCard (aba Tarefas) é mais denso que os cards read-only do kanban do
+  // coordenador -- sobrescreve só a largura, mantendo o resto de kanbanColumn.
+  tasksKanbanColumnWidth: { width: 320 },
   kanbanColumnHeader: {
     flexDirection: 'row',
     alignItems: 'center',

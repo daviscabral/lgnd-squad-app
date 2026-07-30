@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, Pressable, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
@@ -75,6 +75,7 @@ export function TasksPanel({
   const [desistirTarget, setDesistirTarget] = React.useState<Missao | null>(null);
   const [desistirMotivo, setDesistirMotivo] = React.useState('');
   const [desistirValidationError, setDesistirValidationError] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<'list' | 'kanban'>('list');
 
   if (!isOperationalEventActive) {
     return null;
@@ -186,10 +187,6 @@ export function TasksPanel({
 
   return (
     <>
-      <View style={styles.sectionHeader}>
-        <MaterialCommunityIcons name="clipboard-list-outline" size={16} color={colors.brand.primary} />
-        <Text style={styles.sectionTitle}>{t('missoes.tasks.section_title')}</Text>
-      </View>
       {urgentMissionCount > 0 && (
         <Card style={styles.urgentSummaryCard}>
           <View style={styles.urgentSummaryHeader}>
@@ -204,36 +201,82 @@ export function TasksPanel({
         </Card>
       )}
 
-      {groupedMissions.map((group) => {
-        if (group.missions.length === 0) {
-          return null;
-        }
+      <View style={styles.detailTabsRow}>
+        <TouchableOpacity
+          style={[styles.detailTabChip, viewMode === 'list' && styles.detailTabChipActive]}
+          onPress={() => setViewMode('list')}
+        >
+          <Text style={[styles.detailTabChipText, viewMode === 'list' && styles.detailTabChipTextActive]}>
+            {t('missoes.tasks.view_toggle_list')}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.detailTabChip, viewMode === 'kanban' && styles.detailTabChipActive]}
+          onPress={() => setViewMode('kanban')}
+        >
+          <Text style={[styles.detailTabChipText, viewMode === 'kanban' && styles.detailTabChipTextActive]}>
+            {t('missoes.tasks.view_toggle_kanban')}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-        const isCompletedGroup = group.key === 'concluida';
-        const visibleMissions = isCompletedGroup ? group.missions.slice(0, visibleCompletedCount) : group.missions;
-        const hiddenCount = group.missions.length - visibleMissions.length;
+      {viewMode === 'list' ? (
+        groupedMissions.map((group) => {
+          if (group.missions.length === 0) {
+            return null;
+          }
 
-        return (
-          <React.Fragment key={group.key}>
-            <View style={styles.sectionHeader}>
-              <MaterialCommunityIcons name={group.icon} size={14} color={colors.text.muted} />
-              <Text style={styles.sectionTitle}>{t(group.titleKey)} ({group.missions.length})</Text>
+          const isCompletedGroup = group.key === 'concluida';
+          const visibleMissions = isCompletedGroup ? group.missions.slice(0, visibleCompletedCount) : group.missions;
+          const hiddenCount = group.missions.length - visibleMissions.length;
+
+          return (
+            <React.Fragment key={group.key}>
+              <View style={styles.sectionHeader}>
+                <MaterialCommunityIcons name={group.icon} size={14} color={colors.text.muted} />
+                <Text style={styles.sectionTitle}>{t(group.titleKey)} ({group.missions.length})</Text>
+              </View>
+              {visibleMissions.map(renderMissaoCard)}
+              {isCompletedGroup && hiddenCount > 0 && (
+                <TouchableOpacity
+                  style={styles.seeMoreButton}
+                  activeOpacity={0.8}
+                  onPress={onSeeMoreCompleted}
+                >
+                  <Text style={styles.seeMoreButtonText}>
+                    {t('missoes.tasks.see_more_completed', { count: hiddenCount })}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </React.Fragment>
+          );
+        })
+      ) : (
+        <ScrollView
+          horizontal
+          style={[styles.kanbanBoard, styles.tasksKanbanBoardHeight]}
+          contentContainerStyle={styles.kanbanBoardContent}
+          showsHorizontalScrollIndicator={false}
+        >
+          {groupedMissions.map((group) => (
+            <View key={group.key} style={[styles.kanbanColumn, styles.tasksKanbanColumnWidth]}>
+              <View style={styles.kanbanColumnHeader}>
+                <Text style={styles.kanbanColumnTitle}>{t(group.titleKey)}</Text>
+                <Text style={styles.kanbanColumnCount}>{group.missions.length}</Text>
+              </View>
+              <ScrollView style={styles.kanbanColumnScroll} contentContainerStyle={styles.kanbanColumnList}>
+                {group.missions.length === 0 ? (
+                  <View style={styles.kanbanColumnEmpty}>
+                    <Text style={styles.kanbanColumnEmptyText}>{t('missoes.kanban.column_empty')}</Text>
+                  </View>
+                ) : (
+                  group.missions.map(renderMissaoCard)
+                )}
+              </ScrollView>
             </View>
-            {visibleMissions.map(renderMissaoCard)}
-            {isCompletedGroup && hiddenCount > 0 && (
-              <TouchableOpacity
-                style={styles.seeMoreButton}
-                activeOpacity={0.8}
-                onPress={onSeeMoreCompleted}
-              >
-                <Text style={styles.seeMoreButtonText}>
-                  {t('missoes.tasks.see_more_completed', { count: hiddenCount })}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </React.Fragment>
-        );
-      })}
+          ))}
+        </ScrollView>
+      )}
 
       <Modal
         visible={!!desistirTarget}
