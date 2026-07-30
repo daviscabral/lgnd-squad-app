@@ -14,6 +14,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
@@ -30,6 +32,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
 import { MissionPanel } from './missoes/missoes.types';
 import { missoesStyles as styles } from './missoes/missoes.styles';
 import {
@@ -54,6 +57,7 @@ const MISSION_MESSAGES_PAGE_SIZE = 10;
 
 export function MissoesScreen() {
   const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<MissoesStackParamList>>();
   const insets = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
@@ -667,6 +671,7 @@ export function MissoesScreen() {
             urgentOverviewParts={urgentOverviewParts}
             canManage={!!managementData?.can_manage}
             onSelectPanel={setActivePanel}
+            onOpenKanban={() => navigation.navigate('MissaoKanban')}
           />
         )}
 

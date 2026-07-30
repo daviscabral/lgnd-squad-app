@@ -244,7 +244,7 @@ export interface MissionManagementState {
   selected_equipe_id: number | null;
   alocacoes: MissionManagerAllocation[];
   participantes: MissionManagerParticipant[];
-  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'created_at' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data' | 'usuario_id' | 'usuario_ids' | 'usuario_nomes' | 'membros' | 'origem_equipe_id' | 'origem_equipe_nome' | 'publico_pool' | 'publico_tipo' | 'vagas_total' | 'vagas_preenchidas'> & { equipe_id: number | null }>;
+  missoes: Array<Pick<Missao, 'id' | 'titulo' | 'descricao' | 'status' | 'prioridade' | 'created_at' | 'tipo_conclusao' | 'inicio_at' | 'prazo_at' | 'concluded_at' | 'equipe_nome' | 'recorrente_id' | 'competencia_data' | 'usuario_id' | 'usuario_ids' | 'usuario_nomes' | 'membros' | 'origem_equipe_id' | 'origem_equipe_nome' | 'publico_pool' | 'publico_tipo' | 'vagas_total' | 'vagas_preenchidas'> & { equipe_id: number | null }>;
   recorrencias: MissionRecurringTemplate[];
   mensagens: MissionManagerMessage[];
 }

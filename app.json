@@ -14,7 +14,7 @@
     },
     "ios": {
       "buildNumber": "40",
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
         "aps-environment": "production"

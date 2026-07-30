@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { colors } from '@/theme/colors';
 import { MissoesScreen } from '@/screens/pessoas/MissoesScreen';
 import { MissaoDetailScreen } from '@/screens/pessoas/missoes/MissaoDetailScreen';
+import { MissaoKanbanScreen } from '@/screens/pessoas/missoes/MissaoKanbanScreen';
 
 export type MissoesStackParamList = {
   MissoesList: undefined;
   MissaoDetail: { missaoId: number };
+  MissaoKanban: undefined;
 };
 
 const Stack = createNativeStackNavigator<MissoesStackParamList>();
@@ -35,6 +37,11 @@ export function MissoesNavigator() {
         name="MissaoDetail"
         component={MissaoDetailScreen}
         options={{ title: t('missoes.detail.title') }}
+      />
+      <Stack.Screen
+        name="MissaoKanban"
+        component={MissaoKanbanScreen}
+        options={{ title: t('missoes.kanban.title') }}
       />
     </Stack.Navigator>
   );

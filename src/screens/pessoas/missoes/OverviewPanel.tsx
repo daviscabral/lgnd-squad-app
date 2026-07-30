@@ -21,6 +21,7 @@ export function OverviewPanel({
   urgentOverviewParts,
   canManage,
   onSelectPanel,
+  onOpenKanban,
 }: {
   isLoading: boolean;
   isOperationalEventActive: boolean;
@@ -32,6 +33,7 @@ export function OverviewPanel({
   urgentOverviewParts: string[];
   canManage: boolean;
   onSelectPanel: (panel: MissionPanel) => void;
+  onOpenKanban: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -113,6 +115,16 @@ export function OverviewPanel({
               <View style={styles.managementEntryContent}>
                 <Text style={styles.managementEntryTitle}>{t('missoes.overview.entry_missions_title')}</Text>
                 <Text style={styles.managementEntryBody}>{t('missoes.overview.entry_missions_body')}</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.muted} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.managementEntryCard} activeOpacity={0.85} onPress={onOpenKanban}>
+              <View style={styles.managementEntryIcon}>
+                <MaterialCommunityIcons name="view-column-outline" size={18} color={colors.brand.primary} />
+              </View>
+              <View style={styles.managementEntryContent}>
+                <Text style={styles.managementEntryTitle}>{t('missoes.overview.entry_kanban_title')}</Text>
+                <Text style={styles.managementEntryBody}>{t('missoes.overview.entry_kanban_body')}</Text>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.muted} />
             </TouchableOpacity>

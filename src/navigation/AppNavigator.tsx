@@ -84,7 +84,7 @@ export function AppNavigator() {
     withAllocations: hasPeopleArea,
   });
   const isFire = eventoAtivo?.tipo === 'fire';
-  const isManager = hasRole(user, 'superadmin') || hasRole(user, 'admin');
+  const isManager = hasRole(user, 'superadmin') || hasRole(user, 'admin') || hasRole(user, 'admin_coordenador');
   const isFireManager = hasRole(user, 'superadmin') || hasRole(user, 'admin_fire');
   const isCheckedIn = checkinEstado === 'IN';
   const isFireParticipante = isFire && checkinFuncao === 'participante' && isCheckedIn;

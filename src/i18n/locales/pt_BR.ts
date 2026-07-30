@@ -804,6 +804,8 @@ const pt_BR = {
   'missoes.overview.entry_messages_body': 'Envio e remoção de mensagens para equipe ou membros.',
   'missoes.overview.entry_missions_title': 'Missões',
   'missoes.overview.entry_missions_body': 'Criar, editar, concluir e remover missões da equipe.',
+  'missoes.overview.entry_kanban_title': 'Kanban',
+  'missoes.overview.entry_kanban_body': 'Visão em colunas por status: abertas, em andamento, concluídas e canceladas.',
 
   'missoes.detail.title': 'Detalhes da missão',
   'missoes.detail.not_found_title': 'Missão não encontrada',
@@ -973,6 +975,23 @@ const pt_BR = {
   'missoes.tasks.desistir_modal_placeholder': 'Descreva o motivo...',
   'missoes.tasks.desistir_modal_confirm_cta': 'CONFIRMAR DESISTÊNCIA',
   'missoes.tasks.desistir_motivo_required': 'Motivo é obrigatório.',
+
+  'missoes.kanban.title': 'Kanban de missões',
+  'missoes.kanban.search_placeholder': 'Buscar por título ou equipe',
+  'missoes.kanban.column_abertas': 'Abertas',
+  'missoes.kanban.column_em_andamento': 'Em andamento',
+  'missoes.kanban.column_concluidas': 'Concluídas',
+  'missoes.kanban.column_canceladas': 'Canceladas',
+  'missoes.kanban.column_empty': 'Nenhuma missão nesta coluna.',
+  'missoes.kanban.details_cta': 'Detalhes',
+  'missoes.kanban.concluir_cta': 'Concluir',
+  'missoes.kanban.reabrir_cta': 'Reabrir',
+  'missoes.kanban.cancelar_cta': 'Cancelar',
+  'missoes.kanban.cancel_modal_title': 'Cancelar missão',
+  'missoes.kanban.cancel_modal_body': 'Explique por que esta missão está sendo cancelada. Os inscritos ativos serão removidos.',
+  'missoes.kanban.cancel_modal_placeholder': 'Motivo do cancelamento',
+  'missoes.kanban.cancel_modal_confirm_cta': 'Confirmar cancelamento',
+  'missoes.kanban.cancel_motivo_required': 'Motivo é obrigatório.',
 } as const;
 
 export default pt_BR;
