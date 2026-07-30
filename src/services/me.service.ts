@@ -28,10 +28,20 @@ export interface MissaoMembro {
   status_membro: MissaoParticipationStatus;
 }
 
+export interface MissaoChecklistItem {
+  id: number;
+  descricao: string;
+  concluido: boolean;
+}
+
 export interface Missao {
   id: number;
   titulo: string;
   descricao: string;
+  localizacao: string | null;
+  prioridade: 'normal' | 'importante' | 'urgente';
+  checklist: MissaoChecklistItem[];
+  checklist_progresso: { concluidos: number; total: number };
   status: 'ATIVA' | 'EM_EXECUCAO' | 'CONCLUIDA';
   created_at: string | null;
   tipo_conclusao: 'TODOS' | 'QUALQUER';
@@ -348,6 +358,14 @@ export const meService = {
     const { data } = await api.post<{ ok: boolean; data: { missao_id: number; status_usuario: Missao['status_usuario'] } }>(
       '/me/missoes/desistir',
       { missao_id: missaoId, motivo },
+    );
+    return data.data;
+  },
+
+  async toggleChecklistItem(itemId: number): Promise<{ id: number; concluido: boolean }> {
+    const { data } = await api.post<{ ok: boolean; data: { id: number; concluido: boolean } }>(
+      '/me/missoes/checklist/toggle',
+      { item_id: itemId },
     );
     return data.data;
   },

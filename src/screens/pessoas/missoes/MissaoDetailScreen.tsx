@@ -1,46 +1,485 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  TouchableOpacity,
+  Modal,
+  Pressable,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { colors } from '@/theme/colors';
-import { spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
+import { useAuthStore } from '@/store/auth.store';
+import { useNetworkStore } from '@/store/network.store';
+import { useOperationalContext } from '@/hooks/useOperationalContext';
+import { meService } from '@/services/me.service';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
+import { missoesStyles as styles } from './missoes.styles';
+import { parseMissionDate, formatMissionDate } from './missoes.utils';
 
 type Props = NativeStackScreenProps<MissoesStackParamList, 'MissaoDetail'>;
+type DetailTab = 'inscritos' | 'checklist';
 
 export function MissaoDetailScreen({ route }: Props) {
   const { t } = useTranslation();
   const { missaoId } = route.params;
+  const queryClient = useQueryClient();
+  const { user: currentUser } = useAuthStore();
+  const currentUserId = currentUser?.id ?? 0;
+  const isOffline = useNetworkStore((state) => state.isOffline);
+
+  const { eventoAtivo, missoes, missoesQuery } = useOperationalContext({ withMissions: true });
+  const missao = missoes.find((m) => m.id === missaoId);
+
+  const [activeTab, setActiveTab] = React.useState<DetailTab>('inscritos');
+  const [desistirModalVisible, setDesistirModalVisible] = React.useState(false);
+  const [desistirMotivo, setDesistirMotivo] = React.useState('');
+  const [desistirValidationError, setDesistirValidationError] = React.useState(false);
+
+  const invalidateMissionQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['me', 'missoes', eventoAtivo?.id] });
+    queryClient.invalidateQueries({ queryKey: ['me', 'mission-alerts', eventoAtivo?.id] });
+  };
+
+  const showOfflineReadOnlyAlert = () => {
+    Alert.alert(t('missoes.offline.title'), t('missoes.offline.body'));
+  };
+
+  const runOrOfflineGuard = (fn: () => void) => {
+    if (isOffline) {
+      showOfflineReadOnlyAlert();
+      return;
+    }
+    fn();
+  };
+
+  const toggleMissionStatus = useMutation({
+    mutationFn: (id: number) => meService.toggleMissao(id),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const code = err?.response?.data?.error?.code;
+      const msg = err?.response?.data?.error?.message ?? t('missoes.card.toggle_error_body');
+      if (code === 'MISSAO_VENCIDA' || code === 'MISSAO_REABERTURA_PRAZO_VENCIDO') {
+        Alert.alert(t('missoes.card.deadline_expired_title'), msg);
+      } else {
+        Alert.alert(t('missoes.common.error_title'), msg);
+      }
+    },
+  });
+
+  const assumirMissao = useMutation({
+    mutationFn: (id: number) => meService.assumirMissao(id),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.card.assumir_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const assumirTarefaPublica = useMutation({
+    mutationFn: (id: number) => meService.assumirTarefaPublica(id, eventoAtivo!.id),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.assumir_publica_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const iniciarMissao = useMutation({
+    mutationFn: (id: number) => meService.iniciarMissao(id),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.iniciar_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const finalizarMissao = useMutation({
+    mutationFn: (id: number) => meService.finalizarMissao(id),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.finalizar_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const desistirMissao = useMutation({
+    mutationFn: (vars: { missaoId: number; motivo: string }) => meService.desistirMissao(vars.missaoId, vars.motivo),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.tasks.desistir_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const toggleChecklistItem = useMutation({
+    mutationFn: (itemId: number) => meService.toggleChecklistItem(itemId),
+    onSuccess: invalidateMissionQueries,
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.common.error_title');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
+  const anyMutationPending = toggleMissionStatus.isPending
+    || assumirMissao.isPending
+    || assumirTarefaPublica.isPending
+    || iniciarMissao.isPending
+    || finalizarMissao.isPending
+    || desistirMissao.isPending;
+
+  if (!missao) {
+    return (
+      <View style={styles.detailCenteredState}>
+        {missoesQuery.isLoading ? (
+          <ActivityIndicator size="large" color={colors.brand.primary} />
+        ) : (
+          <>
+            <MaterialCommunityIcons name="alert-circle-outline" size={40} color={colors.text.muted} />
+            <Text style={typography.h3}>{t('missoes.detail.not_found_title')}</Text>
+            <Text style={[typography.bodySmall, { textAlign: 'center' }]}>
+              {t('missoes.detail.not_found_body')}
+            </Text>
+          </>
+        )}
+      </View>
+    );
+  }
+
+  // Derived state mirrors MissaoCard.tsx so the same business rules decide
+  // which actions are offered here -- kept in sync manually, not extracted
+  // into a shared hook, to avoid touching the already-reviewed card component.
+  const targetUserIds = missao.usuario_ids?.length ? missao.usuario_ids : (missao.usuario_id ? [missao.usuario_id] : []);
+  const isIndividual = targetUserIds.length > 0;
+  const isQualquer = missao.tipo_conclusao === 'QUALQUER';
+  const missaoEncerrada = missao.status === 'CONCLUIDA';
+  const emExecucao = missao.status === 'EM_EXECUCAO';
+  const euSouExecutor = isQualquer && missao.executor_usuario_id === currentUserId;
+  const concluida = missao.status_usuario === 'CONCLUIDA';
+  const emAndamento = missao.status_usuario === 'EM_ANDAMENTO';
+  const deadlineAt = parseMissionDate(missao.prazo_at);
+  const vencida = deadlineAt ? deadlineAt.getTime() <= Date.now() : missao.vencida;
+  const canUndoAfterDeadline = !(vencida && concluida);
+
+  const podeToggle = !missao.publico_pool && !missaoEncerrada && (
+    isQualquer
+      ? euSouExecutor && (emExecucao || emAndamento || (concluida && canUndoAfterDeadline))
+      : (!concluida || canUndoAfterDeadline)
+  );
+  const podeAssumirLegado = !missao.publico_pool && isQualquer && missao.status === 'ATIVA';
+  const podeDesistirLegado = !missao.publico_pool && isQualquer && euSouExecutor && emAndamento && !!missao.pode_desistir;
+  const podeAutoatribuir = missao.publico_pool && missao.pode_autoatribuir;
+  const podeIniciarPool = missao.publico_pool && missao.pode_iniciar;
+  const podeFinalizarPool = missao.publico_pool && missao.pode_finalizar;
+  const podeDesistirPool = missao.publico_pool && missao.pode_desistir;
+  const podeQueroExecutar = podeAssumirLegado || podeAutoatribuir;
+  const podeDesistir = podeDesistirLegado || podeDesistirPool;
+
+  const visibleMembros = isIndividual
+    ? missao.membros.filter((m) => targetUserIds.includes(m.usuario_id))
+    : missao.membros;
+  const membrosConcluidos = visibleMembros.filter((m) => m.status_membro === 'CONCLUIDA');
+  const inscritosCount = isIndividual ? targetUserIds.length : visibleMembros.length;
+
+  let badgeLabel = t('missoes.card.badge_pending');
+  let badgeStyle = styles.statusAtiva;
+  const showFeita = isQualquer ? concluida : missaoEncerrada;
+  if (vencida && !concluida) {
+    badgeLabel = t('missoes.card.badge_overdue');
+    badgeStyle = styles.statusVencida;
+  } else if (showFeita) {
+    badgeLabel = t('missoes.card.badge_done');
+    badgeStyle = styles.statusDone;
+  } else if (missaoEncerrada) {
+    badgeLabel = t('missoes.card.badge_closed');
+    badgeStyle = styles.statusEncerrada;
+  } else if (emAndamento) {
+    badgeLabel = t('missoes.card.badge_in_progress');
+    badgeStyle = styles.statusExec;
+  } else if (emExecucao && !euSouExecutor) {
+    badgeLabel = t('missoes.card.badge_in_execution');
+    badgeStyle = styles.statusExec;
+  }
+
+  const tipoLabel = isIndividual ? t('missoes.detail.badge_individual') : t('missoes.detail.badge_equipe');
+  const priorityChipStyle = missao.prioridade === 'urgente'
+    ? styles.detailPriorityChipUrgente
+    : missao.prioridade === 'importante'
+      ? styles.detailPriorityChipImportante
+      : styles.detailPriorityChipNormal;
+  const priorityLabel = t(`missoes.detail.prioridade_${missao.prioridade}`);
+
+  // Fallback for missions persisted to operationalCacheDb by an app build
+  // that predates the checklist fields -- the Missao type requires them, but
+  // a stale cache entry on disk can still lack them at runtime.
+  const checklistItems = missao.checklist ?? [];
+  const checklistProgresso = missao.checklist_progresso ?? { concluidos: 0, total: 0 };
+
+  const openDesistirModal = () => {
+    setDesistirMotivo('');
+    setDesistirValidationError(false);
+    setDesistirModalVisible(true);
+  };
+
+  const confirmDesistir = () => {
+    const motivoTrimmed = desistirMotivo.trim();
+    if (!motivoTrimmed) {
+      setDesistirValidationError(true);
+      return;
+    }
+
+    desistirMissao.mutate({ missaoId: missao.id, motivo: motivoTrimmed });
+    setDesistirModalVisible(false);
+  };
 
   return (
-    <View style={styles.container}>
-      <MaterialCommunityIcons name="progress-wrench" size={40} color={colors.text.muted} />
-      <Text style={styles.title}>{t('missoes.detail.placeholder_title')}</Text>
-      <Text style={styles.body}>
-        {t('missoes.detail.placeholder_body', { missaoId })}
-      </Text>
-    </View>
+    <ScrollView style={styles.detailContainer} contentContainerStyle={styles.detailContent}>
+      <View>
+        <View style={styles.detailBadgeRow}>
+          <View style={[styles.missaoStatusBadge, badgeStyle]}>
+            <Text style={styles.missaoStatusText}>{badgeLabel}</Text>
+          </View>
+          <View style={styles.detailTypeBadge}>
+            <Text style={styles.detailTypeBadgeText}>{tipoLabel}</Text>
+          </View>
+        </View>
+        <Text style={styles.detailTitle}>{missao.titulo}</Text>
+      </View>
+
+      {!!missao.descricao && (
+        <Card>
+          <Text style={styles.detailDescription}>{missao.descricao}</Text>
+        </Card>
+      )}
+
+      <Card>
+        <View style={styles.detailMetaGrid}>
+          <View style={styles.detailMetaItem}>
+            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inicio')}</Text>
+            <Text style={styles.detailMetaValue}>{missao.inicio_at ? formatMissionDate(missao.inicio_at) : '—'}</Text>
+          </View>
+          <View style={styles.detailMetaItem}>
+            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_fim')}</Text>
+            <Text style={styles.detailMetaValue}>{missao.prazo_at ? formatMissionDate(missao.prazo_at) : '—'}</Text>
+          </View>
+          <View style={styles.detailMetaItem}>
+            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_local')}</Text>
+            <Text style={styles.detailMetaValue}>{missao.localizacao ?? '—'}</Text>
+          </View>
+          {missao.vagas_total !== null && (
+            <View style={styles.detailMetaItem}>
+              <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_vagas')}</Text>
+              <Text style={styles.detailMetaValue}>{missao.vagas_preenchidas}/{missao.vagas_total}</Text>
+            </View>
+          )}
+          <View style={styles.detailMetaItem}>
+            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inscritos')}</Text>
+            <Text style={styles.detailMetaValue}>{inscritosCount}</Text>
+          </View>
+          <View style={styles.detailMetaItem}>
+            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_prioridade')}</Text>
+            <View style={[styles.detailPriorityChip, priorityChipStyle]}>
+              <Text style={styles.detailPriorityChipText}>{priorityLabel}</Text>
+            </View>
+          </View>
+        </View>
+      </Card>
+
+      <View style={styles.detailTabsRow}>
+        <TouchableOpacity
+          style={[styles.detailTabChip, activeTab === 'inscritos' && styles.detailTabChipActive]}
+          onPress={() => setActiveTab('inscritos')}
+        >
+          <Text style={[styles.detailTabChipText, activeTab === 'inscritos' && styles.detailTabChipTextActive]}>
+            {t('missoes.detail.tab_inscritos', { done: membrosConcluidos.length, total: visibleMembros.length })}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.detailTabChip, activeTab === 'checklist' && styles.detailTabChipActive]}
+          onPress={() => setActiveTab('checklist')}
+        >
+          <Text style={[styles.detailTabChipText, activeTab === 'checklist' && styles.detailTabChipTextActive]}>
+            {t('missoes.detail.tab_checklist')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {activeTab === 'inscritos' && (
+        <View style={styles.detailTabContent}>
+          {visibleMembros.length === 0 ? (
+            <View style={styles.detailEmptyState}>
+              <MaterialCommunityIcons name="account-group-outline" size={32} color={colors.text.muted} />
+              <Text style={styles.detailEmptyStateText}>{t('missoes.detail.inscritos_empty_title')}</Text>
+              {!!podeAutoatribuir && (
+                <Button
+                  label={t('missoes.detail.inscritos_empty_cta')}
+                  variant="primary"
+                  size="sm"
+                  loading={assumirTarefaPublica.isPending}
+                  disabled={anyMutationPending}
+                  onPress={() => runOrOfflineGuard(() => assumirTarefaPublica.mutate(missao.id))}
+                />
+              )}
+            </View>
+          ) : (
+            visibleMembros.map((m) => (
+              <View key={m.usuario_id} style={styles.detailMembroRow}>
+                <MaterialCommunityIcons
+                  name={m.status_membro === 'CONCLUIDA' ? 'check-circle' : 'circle-outline'}
+                  size={16}
+                  color={m.status_membro === 'CONCLUIDA' ? colors.status.active : colors.text.muted}
+                />
+                <Text style={[styles.detailMembroNome, m.status_membro !== 'CONCLUIDA' && styles.detailMembroNomePendente]}>
+                  {m.nome}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      )}
+
+      {activeTab === 'checklist' && (
+        <View style={styles.detailTabContent}>
+          {checklistProgresso.total > 0 && (
+            <Text style={styles.detailChecklistProgress}>
+              {t('missoes.detail.checklist_progress_label', checklistProgresso)}
+            </Text>
+          )}
+          {checklistItems.length === 0 ? (
+            <View style={styles.detailEmptyState}>
+              <MaterialCommunityIcons name="checkbox-blank-outline" size={32} color={colors.text.muted} />
+              <Text style={styles.detailEmptyStateText}>{t('missoes.detail.checklist_empty')}</Text>
+            </View>
+          ) : (
+            checklistItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.detailChecklistRow}
+                activeOpacity={0.7}
+                disabled={toggleChecklistItem.isPending || isOffline}
+                onPress={() => runOrOfflineGuard(() => toggleChecklistItem.mutate(item.id))}
+              >
+                <MaterialCommunityIcons
+                  name={item.concluido ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                  size={20}
+                  color={item.concluido ? colors.status.active : colors.text.muted}
+                />
+                <Text style={[styles.detailChecklistDescricao, item.concluido && styles.detailChecklistDescricaoDone]}>
+                  {item.descricao}
+                </Text>
+              </TouchableOpacity>
+            ))
+          )}
+        </View>
+      )}
+
+      <View style={styles.detailActionsBar}>
+        {checklistItems.length > 0 && activeTab !== 'checklist' && (
+          <Button
+            label={t('missoes.detail.ver_checklist_cta')}
+            variant="secondary"
+            size="sm"
+            style={styles.detailActionButton}
+            onPress={() => setActiveTab('checklist')}
+          />
+        )}
+        {podeQueroExecutar && (
+          <Button
+            label={t('missoes.detail.quero_executar_cta')}
+            variant="primary"
+            size="sm"
+            style={styles.detailActionButton}
+            loading={assumirMissao.isPending || assumirTarefaPublica.isPending}
+            disabled={anyMutationPending}
+            onPress={() => runOrOfflineGuard(() => (
+              podeAutoatribuir ? assumirTarefaPublica.mutate(missao.id) : assumirMissao.mutate(missao.id)
+            ))}
+          />
+        )}
+        {!!podeIniciarPool && (
+          <Button
+            label={t('missoes.card.iniciar_cta')}
+            variant="secondary"
+            size="sm"
+            style={styles.detailActionButton}
+            loading={iniciarMissao.isPending}
+            disabled={anyMutationPending}
+            onPress={() => runOrOfflineGuard(() => iniciarMissao.mutate(missao.id))}
+          />
+        )}
+        {(podeToggle || !!podeFinalizarPool) && (
+          <Button
+            label={concluida ? t('missoes.card.undo_cta') : (podeFinalizarPool ? t('missoes.card.finalizar_cta') : t('missoes.card.complete_cta_button'))}
+            variant="primary"
+            size="sm"
+            style={styles.detailActionButton}
+            loading={toggleMissionStatus.isPending || finalizarMissao.isPending}
+            disabled={anyMutationPending}
+            onPress={() => runOrOfflineGuard(() => (
+              podeFinalizarPool ? finalizarMissao.mutate(missao.id) : toggleMissionStatus.mutate(missao.id)
+            ))}
+          />
+        )}
+        {podeDesistir && (
+          <Button
+            label={t('missoes.card.desistir_cta')}
+            variant="danger"
+            size="sm"
+            style={styles.detailActionButton}
+            disabled={anyMutationPending}
+            onPress={() => runOrOfflineGuard(openDesistirModal)}
+          />
+        )}
+      </View>
+
+      <Modal
+        visible={desistirModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDesistirModalVisible(false)}
+      >
+        <Pressable style={styles.dtpOverlay} onPress={() => setDesistirModalVisible(false)}>
+          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.dtpHandle} />
+            <View style={styles.dtpHeader}>
+              <Text style={styles.dtpTitle}>{t('missoes.tasks.desistir_modal_title')}</Text>
+              <TouchableOpacity onPress={() => setDesistirModalVisible(false)} style={styles.dtpClose}>
+                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.summaryBody}>{t('missoes.tasks.desistir_modal_body')}</Text>
+            <Input
+              placeholder={t('missoes.tasks.desistir_modal_placeholder')}
+              value={desistirMotivo}
+              onChangeText={(value) => {
+                setDesistirMotivo(value);
+                if (value.trim()) setDesistirValidationError(false);
+              }}
+              multiline
+              numberOfLines={4}
+              containerStyle={styles.noteInput}
+              error={desistirValidationError ? t('missoes.tasks.desistir_motivo_required') : undefined}
+            />
+            <Button
+              label={t('missoes.tasks.desistir_modal_confirm_cta')}
+              variant="secondary"
+              onPress={confirmDesistir}
+              disabled={isOffline}
+              fullWidth
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    padding: spacing.lg,
-    backgroundColor: colors.background.primary,
-  },
-  title: {
-    ...typography.h3,
-  },
-  body: {
-    ...typography.bodySmall,
-    color: colors.text.muted,
-    textAlign: 'center',
-  },
-});
