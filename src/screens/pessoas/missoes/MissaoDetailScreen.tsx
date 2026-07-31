@@ -13,7 +13,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 
 import { colors } from '@/theme/colors';
@@ -32,16 +32,29 @@ import { parseMissionDate, formatMissionDate, resolveUploadUrl } from './missoes
 type Props = NativeStackScreenProps<MissoesStackParamList, 'MissaoDetail'>;
 type DetailTab = 'inscritos' | 'checklist' | 'fotos';
 
-export function MissaoDetailScreen({ route }: Props) {
+export function MissaoDetailScreen({ route, navigation }: Props) {
   const { t } = useTranslation();
-  const { missaoId } = route.params;
+  const { missaoId, managementMode } = route.params;
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuthStore();
   const currentUserId = currentUser?.id ?? 0;
   const isOffline = useNetworkStore((state) => state.isOffline);
 
   const { eventoAtivo, missoes, missoesQuery } = useOperationalContext({ withMissions: true });
-  const missao = missoes.find((m) => m.id === missaoId);
+  const missaoParticipante = missoes.find((m) => m.id === missaoId);
+
+  // Coordenador abrindo pelo kanban de gestão uma missão da qual não é
+  // participante pessoal -- não aparece no feed acima (que só lista o que o
+  // usuário logado pode ver como participante/candidato), então busca via o
+  // fallback de gestão. Só dispara quando a busca normal já falhou, pra não
+  // gastar uma chamada extra em toda visita normal de participante.
+  const missaoGestaoQuery = useQuery({
+    queryKey: ['me', 'missoes', 'gestao', 'detalhe', eventoAtivo?.id, missaoId],
+    queryFn: () => meService.missaoDetalheGestao(eventoAtivo!.id, missaoId),
+    enabled: !!managementMode && !missaoParticipante && !!eventoAtivo?.id,
+  });
+
+  const missao = missaoParticipante ?? missaoGestaoQuery.data;
 
   const [activeTab, setActiveTab] = React.useState<DetailTab>('inscritos');
   const [desistirModalVisible, setDesistirModalVisible] = React.useState(false);
@@ -151,10 +164,27 @@ export function MissaoDetailScreen({ route }: Props) {
     || finalizarMissao.isPending
     || desistirMissao.isPending;
 
+  // Ações de coordenador (managementMode) -- mesmo endpoint/ações que o
+  // painel de gestão usa (MissoesScreen.tsx), só que disparadas direto do
+  // detalhe. Editar continua reaproveitando o form existente lá (não duplica
+  // um form de edição aqui), por isso navega de volta em vez de mutar.
+  const gestaoAction = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => meService.acaoGestaoMissoes(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', 'gestao', eventoAtivo?.id] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'missoes', 'gestao', 'detalhe', eventoAtivo?.id, missaoId] });
+      invalidateMissionQueries();
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? t('missoes.manage.action_error_body');
+      Alert.alert(t('missoes.common.error_title'), msg);
+    },
+  });
+
   if (!missao) {
     return (
       <View style={styles.detailCenteredState}>
-        {missoesQuery.isLoading ? (
+        {missoesQuery.isLoading || missaoGestaoQuery.isLoading ? (
           <ActivityIndicator size="large" color={colors.brand.primary} />
         ) : (
           <>
@@ -521,6 +551,76 @@ export function MissaoDetailScreen({ route }: Props) {
           />
         )}
       </View>
+
+      {/* O fetch de detalhe (missaoGestaoQuery) é autorizado por evento inteiro
+          (canManageMissionEvent), mas as mutações abaixo passam pelo mesmo
+          endpoint gestaoMissoes team-scoped que o painel de gestão usa --
+          o servidor sempre reforça o escopo por equipe, então isso só quebra
+          (com alerta, não silenciosamente) se managementMode um dia for
+          passado a partir de algum lugar fora do kanban team-scoped atual. */}
+      {!!managementMode && (
+        <View style={styles.detailActionsBar}>
+          {missao.equipe_id !== null ? (
+            <>
+              <Button
+                label={t('missoes.manage.edit_cta')}
+                variant="secondary"
+                size="sm"
+                style={styles.detailActionButton}
+                onPress={() => navigation.navigate('MissoesList', { editMissaoId: missao.id, editEquipeId: missao.equipe_id! })}
+              />
+              {(missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA') && (
+                <Button
+                  label={missao.status === 'CONCLUIDA' ? t('missoes.manage.reopen_cta') : t('missoes.manage.conclude_cta')}
+                  variant="primary"
+                  size="sm"
+                  style={styles.detailActionButton}
+                  loading={gestaoAction.isPending}
+                  disabled={gestaoAction.isPending}
+                  onPress={() => runOrOfflineGuard(() => gestaoAction.mutate({
+                    action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
+                    evento_id: eventoAtivo!.id,
+                    equipe_id: missao.equipe_id,
+                    missao_id: missao.id,
+                  }))}
+                />
+              )}
+              <Button
+                label={t('missoes.manage.remove_cta')}
+                variant="danger"
+                size="sm"
+                style={styles.detailActionButton}
+                disabled={gestaoAction.isPending}
+                onPress={() => runOrOfflineGuard(() => {
+                  Alert.alert(
+                    t('missoes.manage.remove_mission_title'),
+                    t('missoes.manage.remove_mission_confirm', { title: missao.titulo }),
+                    [
+                      { text: t('missoes.card.cancel_cta'), style: 'cancel' },
+                      {
+                        text: t('missoes.manage.remove_cta'),
+                        style: 'destructive',
+                        onPress: () => {
+                          gestaoAction.mutate({
+                            action: 'delete_missao',
+                            evento_id: eventoAtivo!.id,
+                            equipe_id: missao.equipe_id,
+                            missao_id: missao.id,
+                          }, {
+                            onSuccess: () => navigation.goBack(),
+                          });
+                        },
+                      },
+                    ],
+                  );
+                })}
+              />
+            </>
+          ) : (
+            <Text style={typography.bodySmall}>{t('missoes.detail.pool_edit_unavailable')}</Text>
+          )}
+        </View>
+      )}
 
       <Modal
         visible={desistirModalVisible}

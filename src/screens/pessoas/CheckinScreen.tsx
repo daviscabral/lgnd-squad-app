@@ -21,7 +21,6 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
-import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { useAuthStore, hasRole } from '@/store/auth.store';
@@ -99,22 +98,6 @@ function missingRequirementLabel(requirement: string, t: TFunc): string {
 
   const key = labels[requirement];
   return key ? t(key) : requirement;
-}
-
-function faseLabelKey(fase: string): string {
-  if (fase === 'em_andamento') return 'event.phase.in_progress';
-  if (fase === 'encerrado')    return 'event.phase.closed';
-  return 'event.phase.pre';
-}
-function faseBannerStyle(fase: string) {
-  if (fase === 'em_andamento') return { backgroundColor: 'rgba(0,200,81,0.1)', borderLeftColor: colors.status.active };
-  if (fase === 'encerrado')    return { backgroundColor: 'rgba(108,117,125,0.15)', borderLeftColor: colors.status.out };
-  return {};
-}
-function faseTextStyle(fase: string) {
-  if (fase === 'em_andamento') return { color: colors.status.active };
-  if (fase === 'encerrado')    return { color: colors.status.out };
-  return {};
 }
 
 export function CheckinScreen() {
@@ -272,14 +255,6 @@ export function CheckinScreen() {
           { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },
         ]}
       >
-        {/* Phase banner */}
-        <View style={[styles.faseBanner, faseBannerStyle(eventoAtivo.fase)]}>
-          <Text style={[styles.faseLabel, faseTextStyle(eventoAtivo.fase)]}>
-            {t(faseLabelKey(eventoAtivo.fase))}
-            {isFire ? `  •  ${t('checkin.fire_badge')}` : ''}
-          </Text>
-        </View>
-
         {/* Current state */}
         <Card style={styles.stateCard}>
           <Text style={styles.stateLabel}>{t('checkin.current_status')}</Text>
@@ -287,7 +262,6 @@ export function CheckinScreen() {
             <Text style={styles.stateLoading}>{t('checkin.checking')}</Text>
           ) : (
             <View style={styles.stateRow}>
-              <StatusBadge status={checkinEstado === 'IN' ? 'IN' : checkinEstado === 'OUT' ? 'OUT' : 'STANDBY'} />
               <Text style={styles.stateDescription}>
                 {checkinEstado === 'IN'
                   ? t('checkin.present')
@@ -476,17 +450,6 @@ const styles = StyleSheet.create({
   gpsNote: {
     fontSize: 11, color: colors.text.muted, textAlign: 'center', lineHeight: 16,
     paddingHorizontal: spacing.md,
-  },
-  faseBanner: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: 6,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.brand.primary,
-    backgroundColor: 'rgba(200,16,46,0.08)',
-  },
-  faseLabel: {
-    fontSize: 11, fontWeight: '700', letterSpacing: 1.5, color: colors.brand.primary,
   },
   encerradoNote: {
     fontSize: 12, color: colors.status.out, textAlign: 'center', lineHeight: 16,

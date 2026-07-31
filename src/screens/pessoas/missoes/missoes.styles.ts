@@ -24,6 +24,7 @@ export const missoesStyles = StyleSheet.create({
   },
   panelTabsRow: {
     gap: spacing.sm,
+    alignItems: 'center',
   },
   panelTabChip: {
     paddingHorizontal: spacing.md,
@@ -790,6 +791,31 @@ export const missoesStyles = StyleSheet.create({
   detailTabChipActive: { backgroundColor: colors.background.elevated },
   detailTabChipText: { fontSize: 13, fontWeight: '600', color: colors.text.muted },
   detailTabChipTextActive: { color: colors.text.primary },
+  // Pill segmentado (referência: toggle "One Way/Return" de apps de viagem) --
+  // usado só pelo toggle Lista/Kanban da aba Tarefas, não compartilhado com
+  // as outras abas (detailTabChip*), que mantêm o estilo de sublinhado.
+  viewModeToggleTrack: {
+    flexDirection: 'row',
+    backgroundColor: colors.background.elevated,
+    borderRadius: 999,
+    padding: 3,
+    alignSelf: 'flex-start',
+  },
+  viewModeToggleSegment: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  viewModeToggleSegmentActive: {
+    backgroundColor: colors.background.surface,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  viewModeToggleText: { fontSize: 13, fontWeight: '600', color: colors.text.muted },
+  viewModeToggleTextActive: { color: colors.text.primary },
   detailTabContent: { gap: spacing.sm },
   detailMembroRow: {
     flexDirection: 'row',
@@ -857,7 +883,11 @@ export const missoesStyles = StyleSheet.create({
   // por natureza), este board vive dentro do ScrollView vertical da aba
   // Tarefas -- flex:1/height:'100%' não têm altura de referência ali, então
   // precisa de uma altura explícita para os cards não colapsarem/cortarem.
-  tasksKanbanBoardHeight: { height: 520 },
+  tasksKanbanBoardHeight: { height: 580 },
+  // Mesma razão do tasksKanbanBoardHeight acima, mas pro kanban de gestão de
+  // missões dentro do painel de coordenador (também vive num ScrollView
+  // vertical sem altura de referência).
+  managedKanbanBoardHeight: { height: 480 },
   kanbanBoardContent: { padding: spacing.md, gap: spacing.md },
   kanbanColumn: {
     width: 280,

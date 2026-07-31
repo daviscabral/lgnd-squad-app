@@ -18,7 +18,6 @@ import { API_URL } from '@/config/api';
 import { useOperationalContext } from '@/hooks/useOperationalContext';
 import { useParticipantProfile } from '@/hooks/useParticipantProfile';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
-import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
@@ -86,24 +85,6 @@ function resolvePhotoUrl(path: string | undefined): string | null {
   const apiUrl = API_URL;
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
-}
-
-function faseLabelKey(fase: string): string {
-  if (fase === 'em_andamento') return 'event.phase.in_progress';
-  if (fase === 'encerrado') return 'event.phase.closed';
-  return 'event.phase.pre';
-}
-
-function faseBannerStyle(fase: string) {
-  if (fase === 'em_andamento') return { backgroundColor: 'rgba(0,200,81,0.1)', borderLeftColor: colors.status.active };
-  if (fase === 'encerrado') return { backgroundColor: 'rgba(108,117,125,0.15)', borderLeftColor: colors.status.out };
-  return {};
-}
-
-function faseTextStyle(fase: string) {
-  if (fase === 'em_andamento') return { color: colors.status.active };
-  if (fase === 'encerrado') return { color: colors.status.out };
-  return {};
 }
 
 function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
@@ -200,7 +181,6 @@ export function HomeScreen() {
   const { participant, qrCode, qrCodeQuery, refreshProfile } = useParticipantProfile({ withQrCode: true });
   const estado = checkinEstado;
   const estadoLoading = checkinEstadoQuery.isLoading;
-  const isFire = eventoAtivo?.tipo === 'fire';
   const shouldRequireCpf = requiresCpfForProfile({
     tipoPessoa: participant?.tipo_pessoa,
     role: participant?.role,
@@ -239,15 +219,6 @@ export function HomeScreen() {
           { paddingTop: headerOffset, paddingBottom: insets.bottom + spacing.lg },
         ]}
       >
-        {eventoAtivo && (
-          <View style={[styles.eventoBanner, faseBannerStyle(eventoAtivo.fase)]}>
-            <Text style={[styles.eventoLabel, faseTextStyle(eventoAtivo.fase)]}>
-              {t(faseLabelKey(eventoAtivo.fase))}
-              {isFire ? `  •  ${t('checkin.fire_badge')}` : ''}
-            </Text>
-          </View>
-        )}
-
         <Card style={styles.credencial}>
           <View style={styles.credencialHeader}>
             <View style={styles.credencialBrand}>
@@ -256,7 +227,6 @@ export function HomeScreen() {
                 <Text style={styles.credencialSubtitle}>{t('home.credential_subtitle')}</Text>
               </View>
             </View>
-            <StatusBadge status={estado === 'IN' ? 'IN' : 'OUT'} />
           </View>
 
           <View style={styles.divider} />
@@ -408,21 +378,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background.primary },
   scroll: { flex: 1, backgroundColor: colors.background.primary },
   content: { paddingHorizontal: spacing.lg, gap: spacing.md },
-
-  eventoBanner: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: 6,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.brand.primary,
-    backgroundColor: 'rgba(200,16,46,0.08)',
-  },
-  eventoLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    color: colors.brand.primary,
-  },
 
   credencial: { gap: spacing.md },
   credencialBody: { gap: spacing.md },

@@ -8,8 +8,8 @@ import { MissaoDetailScreen } from '@/screens/pessoas/missoes/MissaoDetailScreen
 import { MissaoKanbanScreen } from '@/screens/pessoas/missoes/MissaoKanbanScreen';
 
 export type MissoesStackParamList = {
-  MissoesList: undefined;
-  MissaoDetail: { missaoId: number };
+  MissoesList: { editMissaoId?: number; editEquipeId?: number } | undefined;
+  MissaoDetail: { missaoId: number; managementMode?: boolean };
   MissaoKanban: undefined;
 };
 

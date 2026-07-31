@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useMissionEventAlerts } from '@/hooks/useMissionEventAlerts';
@@ -52,13 +52,24 @@ import { TasksPanel } from './missoes/TasksPanel';
 import { MessagesPanel } from './missoes/MessagesPanel';
 
 const COMPLETED_MISSIONS_PAGE_SIZE = 10;
-const MANAGED_MISSIONS_PAGE_SIZE = 10;
 const MISSION_MESSAGES_PREVIEW_COUNT = 3;
 const MISSION_MESSAGES_PAGE_SIZE = 10;
+
+const MANAGED_GROUP_ORDER: Array<{
+  key: MissionManagementState['missoes'][number]['status'];
+  titleKey: string;
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+}> = [
+  { key: 'ATIVA', titleKey: 'missoes.manage.kanban.column_ativa', icon: 'flag-outline' },
+  { key: 'EM_EXECUCAO', titleKey: 'missoes.manage.kanban.column_em_execucao', icon: 'progress-clock' },
+  { key: 'CONCLUIDA', titleKey: 'missoes.manage.kanban.column_concluida', icon: 'check-circle-outline' },
+  { key: 'CANCELADA', titleKey: 'missoes.manage.kanban.column_cancelada', icon: 'close-circle-outline' },
+];
 
 export function MissoesScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<MissoesStackParamList>>();
+  const route = useRoute<RouteProp<MissoesStackParamList, 'MissoesList'>>();
   const insets = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
@@ -88,6 +99,9 @@ export function MissoesScreen() {
   const [managerMissionRecurringDeadlineTime, setManagerMissionRecurringDeadlineTime] = useState('');
   const [managerMissionType, setManagerMissionType] = useState<'TODOS' | 'QUALQUER'>('TODOS');
   const [managerMissionTargetUsuarioIds, setManagerMissionTargetUsuarioIds] = useState<number[]>([]);
+  const [managerMissionPublicoPool, setManagerMissionPublicoPool] = useState(false);
+  const [managerMissionPublicoTipo, setManagerMissionPublicoTipo] = useState<'qualquer' | 'servidor' | 'participante'>('qualquer');
+  const [managerMissionVagasTotal, setManagerMissionVagasTotal] = useState('');
   const [editingMissionId, setEditingMissionId] = useState<number | null>(null);
   const [managerMessageTitle, setManagerMessageTitle] = useState('');
   const [managerMessageBody, setManagerMessageBody] = useState('');
@@ -96,8 +110,6 @@ export function MissoesScreen() {
   const [completedMissionsPage, setCompletedMissionsPage] = useState(0);
   const [missionMessagesModalVisible, setMissionMessagesModalVisible] = useState(false);
   const [missionMessagesPage, setMissionMessagesPage] = useState(0);
-  const [managedMissionsModalVisible, setManagedMissionsModalVisible] = useState(false);
-  const [managedMissionsPage, setManagedMissionsPage] = useState(0);
   const [expandedManagedMissionIds, setExpandedManagedMissionIds] = useState<number[]>([]);
   // Painéis de gestão (manage-*) são um drill-down transitório, não uma
   // "página" -- persistir um deles faria o cold start cair direto num painel
@@ -112,6 +124,7 @@ export function MissoesScreen() {
     'overview',
     shouldPersistActivePanel,
   );
+  const [tasksViewMode, setTasksViewMode] = usePersistedState<'list' | 'kanban'>('ui:tasks-view-mode', 'kanban');
   const [timelineNow, setTimelineNow] = useState(() => Date.now());
 
   const {
@@ -429,12 +442,10 @@ export function MissoesScreen() {
   const missionMessagesTotalPages = Math.max(1, Math.ceil(orderedMissionNotifications.length / MISSION_MESSAGES_PAGE_SIZE));
   const managedMissionFeed = [...(managementData?.missoes.filter((missao) => !missao.recorrente_id) ?? [])]
     .sort((left, right) => missionCreatedAtTimestamp(right) - missionCreatedAtTimestamp(left));
-  const latestManagedMissions = managedMissionFeed.slice(0, 5);
-  const pagedManagedMissionFeed = managedMissionFeed.slice(
-    managedMissionsPage * MANAGED_MISSIONS_PAGE_SIZE,
-    (managedMissionsPage + 1) * MANAGED_MISSIONS_PAGE_SIZE,
-  );
-  const managedMissionTotalPages = Math.max(1, Math.ceil(managedMissionFeed.length / MANAGED_MISSIONS_PAGE_SIZE));
+  const groupedManagedMissions = MANAGED_GROUP_ORDER.map((group) => ({
+    ...group,
+    missions: managedMissionFeed.filter((missao) => missao.status === group.key),
+  }));
 
   const toggleManagedMissionExpanded = (missaoId: number) => {
     setExpandedManagedMissionIds((current) => (
@@ -453,7 +464,6 @@ export function MissoesScreen() {
   }, [eventoAtivo?.id, orderedMissionNotifications.length]);
 
   useEffect(() => {
-    setManagedMissionsPage(0);
     setExpandedManagedMissionIds([]);
   }, [eventoAtivo?.id, selectedManagerEquipeId, managedMissionFeed.length]);
 
@@ -547,6 +557,9 @@ export function MissoesScreen() {
     setManagerMissionMode('AVULSA');
     setManagerMissionType('TODOS');
     setManagerMissionTargetUsuarioIds([]);
+    setManagerMissionPublicoPool(false);
+    setManagerMissionPublicoTipo('qualquer');
+    setManagerMissionVagasTotal('');
   }, []);
   const startEditingMission = React.useCallback((missao: MissionManagementState['missoes'][number]) => {
     setEditingMissionId(missao.id);
@@ -561,7 +574,44 @@ export function MissoesScreen() {
     setManagerMissionRecurringDeadlineTime('');
     setManagerMissionTargetUsuarioIds(missao.usuario_ids ?? (missao.usuario_id ? [missao.usuario_id] : []));
     setManagerMissionType((missao.tipo_conclusao ?? 'TODOS') === 'QUALQUER' ? 'QUALQUER' : 'TODOS');
+    // Edição de missão pool (equipe/tipo/vagas) não é suportada nesta versão,
+    // só título/descrição/datas -- reseta pra evitar campos de pool ficarem
+    // com estado de uma criação anterior ao entrar em modo de edição.
+    setManagerMissionPublicoPool(false);
+    setManagerMissionPublicoTipo('qualquer');
+    setManagerMissionVagasTotal('');
   }, []);
+
+  // Entrada vinda do detalhe da missão (coordenador tocou em "Editar" na
+  // MissaoDetailScreen): seleciona a equipe da missão (dispara refetch de
+  // managementData se for diferente da equipe atualmente selecionada),
+  // espera a missão aparecer em managedMissionFeed e então abre o form de
+  // edição -- limpa os params ao final pra não reabrir em re-renders.
+  useEffect(() => {
+    const { editMissaoId, editEquipeId } = route.params ?? {};
+    if (!editMissaoId) return;
+
+    if (editEquipeId !== undefined && selectedManagerEquipeId !== editEquipeId) {
+      setSelectedManagerEquipeId(editEquipeId);
+      return;
+    }
+
+    const missao = managedMissionFeed.find((m) => m.id === editMissaoId);
+    if (!missao) {
+      // Ainda pode aparecer quando o refetch de managementData (disparado pela
+      // troca de equipe acima) terminar -- só desiste e limpa os params depois
+      // que a query já assentou, senão largaria o param pendurado indefinidamente
+      // pra uma missão que nunca vai aparecer (deletada, acesso perdido, etc).
+      if (!managementQuery.isFetching) {
+        navigation.setParams({ editMissaoId: undefined, editEquipeId: undefined });
+      }
+      return;
+    }
+
+    startEditingMission(missao);
+    setActivePanel('manage-missions');
+    navigation.setParams({ editMissaoId: undefined, editEquipeId: undefined });
+  }, [route.params, selectedManagerEquipeId, managedMissionFeed, managementQuery.isFetching, startEditingMission, navigation, setActivePanel]);
 
   return (
     <View style={styles.flex}>
@@ -670,15 +720,38 @@ export function MissoesScreen() {
         {!isLoading && !!eventoAtivo && isOperationalEventActive && missionPanels.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.panelTabsRow}>
             {missionPanels.map((panel) => (
-              <TouchableOpacity
-                key={panel.key}
-                style={[styles.panelTabChip, activePanel === panel.key && styles.panelTabChipActive]}
-                onPress={() => setActivePanel(panel.key)}
-              >
-                <Text style={[styles.panelTabChipText, activePanel === panel.key && styles.panelTabChipTextActive]}>
-                  {panel.label}
-                </Text>
-              </TouchableOpacity>
+              <React.Fragment key={panel.key}>
+                <TouchableOpacity
+                  style={[styles.panelTabChip, activePanel === panel.key && styles.panelTabChipActive]}
+                  onPress={() => setActivePanel(panel.key)}
+                >
+                  <Text style={[styles.panelTabChipText, activePanel === panel.key && styles.panelTabChipTextActive]}>
+                    {panel.label}
+                  </Text>
+                </TouchableOpacity>
+                {panel.key === 'tasks' && activePanel === 'tasks' && (
+                  <View style={styles.viewModeToggleTrack}>
+                    <TouchableOpacity
+                      style={[styles.viewModeToggleSegment, tasksViewMode === 'list' && styles.viewModeToggleSegmentActive]}
+                      activeOpacity={0.8}
+                      onPress={() => setTasksViewMode('list')}
+                    >
+                      <Text style={[styles.viewModeToggleText, tasksViewMode === 'list' && styles.viewModeToggleTextActive]}>
+                        {t('missoes.tasks.view_toggle_list')}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.viewModeToggleSegment, tasksViewMode === 'kanban' && styles.viewModeToggleSegmentActive]}
+                      activeOpacity={0.8}
+                      onPress={() => setTasksViewMode('kanban')}
+                    >
+                      <Text style={[styles.viewModeToggleText, tasksViewMode === 'kanban' && styles.viewModeToggleTextActive]}>
+                        {t('missoes.tasks.view_toggle_kanban')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </React.Fragment>
             ))}
           </ScrollView>
         )}
@@ -721,6 +794,7 @@ export function MissoesScreen() {
             onSeeMoreCompleted={() => setCompletedMissionsModalVisible(true)}
             hasEventoAtivo={!!eventoAtivo}
             data={data}
+            viewMode={tasksViewMode}
           />
         )}
 
@@ -1025,6 +1099,14 @@ export function MissoesScreen() {
                     onPress={() => {
                       if (editingMissionId !== null) return;
                       setManagerMissionMode(mode);
+                      // Toggle de pool só é exibido em AVULSA -- limpa ao sair
+                      // desse modo pra não deixar publico_pool=true "escondido"
+                      // indo junto no payload de uma missão recorrente.
+                      if (mode !== 'AVULSA') {
+                        setManagerMissionPublicoPool(false);
+                        setManagerMissionPublicoTipo('qualquer');
+                        setManagerMissionVagasTotal('');
+                      }
                     }}
                     style={[styles.choiceChip, managerMissionMode === mode && styles.choiceChipActive]}
                   >
@@ -1105,7 +1187,51 @@ export function MissoesScreen() {
                   />
                 </>
               )}
-              <>
+              {managerMissionMode === 'AVULSA' && editingMissionId === null && (
+                <>
+                  <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('missoes.manage.publico_pool_label')}</Text>
+                  <View style={styles.choiceList}>
+                    <TouchableOpacity
+                      onPress={() => setManagerMissionPublicoPool((current) => !current)}
+                      style={[styles.choiceChip, managerMissionPublicoPool && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, managerMissionPublicoPool && styles.choiceChipTextActive]}>
+                        {t('missoes.manage.publico_pool_toggle')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  {managerMissionPublicoPool && (
+                    <>
+                      <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('missoes.manage.publico_tipo_label')}</Text>
+                      <View style={styles.choiceList}>
+                        {(['qualquer', 'servidor', 'participante'] as const).map((tipo) => (
+                          <TouchableOpacity
+                            key={tipo}
+                            onPress={() => setManagerMissionPublicoTipo(tipo)}
+                            style={[styles.choiceChip, managerMissionPublicoTipo === tipo && styles.choiceChipActive]}
+                          >
+                            <Text style={[styles.choiceChipText, managerMissionPublicoTipo === tipo && styles.choiceChipTextActive]}>
+                              {tipo === 'qualquer'
+                                ? t('missoes.manage.publico_tipo_qualquer')
+                                : tipo === 'servidor'
+                                  ? t('missoes.manage.publico_tipo_servidor')
+                                  : t('missoes.manage.publico_tipo_participante')}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                      <Input
+                        label={t('missoes.manage.vagas_total_label')}
+                        value={managerMissionVagasTotal}
+                        onChangeText={(value) => setManagerMissionVagasTotal(value.replace(/[^0-9]/g, ''))}
+                        keyboardType="number-pad"
+                        placeholder="1"
+                      />
+                    </>
+                  )}
+                </>
+              )}
+              {!managerMissionPublicoPool && (
                 <View style={styles.choiceList}>
                   <TouchableOpacity
                     onPress={() => setManagerMissionTargetUsuarioIds([])}
@@ -1133,6 +1259,8 @@ export function MissoesScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
+              )}
+              <>
                 <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{t('missoes.manage.completion_label')}</Text>
                 <View style={styles.choiceList}>
                   {(['TODOS', 'QUALQUER'] as const).map((type) => (
@@ -1152,6 +1280,11 @@ export function MissoesScreen() {
                 label={editingMissionId !== null ? t('missoes.manage.save_edit_cta') : t('missoes.manage.create_mission_cta')}
                 onPress={() => {
                   if (!eventoAtivo?.id || selectedManagerEquipeId === null || !managerMissionTitle.trim()) return;
+                  // Toggle de pool só é válido em AVULSA -- recalcula aqui em
+                  // vez de confiar só no reset do chip de modo, pra nunca
+                  // mandar publico_pool junto com recorrente_diaria.
+                  const isPoolMission = managerMissionMode === 'AVULSA' && managerMissionPublicoPool;
+                  if (isPoolMission && (!managerMissionVagasTotal.trim() || parseInt(managerMissionVagasTotal, 10) <= 0)) return;
                   if (isOffline) {
                     showOfflineReadOnlyAlert();
                     return;
@@ -1163,7 +1296,7 @@ export function MissoesScreen() {
                     missao_id: editingMissionId ?? undefined,
                     titulo: managerMissionTitle.trim(),
                     descricao: managerMissionDescription.trim(),
-                    usuario_ids: managerMissionTargetUsuarioIds.length ? managerMissionTargetUsuarioIds : undefined,
+                    usuario_ids: (!isPoolMission && managerMissionTargetUsuarioIds.length) ? managerMissionTargetUsuarioIds : undefined,
                     tipo_conclusao: managerMissionType,
                     timezone: currentUser?.timezone,
                     inicio_at: managerMissionMode === 'AVULSA'
@@ -1185,87 +1318,116 @@ export function MissoesScreen() {
                     recorrencia_prazo_hora: managerMissionMode === 'DIARIA'
                       ? managerMissionRecurringDeadlineTime.trim() || undefined
                       : undefined,
+                    publico_pool: isPoolMission ? 1 : undefined,
+                    publico_tipo: isPoolMission && managerMissionPublicoTipo !== 'qualquer'
+                      ? managerMissionPublicoTipo
+                      : undefined,
+                    vagas_total: isPoolMission
+                      ? parseInt(managerMissionVagasTotal, 10)
+                      : undefined,
                   }, {
                     onSuccess: () => {
                       resetManagerMissionForm();
                     },
                   });
                 }}
-                disabled={isOffline || selectedManagerEquipeId === null || !managerMissionTitle.trim() || managementAction.isPending}
+                disabled={
+                  isOffline
+                  || selectedManagerEquipeId === null
+                  || !managerMissionTitle.trim()
+                  || managementAction.isPending
+                  || (managerMissionMode === 'AVULSA' && managerMissionPublicoPool
+                    && (!managerMissionVagasTotal.trim() || parseInt(managerMissionVagasTotal, 10) <= 0))
+                }
               />
               {editingMissionId !== null && (
                 <TouchableOpacity onPress={resetManagerMissionForm} style={styles.miniAction}>
                   <Text style={styles.miniActionText}>{t('missoes.manage.cancel_edit_cta')}</Text>
                 </TouchableOpacity>
               )}
-              <Text style={styles.joinLabel}>{t('missoes.manage.latest_missions_title')}</Text>
-              {!latestManagedMissions.length && (
+              <Text style={styles.joinLabel}>{t('missoes.manage.kanban.title')}</Text>
+              {!managedMissionFeed.length && (
                 <Text style={styles.autocompleteEmpty}>{t('missoes.manage.no_missions_created')}</Text>
               )}
-              {latestManagedMissions.map((missao) => (
-                <ManagedMissionCard
-                  key={missao.id}
-                  missao={missao}
-                  expanded={expandedManagedMissionIds.includes(missao.id)}
-                  onToggleExpanded={() => toggleManagedMissionExpanded(missao.id)}
-                  onEdit={() => startEditingMission(missao)}
-                  onToggleStatus={() => {
-                    if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
-                    if (isOffline) {
-                      showOfflineReadOnlyAlert();
-                      return;
-                    }
-                    managementAction.mutate({
-                      action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
-                      evento_id: eventoAtivo.id,
-                      equipe_id: selectedManagerEquipeId,
-                      missao_id: missao.id,
-                    });
-                  }}
-                  onDelete={() => {
-                    if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
-                    if (isOffline) {
-                      showOfflineReadOnlyAlert();
-                      return;
-                    }
-                    Alert.alert(
-                      t('missoes.manage.remove_mission_title'),
-                      t('missoes.manage.remove_mission_confirm', { title: missao.titulo }),
-                      [
-                        { text: t('missoes.card.cancel_cta'), style: 'cancel' },
-                        {
-                          text: t('missoes.manage.remove_cta'),
-                          style: 'destructive',
-                          onPress: () => {
-                            managementAction.mutate({
-                              action: 'delete_missao',
-                              evento_id: eventoAtivo.id,
-                              equipe_id: selectedManagerEquipeId,
-                              missao_id: missao.id,
-                            }, {
-                              onSuccess: () => {
-                                if (editingMissionId === missao.id) {
-                                  resetManagerMissionForm();
-                                }
-                              },
-                            });
-                          },
-                        },
-                      ],
-                    );
-                  }}
-                />
-              ))}
-              {managedMissionFeed.length > latestManagedMissions.length && (
-                <TouchableOpacity
-                  style={styles.seeMoreButton}
-                  activeOpacity={0.8}
-                  onPress={() => setManagedMissionsModalVisible(true)}
+              {!!managedMissionFeed.length && (
+                <ScrollView
+                  horizontal
+                  style={[styles.kanbanBoard, styles.managedKanbanBoardHeight]}
+                  contentContainerStyle={styles.kanbanBoardContent}
+                  showsHorizontalScrollIndicator={false}
                 >
-                  <Text style={styles.seeMoreButtonText}>
-                    {t('missoes.manage.see_more_missions', { count: managedMissionFeed.length - latestManagedMissions.length })}
-                  </Text>
-                </TouchableOpacity>
+                  {groupedManagedMissions.map((group) => (
+                    <View key={group.key} style={[styles.kanbanColumn, styles.tasksKanbanColumnWidth]}>
+                      <View style={styles.kanbanColumnHeader}>
+                        <Text style={styles.kanbanColumnTitle}>{t(group.titleKey)}</Text>
+                        <Text style={styles.kanbanColumnCount}>{group.missions.length}</Text>
+                      </View>
+                      <ScrollView style={styles.kanbanColumnScroll} contentContainerStyle={styles.kanbanColumnList}>
+                        {group.missions.length === 0 ? (
+                          <View style={styles.kanbanColumnEmpty}>
+                            <Text style={styles.kanbanColumnEmptyText}>{t('missoes.kanban.column_empty')}</Text>
+                          </View>
+                        ) : (
+                          group.missions.map((missao) => (
+                            <ManagedMissionCard
+                              key={missao.id}
+                              missao={missao}
+                              expanded={expandedManagedMissionIds.includes(missao.id)}
+                              onToggleExpanded={() => toggleManagedMissionExpanded(missao.id)}
+                              onEdit={() => startEditingMission(missao)}
+                              onViewDetails={() => navigation.navigate('MissaoDetail', { missaoId: missao.id, managementMode: true })}
+                              onToggleStatus={() => {
+                                if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                                if (isOffline) {
+                                  showOfflineReadOnlyAlert();
+                                  return;
+                                }
+                                managementAction.mutate({
+                                  action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
+                                  evento_id: eventoAtivo.id,
+                                  equipe_id: selectedManagerEquipeId,
+                                  missao_id: missao.id,
+                                });
+                              }}
+                              onDelete={() => {
+                                if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
+                                if (isOffline) {
+                                  showOfflineReadOnlyAlert();
+                                  return;
+                                }
+                                Alert.alert(
+                                  t('missoes.manage.remove_mission_title'),
+                                  t('missoes.manage.remove_mission_confirm', { title: missao.titulo }),
+                                  [
+                                    { text: t('missoes.card.cancel_cta'), style: 'cancel' },
+                                    {
+                                      text: t('missoes.manage.remove_cta'),
+                                      style: 'destructive',
+                                      onPress: () => {
+                                        managementAction.mutate({
+                                          action: 'delete_missao',
+                                          evento_id: eventoAtivo.id,
+                                          equipe_id: selectedManagerEquipeId,
+                                          missao_id: missao.id,
+                                        }, {
+                                          onSuccess: () => {
+                                            if (editingMissionId === missao.id) {
+                                              resetManagerMissionForm();
+                                            }
+                                          },
+                                        });
+                                      },
+                                    },
+                                  ],
+                                );
+                              }}
+                            />
+                          ))
+                        )}
+                      </ScrollView>
+                    </View>
+                  ))}
+                </ScrollView>
               )}
               {!!managementData.recorrencias.length && (
                 <>
@@ -1532,102 +1694,6 @@ export function MissoesScreen() {
                   style={[styles.paginationButton, completedMissionsPage >= completedMissionTotalPages - 1 && styles.paginationButtonDisabled]}
                   disabled={completedMissionsPage >= completedMissionTotalPages - 1}
                   onPress={() => setCompletedMissionsPage((page) => Math.min(completedMissionTotalPages - 1, page + 1))}
-                >
-                  <Text style={styles.paginationButtonText}>{t('missoes.manage.next_page_cta')}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal
-        visible={managedMissionsModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setManagedMissionsModalVisible(false)}
-      >
-        <Pressable style={styles.dtpOverlay} onPress={() => setManagedMissionsModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.manage.all_missions_title')}</Text>
-              <TouchableOpacity onPress={() => setManagedMissionsModalVisible(false)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView contentContainerStyle={styles.modalScrollContent}>
-              {pagedManagedMissionFeed.map((missao) => (
-                <ManagedMissionCard
-                  key={missao.id}
-                  missao={missao}
-                  expanded={expandedManagedMissionIds.includes(missao.id)}
-                  onToggleExpanded={() => toggleManagedMissionExpanded(missao.id)}
-                  onEdit={() => startEditingMission(missao)}
-                  onToggleStatus={() => {
-                    if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
-                    if (isOffline) {
-                      showOfflineReadOnlyAlert();
-                      return;
-                    }
-                    managementAction.mutate({
-                      action: missao.status === 'CONCLUIDA' ? 'reativar_missao' : 'concluir_missao',
-                      evento_id: eventoAtivo.id,
-                      equipe_id: selectedManagerEquipeId,
-                      missao_id: missao.id,
-                    });
-                  }}
-                  onDelete={() => {
-                    if (!eventoAtivo?.id || !selectedManagerEquipeId) return;
-                    if (isOffline) {
-                      showOfflineReadOnlyAlert();
-                      return;
-                    }
-                    Alert.alert(
-                      t('missoes.manage.remove_mission_title'),
-                      t('missoes.manage.remove_mission_confirm', { title: missao.titulo }),
-                      [
-                        { text: t('missoes.card.cancel_cta'), style: 'cancel' },
-                        {
-                          text: t('missoes.manage.remove_cta'),
-                          style: 'destructive',
-                          onPress: () => {
-                            managementAction.mutate({
-                              action: 'delete_missao',
-                              evento_id: eventoAtivo.id,
-                              equipe_id: selectedManagerEquipeId,
-                              missao_id: missao.id,
-                            }, {
-                              onSuccess: () => {
-                                if (editingMissionId === missao.id) {
-                                  resetManagerMissionForm();
-                                }
-                              },
-                            });
-                          },
-                        },
-                      ],
-                    );
-                  }}
-                />
-              ))}
-            </ScrollView>
-            {managedMissionFeed.length > MANAGED_MISSIONS_PAGE_SIZE && (
-              <View style={styles.paginationRow}>
-                <TouchableOpacity
-                  style={[styles.paginationButton, managedMissionsPage === 0 && styles.paginationButtonDisabled]}
-                  disabled={managedMissionsPage === 0}
-                  onPress={() => setManagedMissionsPage((page) => Math.max(0, page - 1))}
-                >
-                  <Text style={styles.paginationButtonText}>{t('missoes.manage.previous_page_cta')}</Text>
-                </TouchableOpacity>
-                <Text style={styles.paginationLabel}>
-                  {t('missoes.manage.page_indicator', { page: managedMissionsPage + 1, total: managedMissionTotalPages })}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.paginationButton, managedMissionsPage >= managedMissionTotalPages - 1 && styles.paginationButtonDisabled]}
-                  disabled={managedMissionsPage >= managedMissionTotalPages - 1}
-                  onPress={() => setManagedMissionsPage((page) => Math.min(managedMissionTotalPages - 1, page + 1))}
                 >
                   <Text style={styles.paginationButtonText}>{t('missoes.manage.next_page_cta')}</Text>
                 </TouchableOpacity>

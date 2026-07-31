@@ -15,6 +15,7 @@ export function ManagedMissionCard({
   onEdit,
   onToggleStatus,
   onDelete,
+  onViewDetails,
 }: {
   missao: MissionManagementState['missoes'][number];
   expanded: boolean;
@@ -22,6 +23,7 @@ export function ManagedMissionCard({
   onEdit: () => void;
   onToggleStatus: () => void;
   onDelete: () => void;
+  onViewDetails?: () => void;
 }) {
   const { t } = useTranslation();
   const membrosConcluidos = missao.membros.filter((membro) => membro.status_membro === 'CONCLUIDA');
@@ -110,6 +112,11 @@ export function ManagedMissionCard({
           <Text style={styles.miniActionText}>{t('missoes.manage.remove_cta')}</Text>
         </TouchableOpacity>
       </View>
+      {!!onViewDetails && (
+        <TouchableOpacity onPress={onViewDetails} style={styles.verDetalhesBtn} activeOpacity={0.8}>
+          <Text style={styles.verDetalhesBtnText}>{t('missoes.card.ver_detalhes_cta')}</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

@@ -6,7 +6,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { AlocacoesResponse, Missao, MissaoGrupoLista } from '@/services/me.service';
-import { usePersistedState } from '@/hooks/usePersistedState';
 import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -53,6 +52,7 @@ export function TasksPanel({
   onSeeMoreCompleted,
   hasEventoAtivo,
   data,
+  viewMode,
 }: {
   isOperationalEventActive: boolean;
   missoesData: Missao[];
@@ -74,13 +74,13 @@ export function TasksPanel({
   onSeeMoreCompleted: () => void;
   hasEventoAtivo: boolean;
   data: AlocacoesResponse | null | undefined;
+  viewMode: 'list' | 'kanban';
 }) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<MissoesStackParamList>>();
   const [desistirTarget, setDesistirTarget] = React.useState<Missao | null>(null);
   const [desistirMotivo, setDesistirMotivo] = React.useState('');
   const [desistirValidationError, setDesistirValidationError] = React.useState(false);
-  const [viewMode, setViewMode] = usePersistedState<'list' | 'kanban'>('ui:tasks-view-mode', 'kanban');
 
   if (!isOperationalEventActive) {
     return null;
@@ -207,25 +207,6 @@ export function TasksPanel({
           </Text>
         </Card>
       )}
-
-      <View style={styles.detailTabsRow}>
-        <TouchableOpacity
-          style={[styles.detailTabChip, viewMode === 'list' && styles.detailTabChipActive]}
-          onPress={() => setViewMode('list')}
-        >
-          <Text style={[styles.detailTabChipText, viewMode === 'list' && styles.detailTabChipTextActive]}>
-            {t('missoes.tasks.view_toggle_list')}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.detailTabChip, viewMode === 'kanban' && styles.detailTabChipActive]}
-          onPress={() => setViewMode('kanban')}
-        >
-          <Text style={[styles.detailTabChipText, viewMode === 'kanban' && styles.detailTabChipTextActive]}>
-            {t('missoes.tasks.view_toggle_kanban')}
-          </Text>
-        </TouchableOpacity>
-      </View>
 
       {viewMode === 'list' ? (
         groupedMissions.map((group) => {

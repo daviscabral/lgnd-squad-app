@@ -58,6 +58,7 @@ export interface Missao {
   usuario_ids?: number[];
   usuario_nomes?: string[];
   status_usuario: MissaoParticipationStatus;
+  equipe_id?: number | null;
   equipe_nome: string;
   origem_equipe_id?: number | null;
   origem_equipe_nome?: string;
@@ -440,6 +441,16 @@ export const meService = {
   async acaoGestaoMissoes(payload: Record<string, unknown>): Promise<MissionManagementState> {
     const { data } = await api.post<{ ok: boolean; data: MissionManagementState }>('/me/missoes/gestao', payload);
     return data.data;
+  },
+
+  // Fallback usado pelo detalhe de missão quando o coordenador abre uma
+  // missão que ele gerencia mas da qual não é participante pessoal (por isso
+  // não aparece no feed de missoes() acima).
+  async missaoDetalheGestao(eventoId: number, missaoId: number): Promise<Missao> {
+    const { data } = await api.get<{ ok: boolean; data: { missao: Missao } }>('/me/missoes/gestao/detalhe', {
+      params: { evento_id: eventoId, missao_id: missaoId },
+    });
+    return data.data.missao;
   },
 
   async marcarNotificacaoLida(id: number): Promise<void> {
