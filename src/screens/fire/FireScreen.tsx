@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Modal, Pressable,
+  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Modal, Pressable, Image,
 } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,9 +9,7 @@ import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FirePassage, FireScanResult, FireSquadMember, FireStation } from '@/services/fire.service';
-import { extractStationCode } from '@/features/fire/extractStationCode';
 import { getNextStation } from '@/features/fire/getNextStation';
-import { validateFireScan } from '@/features/fire/validateFireScan';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
@@ -29,7 +26,6 @@ import { spacing }      from '@/theme/spacing';
 
 type ScreenMode =
   | { mode: 'overview' }
-  | { mode: 'scanning' }
   | { mode: 'result'; result: FireScanResult };
 
 type ManagerViewState =
@@ -75,9 +71,9 @@ function formatElapsed(sec: number | null): string {
   return s > 0 ? `${m}min ${s}s` : `${m}min`;
 }
 
-function buildProofFileName(stationCode: string): string {
+function buildProofFileName(stationCode: string, index: number): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  return `fire-proof-${stationCode.toLowerCase()}-${timestamp}.jpg`;
+  return `fire-proof-${stationCode.toLowerCase()}-${timestamp}-${index}.jpg`;
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -91,13 +87,12 @@ export function FireScreen() {
   const isFireManager = hasRole(currentUser, 'superadmin') || hasRole(currentUser, 'admin_fire');
 
   const [screenMode, setScreenMode] = useState<ScreenMode>({ mode: 'overview' });
-  const [scanPaused, setScanPaused]  = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [selectedEventoId, setSelectedEventoId] = useState<number | null>(null);
   const [selectedExercicioId, setSelectedExercicioId] = useState<number | null>(null);
   const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false);
   const [managerView, setManagerView] = useState<ManagerViewState>({ mode: 'list' });
-  const [permission, requestPermission] = useCameraPermissions();
+  const [proofPhotos, setProofPhotos] = useState<Array<{ uri: string; name: string }>>([]);
   const appState = useRef(AppState.currentState);
 
   // Request GPS permission on mount
@@ -119,7 +114,6 @@ export function FireScreen() {
 
   const dismissResult = useCallback(() => {
     setScreenMode({ mode: 'overview' });
-    setScanPaused(false);
   }, []);
 
   // Auto-dismiss result after 8 seconds; invalidate immediately so data refreshes in background
@@ -272,7 +266,7 @@ export function FireScreen() {
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'Erro ao registrar scan. Tente novamente.';
       Alert.alert('Erro', msg, [
-        { text: 'OK', onPress: () => { setScreenMode({ mode: 'overview' }); setScanPaused(false); } },
+        { text: 'OK', onPress: () => setScreenMode({ mode: 'overview' }) },
       ]);
     },
   });
@@ -289,20 +283,22 @@ export function FireScreen() {
   });
 
   const proofMutation = useMutation({
-    mutationFn: async ({ uri, stationCode, lat, lng }: { uri: string; stationCode: string; lat: number; lng: number }) => fireService.uploadProof({
-      uri,
-      name: buildProofFileName(stationCode),
-      mimeType: 'image/jpeg',
+    mutationFn: async ({ photos, lat, lng }: {
+      photos: Array<{ uri: string; name: string }>;
+      lat: number;
+      lng: number;
+    }) => fireService.uploadProofs({
+      files: photos.map((photo) => ({ uri: photo.uri, name: photo.name, mimeType: 'image/jpeg' })),
       lat,
       lng,
     }),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
+      setProofPhotos([]);
       setScreenMode({ mode: 'result', result });
-      setScanPaused(false);
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar a foto de comprovação.';
+      const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar as fotos de comprovação.';
       Alert.alert('Erro', msg);
     },
   });
@@ -478,18 +474,46 @@ export function FireScreen() {
               <Text style={styles.proofTitle}>Prova pendente</Text>
             </View>
             <Text style={styles.emptyText}>
-              Envie a foto da estação {openPassageData?.station_nome ?? nextStationData?.nome ?? ''} para concluir a missão atual.
+              Envie uma ou mais fotos da estação {openPassageData?.station_nome ?? nextStationData?.nome ?? ''} para concluir a missão atual.
             </Text>
             {!readOnly && (
-              <Button
-                label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'ENVIAR FOTO DA PROVA'}
-                variant="primary"
-                fullWidth
-                onPress={() => openPassageData?.station_code && captureAndUploadProof(openPassageData.station_code)}
-                onLongPress={() => openPassageData?.station_code && simulateProof(openPassageData.station_code)}
-                delayLongPress={5000}
-                disabled={proofMutation.isPending}
-              />
+              <>
+                {proofPhotos.length > 0 && (
+                  <View style={styles.proofThumbRow}>
+                    {proofPhotos.map((photo, index) => (
+                      <View key={photo.uri} style={styles.proofThumbWrap}>
+                        <Image source={{ uri: photo.uri }} style={styles.proofThumb} />
+                        <TouchableOpacity
+                          style={styles.proofThumbRemove}
+                          onPress={() => removeProofPhoto(index)}
+                          disabled={proofMutation.isPending}
+                        >
+                          <MaterialCommunityIcons name="close-circle" size={18} color={colors.status.critical} />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <Button
+                  label={proofPhotos.length > 0 ? 'TIRAR MAIS UMA FOTO' : 'TIRAR FOTO DA PROVA'}
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => openPassageData?.station_code && addProofPhoto(openPassageData.station_code)}
+                  onLongPress={simulateProof}
+                  delayLongPress={5000}
+                  disabled={proofMutation.isPending}
+                />
+                {proofPhotos.length > 0 && (
+                  <Button
+                    label={proofMutation.isPending ? 'ENVIANDO...' : `ENVIAR ${proofPhotos.length} FOTO${proofPhotos.length > 1 ? 'S' : ''}`}
+                    variant="primary"
+                    fullWidth
+                    style={{ marginTop: spacing.sm }}
+                    onPress={submitProofPhotos}
+                    disabled={proofMutation.isPending}
+                  />
+                )}
+              </>
             )}
           </Card>
         )}
@@ -504,11 +528,13 @@ export function FireScreen() {
 
         {canScanLocal && (
           <Button
-            label="ESCANEAR ESTAÇÃO"
+            label={scanMutation.isPending ? 'REGISTRANDO...' : 'CHECK-IN NA ESTAÇÃO'}
             variant="primary"
             size="lg"
             fullWidth
-            onPress={startScan}
+            loading={scanMutation.isPending}
+            disabled={scanMutation.isPending}
+            onPress={() => nextStationData && scanMutation.mutate(nextStationData.code)}
           />
         )}
 
@@ -802,35 +828,16 @@ export function FireScreen() {
     );
   }
 
-  const startScan = () => {
-    setScanPaused(false);
-    scanMutation.reset();
-    setScreenMode({ mode: 'scanning' });
-  };
-
-  const captureAndUploadProof = useCallback(async (stationCode: string) => {
-    if (!stationCode || proofMutation.isPending) {
+  // Adiciona uma foto por vez, sempre da câmera ao vivo (nunca da galeria) --
+  // preserva a garantia de que a prova foi tirada na hora/local, mesmo
+  // permitindo múltiplas fotos por passagem. Fotos ficam acumuladas
+  // localmente em proofPhotos até o envio em lote (submitProofPhotos).
+  const addProofPhoto = useCallback(async (stationCode: string) => {
+    if (proofMutation.isPending) {
       return;
     }
 
     try {
-      const locationPermission = await Location.requestForegroundPermissionsAsync();
-      if (!locationPermission.granted) {
-        Alert.alert('Localização necessária', 'Permita o acesso à localização para enviar a foto de comprovação.');
-        return;
-      }
-
-      let location: Location.LocationObject;
-      try {
-        location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.High,
-          timeInterval: 10_000,
-        });
-      } catch {
-        Alert.alert('Localização indisponível', 'Não foi possível obter sua localização atual. Verifique o GPS e tente novamente.');
-        return;
-      }
-
       const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
       if (!permissionResult.granted) {
         Alert.alert('Câmera necessária', 'Permita o acesso à câmera para registrar a foto de comprovação.');
@@ -848,21 +855,58 @@ export function FireScreen() {
         return;
       }
 
-      proofMutation.mutate({
-        uri: pickerResult.assets[0].uri,
-        stationCode,
-        lat: location.coords.latitude,
-        lng: location.coords.longitude,
-      });
+      setProofPhotos((current) => [...current, {
+        uri: pickerResult.assets![0].uri,
+        name: buildProofFileName(stationCode, current.length),
+      }]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro desconhecido ao abrir câmera.';
       Alert.alert('Erro', msg);
     }
-  }, [proofMutation]);
+  }, [proofMutation.isPending]);
 
-  // Simulador: seleciona da galeria em vez de abrir câmera; GPS cai para 0,0 se indisponível
-  const simulateProof = useCallback(async (stationCode: string) => {
-    if (!stationCode || proofMutation.isPending) {
+  const removeProofPhoto = useCallback((index: number) => {
+    setProofPhotos((current) => current.filter((_, i) => i !== index));
+  }, []);
+
+  const submitProofPhotos = useCallback(async () => {
+    if (proofPhotos.length === 0 || proofMutation.isPending) {
+      return;
+    }
+
+    try {
+      const locationPermission = await Location.requestForegroundPermissionsAsync();
+      if (!locationPermission.granted) {
+        Alert.alert('Localização necessária', 'Permita o acesso à localização para enviar as fotos de comprovação.');
+        return;
+      }
+
+      let location: Location.LocationObject;
+      try {
+        location = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+          timeInterval: 10_000,
+        });
+      } catch {
+        Alert.alert('Localização indisponível', 'Não foi possível obter sua localização atual. Verifique o GPS e tente novamente.');
+        return;
+      }
+
+      proofMutation.mutate({
+        photos: proofPhotos,
+        lat: location.coords.latitude,
+        lng: location.coords.longitude,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro desconhecido ao enviar as fotos.';
+      Alert.alert('Erro', msg);
+    }
+  }, [proofPhotos, proofMutation]);
+
+  // Simulador: 1 foto da galeria, enviada direto (sem acumular); GPS cai para
+  // 0,0 se indisponível. Só ferramenta de teste, não é o fluxo real.
+  const simulateProof = useCallback(async () => {
+    if (proofMutation.isPending) {
       return;
     }
 
@@ -888,8 +932,7 @@ export function FireScreen() {
       }
 
       proofMutation.mutate({
-        uri: pickerResult.assets[0].uri,
-        stationCode,
+        photos: [{ uri: pickerResult.assets[0].uri, name: buildProofFileName('sim', 0) }],
         lat,
         lng,
       });
@@ -915,32 +958,6 @@ export function FireScreen() {
       </View>
     </View>
   );
-
-  const handleBarCode = useCallback(({ data: qrData }: { data: string }) => {
-    if (scanPaused) return;
-    setScanPaused(true);
-    const stationCode = extractStationCode(qrData);
-    if (!stationCode) {
-      setScanPaused(false);
-      Alert.alert('QR inválido', 'Não foi possível identificar o código da estação neste QR.');
-      return;
-    }
-
-    const validationMessage = validateFireScan({
-      exercicioStatus: exercicio?.status ?? 'encerrado',
-      squadStatus: squad?.status ?? 'finalizado',
-      expectedStation: nextStation,
-      scannedStationCode: stationCode,
-    });
-
-    if (validationMessage) {
-      setScanPaused(false);
-      Alert.alert('Scan bloqueado', validationMessage);
-      return;
-    }
-
-    scanMutation.mutate(stationCode);
-  }, [exercicio?.status, nextStation, scanPaused, squad?.status]);
 
   // ── No exercise ───────────────────────────────────────────────────────────
 
@@ -972,70 +989,6 @@ export function FireScreen() {
 
   const exercicioData = exercicio!;
   const squadData = squad!;
-  // ── Scan mode ─────────────────────────────────────────────────────────────
-
-  if (screenMode.mode === 'scanning') {
-    if (!permission?.granted) {
-      return (
-        <View style={styles.center}>
-          <MaterialCommunityIcons name="camera-off" size={48} color={colors.text.muted} />
-          <Text style={styles.emptyTitle}>Câmera necessária</Text>
-          <Text style={styles.emptyText}>Permita o acesso à câmera para escanear as estações.</Text>
-          <Button label="PERMITIR" onPress={requestPermission} style={{ marginTop: spacing.lg }} />
-          <Button label="Voltar" variant="ghost" onPress={() => setScreenMode({ mode: 'overview' })} />
-        </View>
-      );
-    }
-
-    return (
-      <View style={[styles.flex, { paddingTop: insets.top }]}>
-        <View style={styles.scanBanner}>
-          <Text style={styles.scanBannerLabel}>FIRE</Text>
-          <Text style={styles.scanBannerText}>{exercicioData.nome}</Text>
-          <TouchableOpacity onPress={() => setScreenMode({ mode: 'overview' })} style={styles.scanClose}>
-            <MaterialCommunityIcons name="close" size={22} color={colors.text.secondary} />
-          </TouchableOpacity>
-        </View>
-
-        {scanMutation.isPending ? (
-          <View style={styles.center}>
-            <MaterialCommunityIcons name="map-marker-radius" size={48} color={colors.brand.primary} />
-            <Text style={styles.emptyText}>Registrando scan...</Text>
-          </View>
-        ) : (
-          <CameraView
-            style={styles.camera}
-            onBarcodeScanned={handleBarCode}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          >
-            <View style={styles.cameraOverlay}>
-              <View style={styles.scanFrame} />
-              <TouchableOpacity
-                onLongPress={() => nextStation && handleBarCode({ data: nextStation.code })}
-                delayLongPress={5000}
-              >
-                <Text style={styles.scanHint}>Aponte para o QR code da estação</Text>
-              </TouchableOpacity>
-              {(open_passage ?? nextStation) && (
-                <View style={styles.currentStationBadge}>
-                  <MaterialCommunityIcons
-                    name={open_passage ? 'map-marker' : 'flag-checkered'}
-                    size={14}
-                    color={open_passage ? colors.status.standby : colors.brand.primary}
-                  />
-                  <Text style={styles.currentStationText}>
-                    {open_passage
-                      ? `Em: ${open_passage.station_nome ?? `#${open_passage.station_id}`}`
-                      : `Próxima: ${nextStation!.nome}`}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </CameraView>
-        )}
-      </View>
-    );
-  }
 
   // ── Result mode ───────────────────────────────────────────────────────────
 
@@ -1103,16 +1056,45 @@ export function FireScreen() {
         )}
 
         {result.event === 'checkin' && !isFinished && (
-          <Button
-            label={proofMutation.isPending ? 'ENVIANDO PROVA...' : 'TIRAR FOTO DA PROVA'}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={() => captureAndUploadProof(result.station_code)}
-            onLongPress={() => simulateProof(result.station_code)}
-            delayLongPress={5000}
-            disabled={proofMutation.isPending}
-          />
+          <>
+            {proofPhotos.length > 0 && (
+              <View style={styles.proofThumbRow}>
+                {proofPhotos.map((photo, index) => (
+                  <View key={photo.uri} style={styles.proofThumbWrap}>
+                    <Image source={{ uri: photo.uri }} style={styles.proofThumb} />
+                    <TouchableOpacity
+                      style={styles.proofThumbRemove}
+                      onPress={() => removeProofPhoto(index)}
+                      disabled={proofMutation.isPending}
+                    >
+                      <MaterialCommunityIcons name="close-circle" size={18} color={colors.status.critical} />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Button
+              label={proofPhotos.length > 0 ? 'TIRAR MAIS UMA FOTO' : 'TIRAR FOTO DA PROVA'}
+              variant={proofPhotos.length > 0 ? 'secondary' : 'primary'}
+              size="lg"
+              fullWidth
+              onPress={() => addProofPhoto(result.station_code)}
+              onLongPress={simulateProof}
+              delayLongPress={5000}
+              disabled={proofMutation.isPending}
+            />
+            {proofPhotos.length > 0 && (
+              <Button
+                label={proofMutation.isPending ? 'ENVIANDO...' : `ENVIAR ${proofPhotos.length} FOTO${proofPhotos.length > 1 ? 'S' : ''}`}
+                variant="primary"
+                size="lg"
+                fullWidth
+                style={{ marginTop: spacing.sm }}
+                onPress={submitProofPhotos}
+                disabled={proofMutation.isPending}
+              />
+            )}
+          </>
         )}
 
         {result.event === 'checkin_sem_prova' && !isFinished && (
@@ -1395,23 +1377,14 @@ const styles = StyleSheet.create({
   },
   finishedText: { fontSize: 18, fontWeight: '800', color: '#FFD700' },
 
-  // Scan
-  scanBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.lg,
-    backgroundColor: colors.background.surface,
-    borderBottomWidth: 1, borderBottomColor: colors.border,
+  // Proof photos (accumulated locally before batch upload)
+  proofThumbRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.sm },
+  proofThumbWrap: { position: 'relative' },
+  proofThumb: { width: 64, height: 64, borderRadius: 8, backgroundColor: colors.background.elevated },
+  proofThumbRemove: {
+    position: 'absolute', top: -6, right: -6,
+    backgroundColor: colors.background.surface, borderRadius: 10,
   },
-  scanBannerLabel: { fontSize: 10, fontWeight: '800', color: colors.brand.primary, letterSpacing: 1.2 },
-  scanBannerText:  { fontSize: 13, fontWeight: '600', color: colors.text.primary, flex: 1 },
-  scanClose:       { padding: spacing.xs },
-
-  camera:        { flex: 1 },
-  cameraOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg, backgroundColor: 'rgba(0,0,0,0.45)' },
-  scanFrame:     { width: 220, height: 220, borderRadius: 12, borderWidth: 3, borderColor: colors.brand.primary, backgroundColor: 'transparent' },
-  scanHint:      { color: '#fff', fontSize: 14, fontWeight: '600', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: 20 },
-  currentStationBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 12 },
-  currentStationText:  { color: colors.status.standby, fontSize: 12, fontWeight: '600' },
   notificationsList: { gap: spacing.sm },
   fireNotificationItem: {
     borderWidth: 1,

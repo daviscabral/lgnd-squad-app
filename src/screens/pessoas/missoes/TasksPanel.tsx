@@ -194,7 +194,12 @@ export function TasksPanel({
 
   return (
     <>
-      {urgentMissionCount > 0 && (
+      {/* Escondido no kanban: cada MissaoCard já mostra seu próprio indicador
+          de urgência (borda, badge "vencida", pill, chip de prioridade), e o
+          quadro tem altura fixa (tasksKanbanBoardHeight) -- deixar o banner
+          aparecer/desaparecer nessa view empurra o bloco inteiro de posição,
+          o que lê como o quadro "pulando" em vez de um scroll normal. */}
+      {urgentMissionCount > 0 && viewMode !== 'kanban' && (
         <Card style={styles.urgentSummaryCard}>
           <View style={styles.urgentSummaryHeader}>
             <MaterialCommunityIcons name="alarm-light-outline" size={18} color={colors.status.critical} />

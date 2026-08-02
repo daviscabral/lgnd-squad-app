@@ -579,9 +579,10 @@ export const missoesStyles = StyleSheet.create({
 
   membrosList: { marginLeft: 26, marginTop: spacing.xs, gap: spacing.xs },
   membroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  membroNome: { fontSize: 12, color: colors.text.secondary },
+  membroNome: { fontSize: 12, color: colors.text.secondary, flex: 1 },
   membroNomeDone: { color: colors.text.muted },
   membroNomePendente: { color: colors.text.muted },
+  removeMemberBtn: { padding: 2 },
   statusBadge: {
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
   },

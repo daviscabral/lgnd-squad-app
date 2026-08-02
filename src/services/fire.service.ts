@@ -166,20 +166,28 @@ export const fireService = {
     return data.data;
   },
 
-  async uploadProof(params: { uri: string; name: string; mimeType?: string; lat: number; lng: number }): Promise<FireScanResult> {
+  async uploadProofs(params: {
+    files: Array<{ uri: string; name: string; mimeType?: string }>;
+    lat: number;
+    lng: number;
+  }): Promise<FireScanResult> {
     const formData = new FormData();
-    formData.append('prova', {
-      uri: params.uri,
-      name: params.name,
-      type: params.mimeType ?? 'image/jpeg',
-    } as any);
+    // Nome de campo precisa terminar em "[]" pro PHP montar $_FILES['fotos']
+    // como array multi-arquivo -- sem isso só o último arquivo sobrevive.
+    params.files.forEach((file) => {
+      formData.append('fotos[]', {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType ?? 'image/jpeg',
+      } as any);
+    });
     formData.append('prova_lat', String(params.lat));
     formData.append('prova_lng', String(params.lng));
 
     const data = await postMultipart<{ ok: boolean; data: FireScanResult }>(
       '/fire/prova',
       formData,
-      { timeoutMs: 60_000 },
+      { timeoutMs: 120_000 },
     );
     return data.data;
   },

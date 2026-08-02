@@ -353,6 +353,12 @@ export function MissaoDetailScreen({ route, navigation }: Props) {
               <Text style={styles.detailMetaValue}>{missao.vagas_preenchidas}/{missao.vagas_total}</Text>
             </View>
           )}
+          {!!missao.publico_pool && !!missao.origem_equipe_nome && (
+            <View style={styles.detailMetaItem}>
+              <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_origem')}</Text>
+              <Text style={styles.detailMetaValue}>{missao.origem_equipe_nome}</Text>
+            </View>
+          )}
           <View style={styles.detailMetaItem}>
             <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inscritos')}</Text>
             <Text style={styles.detailMetaValue}>{inscritosCount}</Text>

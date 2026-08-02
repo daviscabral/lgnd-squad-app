@@ -45,7 +45,7 @@ import {
 } from './missoes/missoes.utils';
 import { MissionNotificationCard } from './missoes/MissionNotificationCard';
 import { MissaoCard } from './missoes/MissaoCard';
-import { ManagedMissionCard } from './missoes/ManagedMissionCard';
+import { ManagedMissionCard, REMOVABLE_STATUSES } from './missoes/ManagedMissionCard';
 import { MissionJoinCard } from './missoes/MissionJoinCard';
 import { OverviewPanel } from './missoes/OverviewPanel';
 import { TasksPanel } from './missoes/TasksPanel';
@@ -111,6 +111,14 @@ export function MissoesScreen() {
   const [missionMessagesModalVisible, setMissionMessagesModalVisible] = useState(false);
   const [missionMessagesPage, setMissionMessagesPage] = useState(0);
   const [expandedManagedMissionIds, setExpandedManagedMissionIds] = useState<number[]>([]);
+  const [removeMemberTarget, setRemoveMemberTarget] = useState<{ missaoId: number; usuarioId: number; nome: string } | null>(null);
+  const [removeMemberMotivo, setRemoveMemberMotivo] = useState('');
+  const [removeMemberValidationError, setRemoveMemberValidationError] = useState(false);
+  const [reassignTarget, setReassignTarget] = useState<{ missaoId: number; fromUsuarioId: number; fromNome: string } | null>(null);
+  const [reassignToUsuarioId, setReassignToUsuarioId] = useState<number | null>(null);
+  const [reassignMotivo, setReassignMotivo] = useState('');
+  const [reassignPickValidationError, setReassignPickValidationError] = useState(false);
+  const [reassignMotivoValidationError, setReassignMotivoValidationError] = useState(false);
   // Painéis de gestão (manage-*) são um drill-down transitório, não uma
   // "página" -- persistir um deles faria o cold start cair direto num painel
   // vazio enquanto managementData (assíncrono) ainda não carregou, mesmo
@@ -167,6 +175,17 @@ export function MissoesScreen() {
     }
   }, [managementQuery.data]);
   const managementData = managementQuery.data ?? cachedManagementData;
+  const reassignMission = reassignTarget
+    ? managementData?.missoes.find((m) => m.id === reassignTarget.missaoId)
+    : undefined;
+  const reassignActiveUserIds = new Set(
+    (reassignMission?.membros ?? [])
+      .filter((membro) => REMOVABLE_STATUSES.includes(membro.status_membro))
+      .map((membro) => membro.usuario_id),
+  );
+  const reassignCandidates = (managementData?.alocacoes ?? []).filter(
+    (allocation) => allocation.usuario_id !== reassignTarget?.fromUsuarioId && !reassignActiveUserIds.has(allocation.usuario_id),
+  );
   const missionEventAlerts = useMissionEventAlerts({
     events: eventosDisponiveis,
     selectedEventId: eventoAtivo?.id ?? null,
@@ -302,6 +321,57 @@ export function MissoesScreen() {
       Alert.alert(t('missoes.common.error_title'), msg);
     },
   });
+
+  const closeRemoveMemberModal = () => {
+    setRemoveMemberTarget(null);
+    setRemoveMemberMotivo('');
+    setRemoveMemberValidationError(false);
+  };
+
+  const confirmRemoveMember = () => {
+    if (!removeMemberTarget || !eventoAtivo?.id || !selectedManagerEquipeId) return;
+    if (!removeMemberMotivo.trim()) {
+      setRemoveMemberValidationError(true);
+      return;
+    }
+    managementAction.mutate({
+      action: 'remover_participante',
+      evento_id: eventoAtivo.id,
+      equipe_id: selectedManagerEquipeId,
+      missao_id: removeMemberTarget.missaoId,
+      usuario_id: removeMemberTarget.usuarioId,
+      motivo: removeMemberMotivo.trim(),
+    });
+    closeRemoveMemberModal();
+  };
+
+  const closeReassignModal = () => {
+    setReassignTarget(null);
+    setReassignToUsuarioId(null);
+    setReassignMotivo('');
+    setReassignPickValidationError(false);
+    setReassignMotivoValidationError(false);
+  };
+
+  const confirmReassign = () => {
+    if (!reassignTarget || !eventoAtivo?.id || !selectedManagerEquipeId) return;
+    const hasPick = reassignToUsuarioId !== null;
+    const hasMotivo = !!reassignMotivo.trim();
+    if (!hasPick) setReassignPickValidationError(true);
+    if (!hasMotivo) setReassignMotivoValidationError(true);
+    if (!hasPick || !hasMotivo) return;
+
+    managementAction.mutate({
+      action: 'reatribuir_participante',
+      evento_id: eventoAtivo.id,
+      equipe_id: selectedManagerEquipeId,
+      missao_id: reassignTarget.missaoId,
+      from_usuario_id: reassignTarget.fromUsuarioId,
+      to_usuario_id: reassignToUsuarioId,
+      motivo: reassignMotivo.trim(),
+    });
+    closeReassignModal();
+  };
 
   useEffect(() => {
     if (!eventoAtivo?.id || !isOperationalEventActive || markMissionAssignmentsViewed.isPending || isOffline) {
@@ -1421,6 +1491,20 @@ export function MissoesScreen() {
                                   ],
                                 );
                               }}
+                              onRemoveMember={(usuarioId, nome) => {
+                                if (isOffline) {
+                                  showOfflineReadOnlyAlert();
+                                  return;
+                                }
+                                setRemoveMemberTarget({ missaoId: missao.id, usuarioId, nome });
+                              }}
+                              onReassignMember={(usuarioId, nome) => {
+                                if (isOffline) {
+                                  showOfflineReadOnlyAlert();
+                                  return;
+                                }
+                                setReassignTarget({ missaoId: missao.id, fromUsuarioId: usuarioId, fromNome: nome });
+                              }}
                             />
                           ))
                         )}
@@ -1750,6 +1834,116 @@ export function MissoesScreen() {
                 <Text style={styles.miniActionText}>{t('missoes.manage.clear_cta')}</Text>
               </TouchableOpacity>
             </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={!!removeMemberTarget}
+        transparent
+        animationType="slide"
+        onRequestClose={closeRemoveMemberModal}
+      >
+        <Pressable style={styles.dtpOverlay} onPress={closeRemoveMemberModal}>
+          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.dtpHandle} />
+            <View style={styles.dtpHeader}>
+              <Text style={styles.dtpTitle}>{t('missoes.manage.remove_member_modal_title')}</Text>
+              <TouchableOpacity onPress={closeRemoveMemberModal} style={styles.dtpClose}>
+                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.summaryBody}>
+              {t('missoes.manage.remove_member_modal_body', { name: removeMemberTarget?.nome ?? '' })}
+            </Text>
+            <Input
+              placeholder={t('missoes.manage.remove_member_modal_placeholder')}
+              value={removeMemberMotivo}
+              onChangeText={(value) => {
+                setRemoveMemberMotivo(value);
+                if (value.trim()) setRemoveMemberValidationError(false);
+              }}
+              multiline
+              numberOfLines={4}
+              containerStyle={styles.noteInput}
+              error={removeMemberValidationError ? t('missoes.manage.remove_member_motivo_required') : undefined}
+            />
+            <Button
+              label={t('missoes.manage.remove_member_modal_confirm_cta')}
+              variant="secondary"
+              onPress={confirmRemoveMember}
+              disabled={isOffline}
+              fullWidth
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={!!reassignTarget}
+        transparent
+        animationType="slide"
+        onRequestClose={closeReassignModal}
+      >
+        <Pressable style={styles.dtpOverlay} onPress={closeReassignModal}>
+          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.dtpHandle} />
+            <View style={styles.dtpHeader}>
+              <Text style={styles.dtpTitle}>{t('missoes.manage.reassign_modal_title')}</Text>
+              <TouchableOpacity onPress={closeReassignModal} style={styles.dtpClose}>
+                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.summaryBody}>
+              {t('missoes.manage.reassign_modal_body', { name: reassignTarget?.fromNome ?? '' })}
+            </Text>
+            <Text style={styles.joinLabel}>{t('missoes.manage.reassign_pick_label')}</Text>
+            {!reassignCandidates.length && (
+              <Text style={styles.autocompleteEmpty}>{t('missoes.manage.reassign_no_candidates')}</Text>
+            )}
+            {!!reassignCandidates.length && (
+              <ScrollView style={[styles.autocompleteList, { maxHeight: 220 }]} nestedScrollEnabled>
+                {reassignCandidates.map((candidate, index) => (
+                  <TouchableOpacity
+                    key={candidate.usuario_id}
+                    onPress={() => {
+                      setReassignToUsuarioId(candidate.usuario_id);
+                      setReassignPickValidationError(false);
+                    }}
+                    style={[
+                      styles.autocompleteOption,
+                      index === 0 && styles.autocompleteOptionFirst,
+                      reassignToUsuarioId === candidate.usuario_id && styles.choiceChipActive,
+                    ]}
+                  >
+                    <Text style={styles.autocompleteOptionTitle}>{candidate.nome}</Text>
+                    {!!candidate.turno && <Text style={styles.autocompleteOptionMeta}>{candidate.turno}</Text>}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+            {reassignPickValidationError && (
+              <Text style={styles.errorText}>{t('missoes.manage.reassign_pick_required')}</Text>
+            )}
+            <Input
+              placeholder={t('missoes.manage.reassign_modal_placeholder')}
+              value={reassignMotivo}
+              onChangeText={(value) => {
+                setReassignMotivo(value);
+                if (value.trim()) setReassignMotivoValidationError(false);
+              }}
+              multiline
+              numberOfLines={4}
+              containerStyle={styles.noteInput}
+              error={reassignMotivoValidationError ? t('missoes.manage.reassign_motivo_required') : undefined}
+            />
+            <Button
+              label={t('missoes.manage.reassign_modal_confirm_cta')}
+              variant="secondary"
+              onPress={confirmReassign}
+              disabled={isOffline}
+              fullWidth
+            />
           </Pressable>
         </Pressable>
       </Modal>

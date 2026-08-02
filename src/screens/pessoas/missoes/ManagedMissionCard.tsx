@@ -3,10 +3,15 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { MissionManagementState } from '@/services/me.service';
+import { MissaoParticipationStatus, MissionManagementState } from '@/services/me.service';
 import { colors } from '@/theme/colors';
 import { missoesStyles as styles } from './missoes.styles';
 import { formatMissionDateTime } from './missoes.utils';
+
+// Espelha TeamMissionService::ACTIVE_PARTICIPATION_STATUSES no backend --
+// remover_participante rejeita qualquer outro status (ex: CONCLUIDA,
+// DESISTIU, REMOVIDA), então o botão só deve aparecer para esses.
+export const REMOVABLE_STATUSES: MissaoParticipationStatus[] = ['PENDENTE', 'AUTOATRIBUIDA', 'EM_ANDAMENTO'];
 
 export function ManagedMissionCard({
   missao,
@@ -16,6 +21,8 @@ export function ManagedMissionCard({
   onToggleStatus,
   onDelete,
   onViewDetails,
+  onRemoveMember,
+  onReassignMember,
 }: {
   missao: MissionManagementState['missoes'][number];
   expanded: boolean;
@@ -24,6 +31,8 @@ export function ManagedMissionCard({
   onToggleStatus: () => void;
   onDelete: () => void;
   onViewDetails?: () => void;
+  onRemoveMember?: (usuarioId: number, nome: string) => void;
+  onReassignMember?: (usuarioId: number, nome: string) => void;
 }) {
   const { t } = useTranslation();
   const membrosConcluidos = missao.membros.filter((membro) => membro.status_membro === 'CONCLUIDA');
@@ -48,6 +57,9 @@ export function ManagedMissionCard({
         />
       </TouchableOpacity>
       {!!missao.descricao && <Text style={styles.managerRowMeta}>{missao.descricao}</Text>}
+      {!!missao.publico_pool && !!missao.origem_equipe_nome && (
+        <Text style={styles.managerRowMeta}>{t('missoes.manage.origem_equipe', { name: missao.origem_equipe_nome })}</Text>
+      )}
       {!!targetNames.length && (
         <Text style={styles.managerRowMeta}>{t('missoes.manage.target_names', { names: targetNames.join(', ') })}</Text>
       )}
@@ -91,6 +103,24 @@ export function ManagedMissionCard({
                     color={membro.status_membro === 'EM_ANDAMENTO' ? colors.brand.accent : colors.text.muted}
                   />
                   <Text style={styles.membroNome}>{membro.nome}</Text>
+                  {!!onReassignMember && REMOVABLE_STATUSES.includes(membro.status_membro) && (
+                    <TouchableOpacity
+                      onPress={() => onReassignMember(membro.usuario_id, membro.nome)}
+                      style={styles.removeMemberBtn}
+                      accessibilityLabel={t('missoes.manage.reassign_member_cta')}
+                    >
+                      <MaterialCommunityIcons name="account-switch-outline" size={15} color={colors.brand.accent} />
+                    </TouchableOpacity>
+                  )}
+                  {!!onRemoveMember && REMOVABLE_STATUSES.includes(membro.status_membro) && (
+                    <TouchableOpacity
+                      onPress={() => onRemoveMember(membro.usuario_id, membro.nome)}
+                      style={styles.removeMemberBtn}
+                      accessibilityLabel={t('missoes.manage.remove_member_cta')}
+                    >
+                      <MaterialCommunityIcons name="account-remove-outline" size={15} color={colors.status.critical} />
+                    </TouchableOpacity>
+                  )}
                 </View>
               ))}
             </View>
