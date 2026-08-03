@@ -1,4 +1,6 @@
+import { AppState } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
+import * as Location from 'expo-location';
 import { useQuery } from '@tanstack/react-query';
 
 import { readOperationalCache, writeOperationalCache } from '@/db/operationalCacheDb';
@@ -32,6 +34,8 @@ interface UseOperationalContextOptions {
   withMissionJoin?: boolean;
   withNotifications?: boolean;
 }
+
+let lastLocationHeartbeatSentAt = 0;
 
 function buildOperationalAlerts(
   fase: string | undefined,
@@ -151,6 +155,7 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
   } = options;
   const { eventoAtivo, eventosDisponiveis, isLoadingEvento, refetchEvento, selectEventoAtivo } = useActiveEvento();
   const isOffline = useNetworkStore((state) => state.isOffline);
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
   const [cachedMissoes, setCachedMissoes] = useState<{ missoes: Missao[]; unread_count: number } | null>(null);
   const [cachedAlocacoes, setCachedAlocacoes] = useState<AlocacoesResponse | null>(null);
   const [cachedMissionJoin, setCachedMissionJoin] = useState<MissionJoinState | null>(null);
@@ -295,6 +300,67 @@ export function useOperationalContext(options: UseOperationalContextOptions = {}
   // Prefer live query data; fall back to persisted cache while query is loading
   const checkinEstado = checkinEstadoLive ?? checkinEstadoCache;
   const checkinFuncao = checkinFuncaoLive ?? checkinFuncaoCache;
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      setIsAppActive(next === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    const eventoId = eventoAtivo?.id ?? 0;
+    if (
+      !isAppActive
+      || isOffline
+      || eventoId <= 0
+      || eventoAtivo?.tipo === 'fire'
+      || checkinEstado !== 'IN'
+    ) {
+      return undefined;
+    }
+
+    let subscription: Location.LocationSubscription | null = null;
+    let cancelled = false;
+
+    const startWatch = async () => {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted || cancelled) {
+        return;
+      }
+
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.Balanced,
+          timeInterval: 10_000,
+          distanceInterval: 10,
+        },
+        (loc) => {
+          const now = Date.now();
+          if (now - lastLocationHeartbeatSentAt < 10_000) {
+            return;
+          }
+          lastLocationHeartbeatSentAt = now;
+
+          checkinService.sendLocation({
+            evento_id: eventoId,
+            lat: loc.coords.latitude,
+            lng: loc.coords.longitude,
+            acc: loc.coords.accuracy ?? null,
+          }).catch(() => {
+            // Best-effort heartbeat; check-in remains the blocking presence contract.
+          });
+        },
+      );
+    };
+
+    startWatch().catch(() => {});
+
+    return () => {
+      cancelled = true;
+      subscription?.remove();
+    };
+  }, [checkinEstado, eventoAtivo?.id, eventoAtivo?.tipo, isAppActive, isOffline]);
 
   const checkinAvailability = useMemo(
     () => resolveCheckinAvailability(

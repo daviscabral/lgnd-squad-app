@@ -10,6 +10,7 @@ export interface Evento {
   tipo?: string;      // 'fire' | 'outro' | ...
   end_cidade?: string;
   end_estado?: string;
+  end_pais?: string;
   missao_permite_veiculo?: boolean;
 }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Modal, Pressable, Image,
 } from 'react-native';
@@ -7,11 +7,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
-import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FirePassage, FireScanResult, FireSquadMember, FireStation } from '@/services/fire.service';
+import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FireLocationsResponse, FirePassage, FireScanResult, FireSquadMember, FireStation, FireUserLocation } from '@/services/fire.service';
 import { getNextStation } from '@/features/fire/getNextStation';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
+import { LeafletMapView, LeafletMarker } from '@/components/fire/LeafletMapView';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
@@ -76,9 +78,18 @@ function buildProofFileName(stationCode: string, index: number): string {
   return `fire-proof-${stationCode.toLowerCase()}-${timestamp}-${index}.jpg`;
 }
 
+function numberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export function FireScreen() {
+  const { t } = useTranslation();
   const insets      = useSafeAreaInsets();
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const queryClient = useQueryClient();
@@ -94,6 +105,8 @@ export function FireScreen() {
   const [managerView, setManagerView] = useState<ManagerViewState>({ mode: 'list' });
   const [proofPhotos, setProofPhotos] = useState<Array<{ uri: string; name: string }>>([]);
   const appState = useRef(AppState.currentState);
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+  const lastLocationSentAt = useRef(0);
 
   // Request GPS permission on mount
   useEffect(() => {
@@ -106,8 +119,10 @@ export function FireScreen() {
       if (appState.current.match(/inactive|background/) && next === 'active') {
         queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
         queryClient.invalidateQueries({ queryKey: ['fire', 'live'] });
+        queryClient.invalidateQueries({ queryKey: ['fire', 'locations'] });
       }
       appState.current = next;
+      setIsAppActive(next === 'active');
     });
     return () => sub.remove();
   }, []);
@@ -198,6 +213,14 @@ export function FireScreen() {
     refetchInterval: 30_000,
   });
 
+  const fireLocationsQuery = useQuery<FireLocationsResponse>({
+    queryKey: ['fire', 'locations', selectedExercicioId],
+    queryFn: () => fireService.locations(selectedExercicioId ?? undefined, selectedEventoId ?? undefined),
+    enabled: isFireManager && selectedExercicioId !== null,
+    staleTime: 3_000,
+    refetchInterval: 5_000,
+  });
+
   const managerSquadDetailQuery = useQuery<FireExercicioData>({
     queryKey: ['fire', 'exercicio', 'manager-squad', selectedExercicioId, managerView.mode === 'squad' ? managerView.squadId : null],
     queryFn: () => fireService.exercicio(
@@ -224,6 +247,7 @@ export function FireScreen() {
         tasks.push(fireExercisesQuery.refetch());
         if (selectedExercicioId !== null) {
           tasks.push(fireLiveQuery.refetch());
+          tasks.push(fireLocationsQuery.refetch());
         }
         if (managerView.mode === 'squad') {
           tasks.push(managerSquadDetailQuery.refetch());
@@ -310,6 +334,77 @@ export function FireScreen() {
   const passages = data?.passages ?? [];
   const open_passage = data?.open_passage ?? null;
   const nextStation = getNextStation(stations, passages, open_passage);
+  const locationEventoId = Number((!isFireManager ? data?.exercicio?.evento_id : selectedEventoId) ?? 0);
+
+  useEffect(() => {
+    if (!isAppActive || isOffline || locationEventoId <= 0) {
+      return undefined;
+    }
+
+    let subscription: Location.LocationSubscription | null = null;
+    let cancelled = false;
+
+    const startWatch = async () => {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted || cancelled) {
+        return;
+      }
+
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.Balanced,
+          timeInterval: 10_000,
+          distanceInterval: 10,
+        },
+        (loc) => {
+          const lat = loc.coords.latitude;
+          const lng = loc.coords.longitude;
+          setUserLocation({ lat, lng });
+
+          const now = Date.now();
+          if (now - lastLocationSentAt.current < 10_000) {
+            return;
+          }
+          lastLocationSentAt.current = now;
+
+          fireService.sendLocation({
+            evento_id: locationEventoId,
+            lat,
+            lng,
+            acc: loc.coords.accuracy ?? null,
+          }).catch(() => {
+            // Best-effort heartbeat; scan/check-in flows still surface blocking GPS errors.
+          });
+        },
+      );
+    };
+
+    startWatch().catch(() => {});
+
+    return () => {
+      cancelled = true;
+      subscription?.remove();
+    };
+  }, [isAppActive, isOffline, locationEventoId]);
+
+  const liveLocationMarkers = useMemo<LeafletMarker[]>(() => {
+    return (fireLocationsQuery.data?.locations ?? []).reduce<LeafletMarker[]>((acc, location: FireUserLocation) => {
+      const lat = numberOrNull(location.lat);
+      const lng = numberOrNull(location.lng);
+      if (lat === null || lng === null) {
+        return acc;
+      }
+
+      acc.push({
+        lat,
+        lng,
+        label: location.equipe_nome ? `${location.nome} • ${location.equipe_nome}` : location.nome,
+        color: '#4A90D9',
+        pulse: true,
+      });
+      return acc;
+    }, []);
+  }, [fireLocationsQuery.data?.locations]);
 
   const renderSquadOverviewContent = ({
     exercicioData,
@@ -739,6 +834,19 @@ export function FireScreen() {
                   <Text style={styles.progressCount}>{liveData.exercicio.status.toUpperCase()}</Text>
                 </View>
                 <Text style={styles.infoLabel}>Evento: {liveData.exercicio.evento_nome ?? 'FIRE'}</Text>
+              </Card>
+
+              <Card>
+                <View style={styles.progressHeader}>
+                  <Text style={styles.progressLabel}>{t('fire.location.active_people')}</Text>
+                  <Text style={styles.progressCount}>{liveLocationMarkers.length}</Text>
+                </View>
+                <LeafletMapView markers={liveLocationMarkers} height={300} emptyLabel={t('fire.location.no_points')} />
+                <Text style={[styles.infoLabel, styles.locationMapHint]}>
+                  {liveLocationMarkers.length > 0
+                    ? t('fire.location.updated_now')
+                    : t('fire.location.no_points')}
+                </Text>
               </Card>
 
               {liveData.squads.map((item) => {
@@ -1337,6 +1445,7 @@ const styles = StyleSheet.create({
   nextStationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
   nextStationLabel: { fontSize: 13, color: colors.brand.primary, fontWeight: '600' },
   infoLabel: { fontSize: 13, color: colors.text.secondary, fontWeight: '600' },
+  locationMapHint: { marginTop: spacing.sm },
   messengerCard: { gap: spacing.sm },
   messengerTitle: { fontSize: 13, fontWeight: '700', color: colors.text.muted, letterSpacing: 0.8, textTransform: 'uppercase' },
   messengerOptions: { gap: spacing.sm },

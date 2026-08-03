@@ -86,6 +86,23 @@ export interface FireLiveResponse {
   passages: FirePassage[];
 }
 
+export interface FireUserLocation {
+  usuario_id: number;
+  nome: string;
+  evento_id: number;
+  equipe_id: number | null;
+  equipe_nome: string | null;
+  lat: string | number | null;
+  lng: string | number | null;
+  acc: string | number | null;
+  updated_at: string | null;
+}
+
+export interface FireLocationsResponse {
+  exercicio: FireExercicio;
+  locations: FireUserLocation[];
+}
+
 type RawFireSquad = Omit<FireSquad, 'leaderUserId' | 'leaderName' | 'messengerUserId' | 'messengerName'> & {
   leader_user_id?: number | null;
   leader_name?: string | null;
@@ -199,6 +216,22 @@ export const fireService = {
     return {
       squad: normalizeSquad(data.data.squad),
     };
+  },
+
+  async sendLocation(params: { evento_id: number; lat: number; lng: number; acc?: number | null }): Promise<void> {
+    await api.post('/fire/location', params);
+  },
+
+  async locations(exercicioId?: number, eventoId?: number): Promise<FireLocationsResponse> {
+    const params: Record<string, number> = {};
+    if (exercicioId) {
+      params.exercicio_id = exercicioId;
+    }
+    if (eventoId) {
+      params.evento_id = eventoId;
+    }
+    const { data } = await api.get<{ ok: boolean; data: FireLocationsResponse }>('/fire/locations', { params });
+    return data.data;
   },
 
 };

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import MapView, { Circle, Marker, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 
 import { colors } from '@/theme/colors';
@@ -24,6 +25,7 @@ interface LeafletMapViewProps {
   circles?: LeafletCircle[];
   height?: number;
   interactive?: boolean;
+  emptyLabel?: string;
 }
 
 function clampDelta(value: number, min: number, max: number): number {
@@ -74,7 +76,8 @@ function buildRegion(markers: LeafletMarker[], circles: LeafletCircle[]): Region
   };
 }
 
-export function LeafletMapView({ markers = [], circles = [], height = 240, interactive = true }: LeafletMapViewProps) {
+export function LeafletMapView({ markers = [], circles = [], height = 240, interactive = true, emptyLabel }: LeafletMapViewProps) {
+  const { t } = useTranslation();
   const initialRegion = useMemo(() => buildRegion(markers, circles), [markers, circles]);
   const mapKey = useMemo(
     () => JSON.stringify({
@@ -124,7 +127,7 @@ export function LeafletMapView({ markers = [], circles = [], height = 240, inter
 
       {markers.length === 0 && circles.length === 0 && (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>Mapa indisponível para esta estação.</Text>
+          <Text style={styles.emptyText}>{emptyLabel ?? t('fire.map_unavailable')}</Text>
         </View>
       )}
     </View>

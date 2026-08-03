@@ -92,6 +92,10 @@ export const checkinService = {
     return data.data;
   },
 
+  async sendLocation(params: { evento_id: number; lat: number; lng: number; acc?: number | null }): Promise<void> {
+    await api.post('/me/location', params);
+  },
+
   async lookupQr(qrPayload: string): Promise<PortariaLookupResponse> {
     const { data } = await api.post<{ ok: boolean; data: PortariaLookupResponse }>('/portaria/lookup', {
       payload: qrPayload,
