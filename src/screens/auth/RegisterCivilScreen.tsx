@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,6 +22,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
+import { API_URL } from '@/config/api';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/store/auth.store';
@@ -52,6 +55,12 @@ function cleanDigits(value: string) {
 
 function normalizeNumericField(value: string) {
   return cleanDigits(value);
+}
+
+const PRIVACY_POLICY_URL = `${API_URL.replace(/\/api\/v1\/?$/, '')}/?r=politica_privacidade`;
+
+function openPrivacyPolicy(): void {
+  void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {});
 }
 
 function formatCpf(value: string) {
@@ -90,7 +99,15 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
     documento_numero: z.string().optional(),
     numero_legendario: z.string().optional(),
     numero_squad: z.string().optional(),
+    aceite_termo: z.boolean(),
+    aceite_lgpd: z.boolean(),
   }).superRefine((data, ctx) => {
+    if (!data.aceite_termo) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['aceite_termo'], message: 'register_civil.error_term_required' });
+    }
+    if (!data.aceite_lgpd) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['aceite_lgpd'], message: 'register_civil.error_lgpd_required' });
+    }
     if (tipoCivil === 'legendario') {
       if (documentMode === 'cpf') {
         if (!isValidCpf(data.cpf ?? '')) {
@@ -164,6 +181,8 @@ export function RegisterCivilScreen({ route }: Props) {
       documento_numero: '',
       numero_legendario: '',
       numero_squad: '',
+      aceite_termo: false,
+      aceite_lgpd: false,
     },
   });
 
@@ -238,6 +257,8 @@ export function RegisterCivilScreen({ route }: Props) {
           : undefined,
         numero_legendario: tipoCivil === 'legendario' ? data.numero_legendario?.trim() || undefined : undefined,
         numero_squad: tipoCivil === 'legendario' ? data.numero_squad?.trim() || undefined : undefined,
+        aceite_termo: data.aceite_termo,
+        aceite_lgpd: data.aceite_lgpd,
       });
 
       const loginIdentifier = tipoCivil === 'legendario' && legendarioDocumentMode === 'cpf'
@@ -481,6 +502,43 @@ export function RegisterCivilScreen({ route }: Props) {
             )}
           />
 
+          <Controller
+            control={control}
+            name="aceite_termo"
+            render={({ field: { onChange, value } }) => (
+              <TouchableOpacity style={styles.consentItem} onPress={() => onChange(!value)} activeOpacity={0.8}>
+                <View style={styles.consentCheckbox}>
+                  {value && <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />}
+                </View>
+                <Text style={styles.consentText}>{t('register_civil.aceite_termo')}</Text>
+              </TouchableOpacity>
+            )}
+          />
+          {!!errors.aceite_termo?.message && (
+            <Text style={styles.consentError}>{t(errors.aceite_termo.message)}</Text>
+          )}
+
+          <Controller
+            control={control}
+            name="aceite_lgpd"
+            render={({ field: { onChange, value } }) => (
+              <TouchableOpacity style={styles.consentItem} onPress={() => onChange(!value)} activeOpacity={0.8}>
+                <View style={styles.consentCheckbox}>
+                  {value && <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />}
+                </View>
+                <Text style={styles.consentText}>
+                  {t('register_civil.aceite_lgpd')}{' '}
+                  <Text style={styles.consentLink} onPress={openPrivacyPolicy}>
+                    {t('register_civil.aceite_lgpd_link')}
+                  </Text>
+                </Text>
+              </TouchableOpacity>
+            )}
+          />
+          {!!errors.aceite_lgpd?.message && (
+            <Text style={styles.consentError}>{t(errors.aceite_lgpd.message)}</Text>
+          )}
+
           {!!submitError && (
             <View style={styles.errorCard}>
               <Text style={styles.errorCardText}>{submitError}</Text>
@@ -580,4 +638,36 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   errorCardText: { color: colors.text.primary, fontSize: 14, lineHeight: 20 },
+  consentItem: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+  },
+  consentCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  consentText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  consentLink: {
+    color: colors.brand.primary,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  consentError: {
+    fontSize: 12,
+    color: colors.brand.primary,
+    lineHeight: 16,
+  },
 });

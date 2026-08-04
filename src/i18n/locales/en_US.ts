@@ -108,6 +108,11 @@ const en_US = {
   'register_civil.error_document_number_required': 'Enter the document number.',
   'register_civil.error_legendary_number_required': 'Enter your legendary number.',
   'register_civil.error_squad_number_must_differ': 'The squad number cannot match the legendary number.',
+  'register_civil.aceite_termo': 'I acknowledge the rights, duties, and terms of responsibility.',
+  'register_civil.aceite_lgpd': 'I agree to the processing of my personal data according to the',
+  'register_civil.aceite_lgpd_link': 'Privacy Policy',
+  'register_civil.error_term_required': 'You must accept the terms of responsibility.',
+  'register_civil.error_lgpd_required': 'You must accept the privacy terms (LGPD).',
 
   // ── Document types ───────────────────────────────────────────────────────
   'document_type.rg': 'RG',

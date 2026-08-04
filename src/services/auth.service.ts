@@ -37,6 +37,8 @@ export interface CivilRegistrationPayload {
   senha?: string;
   numero_legendario?: string;
   numero_squad?: string;
+  aceite_termo: boolean;
+  aceite_lgpd: boolean;
 }
 
 export interface CivilRegistrationResponse {

@@ -108,6 +108,11 @@ const es_ES = {
   'register_civil.error_document_number_required': 'Introduce el número del documento.',
   'register_civil.error_legendary_number_required': 'Introduce tu número legendario.',
   'register_civil.error_squad_number_must_differ': 'El número de squad no puede ser igual al número legendario.',
+  'register_civil.aceite_termo': 'Declaro estar al tanto de los derechos, deberes y del término de responsabilidad.',
+  'register_civil.aceite_lgpd': 'Estoy de acuerdo con el tratamiento de mis datos personales conforme a la',
+  'register_civil.aceite_lgpd_link': 'Política de Privacidad',
+  'register_civil.error_term_required': 'Es necesario aceptar el término de responsabilidad.',
+  'register_civil.error_lgpd_required': 'Es necesario aceptar los términos de privacidad (LGPD).',
 
   // ── Document types ───────────────────────────────────────────────────────
   'document_type.rg': 'RG',
