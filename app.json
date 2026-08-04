@@ -3,7 +3,7 @@
     "name": "LGND Squad",
     "owner": "lgnd-squad",
     "slug": "lgnd-squad-app",
-    "version": "1.1.23",
+    "version": "1.1.24",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
       "backgroundColor": "#0D0D1A"
     },
     "ios": {
-      "buildNumber": "40",
+      "buildNumber": "41",
       "supportsTablet": true,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "versionCode": 42,
+      "versionCode": 44,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0D1A"
@@ -56,7 +56,7 @@
           "android": {
             "buildToolsVersion": "35.0.0",
             "compileSdkVersion": 36,
-            "targetSdkVersion": 35,
+            "targetSdkVersion": 36,
             "kotlinVersion": "2.0.21"
           }
         }

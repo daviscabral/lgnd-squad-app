@@ -6,7 +6,9 @@
     "start": "expo start",
     "start:dev-client": "expo start --dev-client",
     "start:tunnel": "expo start --tunnel",
+    "preandroid": "expo prebuild --platform android --clean",
     "android": "EXPO_PUBLIC_API_URL_ANDROID=http://10.0.2.2:8080/api/v1 expo run:android",
+    "preios": "expo prebuild --platform ios --clean",
     "ios": "EXPO_PUBLIC_API_URL_IOS=http://localhost:8080/api/v1 expo run:ios",
     "lint": "eslint src --ext .ts,.tsx",
     "test": "node --import tsx --test"
