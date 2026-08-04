@@ -4,7 +4,7 @@ export type ApiProntuario = {
   id: number;
   usuario_id: number;
   nome: string;
-  cpf: string;
+  cpf: string | null;
   nascimento: string | null;
   telefone: string | null;
   tipo_sanguineo: string | null;

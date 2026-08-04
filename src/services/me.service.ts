@@ -208,7 +208,7 @@ export interface MissionNotificationsResponse {
 export interface MissionManagerAllocation {
   usuario_id: number;
   nome: string;
-  cpf: string;
+  cpf: string | null;
   turno_id: number | null;
   turno: string;
 }

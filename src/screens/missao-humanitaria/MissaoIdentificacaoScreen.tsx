@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,10 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
 import type { ProntidaoStackParamList } from '@/navigation/ProntidaoNavigator';
+
+type DocumentMode = 'cpf' | 'other_document';
 
 export function MissaoIdentificacaoScreen(): React.JSX.Element {
   const navigation   = useNavigation<any>();
@@ -26,19 +30,41 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
 
   const eventoId      = route.params?.eventoId;
   const internacional = route.params?.internacional ?? true;
-  const [numero, setNumero]   = useState('');
-  const [email, setEmail]     = useState('');
-  const [cpf, setCpf]         = useState('');
-  const [loading, setLoading] = useState(false);
+  const [numero, setNumero]     = useState('');
+  const [email, setEmail]       = useState('');
+  const [cpf, setCpf]           = useState('');
+  const [documentMode, setDocumentMode]       = useState<DocumentMode>('cpf');
+  const [documentoTipo, setDocumentoTipo]     = useState('');
+  const [documentoNumero, setDocumentoNumero] = useState('');
+  const [loading, setLoading]   = useState(false);
 
   const isLoggedIn    = !!user;
   const userNumeroLeg = user?.numero_legendario ?? '';
   const userCpf       = user?.cpf ?? '';
+  const userDocumentoNumero = user?.documento_numero ?? '';
+
+  const hasThirdFactor = documentMode === 'cpf'
+    ? !!cpf.trim()
+    : !!(documentoTipo.trim() && documentoNumero.trim());
+
+  const handleSelectDocumentType = (): void => {
+    Alert.alert(
+      t('register_civil.document_type'),
+      undefined,
+      [
+        ...DOCUMENT_TYPE_OPTIONS.map((option) => ({
+          text: t(option.labelKey),
+          onPress: () => setDocumentoTipo(option.value),
+        })),
+        { text: t('common.cancel'), style: 'cancel' as const },
+      ],
+    );
+  };
 
   const handleLookup = async (): Promise<void> => {
     const query = numero.trim() || userNumeroLeg;
 
-    if (!isLoggedIn && (!query || !email.trim() || !cpf.trim())) {
+    if (!isLoggedIn && (!query || !email.trim() || !hasThirdFactor)) {
       Alert.alert(t('prontidao.identification.error.required'), t('prontidao.identification.error.required_body'));
       return;
     }
@@ -49,7 +75,9 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
         eventoId ?? 0,
         query,
         isLoggedIn ? undefined : email.trim(),
-        isLoggedIn ? userCpf : cpf.trim(),
+        isLoggedIn ? userCpf : (documentMode === 'cpf' ? cpf.trim() : undefined),
+        isLoggedIn ? undefined : (documentMode === 'other_document' ? documentoTipo.trim() : undefined),
+        isLoggedIn ? undefined : (documentMode === 'other_document' ? documentoNumero.trim() : undefined),
       );
 
       if (!res.found) {
@@ -111,8 +139,10 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
             <Text style={styles.cardLabel}>{t('prontidao.identification.logged_in_as')}</Text>
             <Text style={styles.cardName}>{user?.nome}</Text>
             <Text style={styles.cardMeta}>{t('prontidao.identification.legendary_number_prefix')} {userNumeroLeg}</Text>
-            {!!userCpf && (
+            {!!userCpf ? (
               <Text style={styles.cardMeta}>{t('prontidao.identification.cpf_prefix')} {userCpf}</Text>
+            ) : !!userDocumentoNumero && (
+              <Text style={styles.cardMeta}>{t('prontidao.identification.documento_prefix')} {userDocumentoNumero}</Text>
             )}
             <Button
               label={t('prontidao.identification.continue_cta')}
@@ -152,18 +182,68 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
               />
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>{t('prontidao.identification.cpf_label')}</Text>
-              <TextInput
-                style={styles.input}
-                value={cpf}
-                onChangeText={setCpf}
-                placeholder={t('prontidao.identification.cpf_placeholder')}
-                placeholderTextColor={colors.text.muted}
-                keyboardType="numeric"
-                editable={!loading}
-              />
+            <View style={styles.toggleField}>
+              <Text style={styles.toggleLabel}>{t('register_civil.main_document')}</Text>
+              <View style={styles.toggleRow}>
+                <Button
+                  label={t('register_civil.document_mode_cpf')}
+                  size="sm"
+                  variant={documentMode === 'cpf' ? 'primary' : 'secondary'}
+                  onPress={() => {
+                    setDocumentMode('cpf');
+                    setDocumentoTipo('');
+                    setDocumentoNumero('');
+                  }}
+                  style={styles.toggleBtn}
+                />
+                <Button
+                  label={t('register_civil.document_mode_foreign')}
+                  size="sm"
+                  variant={documentMode === 'other_document' ? 'primary' : 'secondary'}
+                  onPress={() => {
+                    setDocumentMode('other_document');
+                    setCpf('');
+                  }}
+                  style={styles.toggleBtn}
+                />
+              </View>
+              <Text style={styles.toggleHint}>{t('register_civil.document_hint')}</Text>
             </View>
+
+            {documentMode === 'cpf' ? (
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>{t('prontidao.identification.cpf_label')}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={cpf}
+                  onChangeText={setCpf}
+                  placeholder={t('prontidao.identification.cpf_placeholder')}
+                  placeholderTextColor={colors.text.muted}
+                  keyboardType="numeric"
+                  editable={!loading}
+                />
+              </View>
+            ) : (
+              <>
+                <TouchableOpacity activeOpacity={0.85} onPress={handleSelectDocumentType} style={styles.selectField}>
+                  <Text style={styles.selectLabel}>{t('register_civil.document_type')}</Text>
+                  <Text style={[styles.selectValue, !documentoTipo && styles.selectPlaceholder]}>
+                    {documentoTipo || t('register_civil.document_type_placeholder')}
+                  </Text>
+                </TouchableOpacity>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>{t('register_civil.document_number')}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={documentoNumero}
+                    onChangeText={setDocumentoNumero}
+                    autoCapitalize="characters"
+                    editable={!loading}
+                  />
+                </View>
+              </>
+            )}
 
             {loading && (
               <View style={styles.loadingRow}>
@@ -176,7 +256,7 @@ export function MissaoIdentificacaoScreen(): React.JSX.Element {
               label={t('prontidao.identification.search_cta')}
               onPress={handleLookup}
               loading={loading}
-              disabled={loading || numero.trim() === '' || email.trim() === '' || cpf.trim() === ''}
+              disabled={loading || numero.trim() === '' || email.trim() === '' || !hasThirdFactor}
               fullWidth
             />
 
@@ -263,5 +343,39 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.text.secondary,
     fontSize: 14,
+  },
+  toggleField: { gap: spacing.sm },
+  toggleLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  toggleRow: { flexDirection: 'row', gap: spacing.sm },
+  toggleBtn: { flex: 1 },
+  toggleHint: { fontSize: 12, color: colors.text.muted, lineHeight: 18 },
+  selectField: {
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background.surface,
+  },
+  selectLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  selectValue: {
+    fontSize: 16,
+    color: colors.text.primary,
+  },
+  selectPlaceholder: {
+    color: colors.text.secondary,
   },
 });

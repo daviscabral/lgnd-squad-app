@@ -54,7 +54,7 @@ export interface PortariaLookupResponse {
   pessoa: {
     id: number;
     nome: string;
-    cpf: string;
+    cpf: string | null;
     numero_legendario: string;
     telefone: string;
     profissao: string;

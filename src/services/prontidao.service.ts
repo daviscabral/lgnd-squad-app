@@ -206,6 +206,8 @@ export const prontidaoService = {
     numero: string,
     email?: string,
     cpf?: string,
+    documentoTipo?: string,
+    documentoNumero?: string,
   ): Promise<LookupResult> {
     const params: Record<string, string | number> = { evento_id: eventoId, numero_legendario: numero };
     if (email) {
@@ -213,6 +215,12 @@ export const prontidaoService = {
     }
     if (cpf) {
       params['cpf'] = cpf;
+    }
+    if (documentoTipo) {
+      params['documento_tipo'] = documentoTipo;
+    }
+    if (documentoNumero) {
+      params['documento_numero'] = documentoNumero;
     }
 
     const { data } = await api.get<{ ok: boolean; data: LookupResult }>(

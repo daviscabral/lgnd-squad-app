@@ -52,7 +52,7 @@ export interface LookupLegendarioResult {
     top_nome: string;
     top_numero: string;
     nascimento: string;
-    cpf: string;
+    cpf: string | null;
     documento_tipo: string;
     documento_numero: string;
     profissao: string;

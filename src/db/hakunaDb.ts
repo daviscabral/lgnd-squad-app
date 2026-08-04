@@ -161,7 +161,7 @@ export type LocalProntuario = {
   remote_id: number | null;
   usuario_id: number;
   nome: string;
-  cpf: string;
+  cpf: string | null;
   nascimento: string | null;
   telefone: string | null;
   tipo_sanguineo: string | null;

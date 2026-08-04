@@ -21,7 +21,7 @@ export type FireDocumentReviewType = 'atestado_medico' | 'certificado_curso_teor
 export interface AuthUser {
   id: number;
   nome: string;
-  cpf: string;
+  cpf: string | null;
   role: UserRole;
   roles: UserRole[];   // all roles — use this for feature access checks
   tipo_pessoa?: 'civil' | 'legendario' | string;

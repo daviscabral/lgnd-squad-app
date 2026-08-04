@@ -44,7 +44,7 @@ export interface CivilRegistrationResponse {
   usuario: {
     id: number;
     nome: string;
-    cpf: string;
+    cpf: string | null;
     tipo_pessoa: string;
     numero_legendario: string;
   };
