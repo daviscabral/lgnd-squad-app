@@ -34,20 +34,17 @@ import { EventSelector } from '@/components/ui/EventSelector';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { Input } from '@/components/ui/Input';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
+import { SearchSelectModal } from '@/components/ui/SearchSelectModal';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
+import { COUNTRY_OPTIONS } from '@/utils/countries';
+import { FOREIGN_DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
 
-type Props = NativeStackScreenProps<
-  {
-    RegisterLegendario: { tipoCivil: 'legendario' };
-    RegisterNaoLegendario: { tipoCivil: 'nao_legendario' };
-  },
-  'RegisterLegendario' | 'RegisterNaoLegendario'
->;
+type Props = NativeStackScreenProps<AuthStackParamList, 'RegisterCivil'>;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
 type LegendarioDocumentMode = 'cpf' | 'other_document';
+type TipoCivil = 'legendario' | 'nao_legendario';
 
 function cleanDigits(value: string) {
   return value.replace(/\D/g, '');
@@ -71,6 +68,11 @@ function formatCpf(value: string) {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
+function isBrazilCountry(value: string) {
+  const pais = value.trim().toLowerCase();
+  return pais === '' || ['brasil', 'br', 'brazil'].includes(pais);
+}
+
 function isValidCpf(value: string) {
   const cpf = cleanDigits(value);
   if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false;
@@ -89,7 +91,7 @@ function isValidCpf(value: string) {
   return digit === Number(cpf[10]);
 }
 
-function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: LegendarioDocumentMode) {
+function buildSchema(tipoCivil: TipoCivil, documentMode: LegendarioDocumentMode) {
   return z.object({
     nome: z.string().min(3, 'register_civil.error_name_required'),
     email: z.string().email('register_civil.error_email_invalid'),
@@ -97,6 +99,7 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
     cpf: z.string().optional(),
     documento_tipo: z.string().optional(),
     documento_numero: z.string().optional(),
+    pais: z.string().optional(),
     numero_legendario: z.string().optional(),
     numero_squad: z.string().optional(),
     aceite_termo: z.boolean(),
@@ -120,6 +123,9 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
         if (!(data.documento_numero ?? '').trim()) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_numero'], message: 'register_civil.error_document_number_required' });
         }
+        if (isBrazilCountry(data.pais ?? '')) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['pais'], message: 'register_civil.error_country_required' });
+        }
       }
       if (!(data.numero_legendario ?? '').trim()) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['numero_legendario'], message: 'register_civil.error_legendary_number_required' });
@@ -137,6 +143,23 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
 
 type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
+// Maps the "field" the API points to on VALIDATION_ERROR/CONFLICT responses to
+// the matching react-hook-form field, so the error lands on the right input
+// instead of always being attached to "senha".
+const API_FIELD_TO_FORM_FIELD: Partial<Record<string, keyof FormData>> = {
+  nome: 'nome',
+  email: 'email',
+  senha: 'senha',
+  cpf: 'cpf',
+  documento_tipo: 'documento_tipo',
+  documento_numero: 'documento_numero',
+  pais: 'pais',
+  numero_legendario: 'numero_legendario',
+  numero_squad: 'numero_squad',
+  aceite_termo: 'aceite_termo',
+  aceite_lgpd: 'aceite_lgpd',
+};
+
 function EventPreview({ event }: { event: Evento }) {
   const { t } = useTranslation();
   return (
@@ -150,7 +173,7 @@ function EventPreview({ event }: { event: Evento }) {
   );
 }
 
-export function RegisterCivilScreen({ route }: Props) {
+export function RegisterCivilScreen(_props: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -159,8 +182,8 @@ export function RegisterCivilScreen({ route }: Props) {
   const pendingAuthIntent = useProntidaoIntentStore((state) => state.pendingAuthIntent);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Evento | null>(null);
+  const [tipoCivil, setTipoCivil] = useState<TipoCivil>('legendario');
   const [legendarioDocumentMode, setLegendarioDocumentMode] = useState<LegendarioDocumentMode>('cpf');
-  const tipoCivil = route.params.tipoCivil;
   const schema = useMemo(() => buildSchema(tipoCivil, legendarioDocumentMode), [tipoCivil, legendarioDocumentMode]);
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
 
@@ -179,6 +202,7 @@ export function RegisterCivilScreen({ route }: Props) {
       cpf: '',
       documento_tipo: '',
       documento_numero: '',
+      pais: '',
       numero_legendario: '',
       numero_squad: '',
       aceite_termo: false,
@@ -222,7 +246,7 @@ export function RegisterCivilScreen({ route }: Props) {
       t('register_civil.document_type'),
       undefined,
       [
-        ...DOCUMENT_TYPE_OPTIONS.map((option) => ({
+        ...FOREIGN_DOCUMENT_TYPE_OPTIONS.map((option) => ({
           text: t(option.labelKey),
           onPress: () => onChange(option.value),
         })),
@@ -255,6 +279,9 @@ export function RegisterCivilScreen({ route }: Props) {
         documento_numero: tipoCivil === 'legendario' && legendarioDocumentMode === 'other_document'
           ? data.documento_numero?.trim() || undefined
           : undefined,
+        pais: tipoCivil === 'legendario' && legendarioDocumentMode === 'other_document'
+          ? data.pais?.trim() || undefined
+          : undefined,
         numero_legendario: tipoCivil === 'legendario' ? data.numero_legendario?.trim() || undefined : undefined,
         numero_squad: tipoCivil === 'legendario' ? data.numero_squad?.trim() || undefined : undefined,
         aceite_termo: data.aceite_termo,
@@ -277,9 +304,13 @@ export function RegisterCivilScreen({ route }: Props) {
         err?.response?.data?.error?.message ??
         err?.response?.data?.message ??
         t('register_civil.submit_error');
+      const apiField: string | undefined = err?.response?.data?.field;
+      const formField = (apiField && apiField in API_FIELD_TO_FORM_FIELD
+        ? API_FIELD_TO_FORM_FIELD[apiField as keyof typeof API_FIELD_TO_FORM_FIELD]
+        : undefined) ?? 'senha';
 
       setSubmitError(message);
-      setError('senha', { message });
+      setError(formField, { message });
     }
   };
 
@@ -332,6 +363,34 @@ export function RegisterCivilScreen({ route }: Props) {
             <EventPreview event={selectedEvent} />
           ) : null}
 
+          <View style={styles.toggleField}>
+            <Text style={styles.toggleLabel}>{t('register_civil.classification')}</Text>
+            <View style={styles.toggleRow}>
+              <Button
+                label={t('register_civil.type_legendario')}
+                size="sm"
+                variant={tipoCivil === 'legendario' ? 'primary' : 'secondary'}
+                onPress={() => setTipoCivil('legendario')}
+                style={styles.toggleBtn}
+              />
+              <Button
+                label={t('register_civil.type_nao_legendario')}
+                size="sm"
+                variant={tipoCivil === 'nao_legendario' ? 'primary' : 'secondary'}
+                onPress={() => {
+                  setTipoCivil('nao_legendario');
+                  setValue('cpf', '');
+                  setValue('documento_tipo', '');
+                  setValue('documento_numero', '');
+                  setValue('pais', '');
+                  setValue('numero_legendario', '');
+                  setValue('numero_squad', '');
+                }}
+                style={styles.toggleBtn}
+              />
+            </View>
+          </View>
+
           <Controller
             control={control}
             name="nome"
@@ -380,6 +439,7 @@ export function RegisterCivilScreen({ route }: Props) {
                       setLegendarioDocumentMode('cpf');
                       setValue('documento_tipo', '');
                       setValue('documento_numero', '');
+                      setValue('pais', '');
                     }}
                     style={styles.toggleBtn}
                   />
@@ -446,6 +506,26 @@ export function RegisterCivilScreen({ route }: Props) {
                         error={errors.documento_numero?.message ? t(errors.documento_numero.message) : undefined}
                         autoCapitalize="characters"
                       />
+                    )}
+                  />
+
+                  <Controller
+                    control={control}
+                    name="pais"
+                    render={({ field: { onChange, value } }) => (
+                      <>
+                        <SearchSelectModal
+                          label={t('register_civil.country')}
+                          placeholder={t('register_civil.country_placeholder')}
+                          value={value ?? ''}
+                          options={COUNTRY_OPTIONS}
+                          onChange={onChange}
+                          searchPlaceholder={t('register_civil.country_placeholder')}
+                        />
+                        {!!errors.pais?.message && (
+                          <Text style={styles.selectError}>{t(errors.pais.message)}</Text>
+                        )}
+                      </>
                     )}
                   />
                 </>

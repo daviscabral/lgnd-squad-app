@@ -7,8 +7,7 @@ import { RegisterCivilScreen } from '@/screens/auth/RegisterCivilScreen';
 export type AuthStackParamList = {
   Login: undefined;
   ForgotPassword: undefined;
-  RegisterLegendario: { tipoCivil: 'legendario' };
-  RegisterNaoLegendario: { tipoCivil: 'nao_legendario' };
+  RegisterCivil: undefined;
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -18,16 +17,7 @@ export function AuthNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Login"          component={LoginScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-      <Stack.Screen
-        name="RegisterLegendario"
-        component={RegisterCivilScreen}
-        initialParams={{ tipoCivil: 'legendario' }}
-      />
-      <Stack.Screen
-        name="RegisterNaoLegendario"
-        component={RegisterCivilScreen}
-        initialParams={{ tipoCivil: 'nao_legendario' }}
-      />
+      <Stack.Screen name="RegisterCivil"  component={RegisterCivilScreen} />
     </Stack.Navigator>
   );
 }

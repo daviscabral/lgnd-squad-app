@@ -33,6 +33,7 @@ export interface CivilRegistrationPayload {
   cpf?: string;
   documento_tipo?: string;
   documento_numero?: string;
+  pais?: string;
   email?: string;
   senha?: string;
   numero_legendario?: string;
