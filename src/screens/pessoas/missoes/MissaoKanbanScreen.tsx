@@ -236,7 +236,7 @@ export function MissaoKanbanScreen() {
                             permissão de gestão sobre ela e a ação sempre falharia
                             com 403 no backend. Esconder em vez de oferecer um botão
                             que nunca funciona. */}
-                        {missao.equipe_id === selectedEquipeId && column.status === 'EM_EXECUCAO' && missao.tipo_conclusao === 'QUALQUER' && (
+                        {missao.equipe_id === selectedEquipeId && column.status === 'EM_EXECUCAO' && (
                           <Button
                             label={t('missoes.kanban.concluir_cta')}
                             variant="primary"

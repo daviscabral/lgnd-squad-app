@@ -575,7 +575,7 @@ export function MissaoDetailScreen({ route, navigation }: Props) {
                 style={styles.detailActionButton}
                 onPress={() => navigation.navigate('MissoesList', { editMissaoId: missao.id, editEquipeId: missao.equipe_id! })}
               />
-              {(missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA') && (
+              {missao.status !== 'CANCELADA' && (
                 <Button
                   label={missao.status === 'CONCLUIDA' ? t('missoes.manage.reopen_cta') : t('missoes.manage.conclude_cta')}
                   variant="primary"
