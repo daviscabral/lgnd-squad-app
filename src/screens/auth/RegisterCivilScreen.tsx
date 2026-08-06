@@ -602,17 +602,27 @@ export function RegisterCivilScreen(_props: Props) {
             control={control}
             name="aceite_lgpd"
             render={({ field: { onChange, value } }) => (
-              <TouchableOpacity style={styles.consentItem} onPress={() => onChange(!value)} activeOpacity={0.8}>
-                <View style={styles.consentCheckbox}>
+              // O outer não é mais um TouchableOpacity: aninhar um Text com
+              // onPress (o link) dentro de outro pressable tem hit-testing
+              // inconsistente no Android (toggla o checkbox, abre o link, ou
+              // os dois). Só o quadrado do checkbox é tocável para marcar;
+              // o link mantém seu próprio onPress sem ancestral pressable.
+              <View style={styles.consentItem}>
+                <TouchableOpacity
+                  style={styles.consentCheckbox}
+                  onPress={() => onChange(!value)}
+                  activeOpacity={0.8}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                   {value && <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />}
-                </View>
+                </TouchableOpacity>
                 <Text style={styles.consentText}>
                   {t('register_civil.aceite_lgpd')}{' '}
                   <Text style={styles.consentLink} onPress={openPrivacyPolicy}>
                     {t('register_civil.aceite_lgpd_link')}
                   </Text>
                 </Text>
-              </TouchableOpacity>
+              </View>
             )}
           />
           {!!errors.aceite_lgpd?.message && (
