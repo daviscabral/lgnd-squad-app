@@ -13,7 +13,7 @@
       "backgroundColor": "#0D0D1A"
     },
     "ios": {
-      "buildNumber": "43",
+      "buildNumber": "45",
       "supportsTablet": true,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "versionCode": 46,
+      "versionCode": 49,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0D1A"
