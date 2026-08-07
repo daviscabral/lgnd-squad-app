@@ -123,6 +123,10 @@ function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], in
       touchZoom: data.interactive,
       boxZoom: false,
       keyboard: false,
+      // sem view inicial o tile layer nao consegue calcular a posicao dos
+      // tiles (layerPointToLatLng falha); setView/fitBounds abaixo reajusta.
+      center: [-15.8, -47.9],
+      zoom: 4,
     });
 
     // tile.openstreetmap.org proibe uso embarcado em apps distribuidos (bloqueia
