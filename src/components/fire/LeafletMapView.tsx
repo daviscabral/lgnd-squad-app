@@ -125,9 +125,13 @@ function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], in
       keyboard: false,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors',
+    // tile.openstreetmap.org proibe uso embarcado em apps distribuidos (bloqueia
+    // trafego de app); CARTO serve os mesmos dados OSM em basemaps gratuitos que
+    // permitem esse uso sem API key.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
     }).addTo(map);
 
     var layers = [];
@@ -245,6 +249,7 @@ function AndroidMapView({ markers, circles, interactive }: PlatformMapViewProps)
       scrollEnabled={false}
       overScrollMode="never"
       startInLoadingState
+      userAgent="LGNDSquadApp/1.0 (+https://squad.borri.com.br)"
     />
   );
 }
