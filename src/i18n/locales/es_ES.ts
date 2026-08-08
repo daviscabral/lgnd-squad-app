@@ -314,6 +314,8 @@ const es_ES = {
   'checkin.error.fire_funcao_required': 'Indica si eres participante o servidor para registrar el check-in en el evento FIRE.',
   'checkin.error.fire_assignment_required_title': 'Check-in FIRE bloqueado',
   'checkin.error.fire_assignment_required': 'Solo los Legendarios asignados a este evento FIRE pueden registrar check-in.',
+  'checkin.error.fire_documents_missing_title': 'Documentos pendientes',
+  'checkin.error.fire_documents_missing': 'Envía y espera la validación del certificado médico y del certificado del curso teórico antes de hacer check-in en este evento FIRE.',
   'checkin.error.fire_fora_da_janela_title': 'Fuera de la ventana de check-in',
   'checkin.error.fire_fora_da_janela': 'El check-in de participantes se habilita 24 horas antes del inicio del evento.',
   'checkin.error.fire_servidor_sem_numero_title': 'Check-in como servidor bloqueado',
