@@ -3,7 +3,7 @@
     "name": "LGND Squad",
     "owner": "lgnd-squad",
     "slug": "lgnd-squad-app",
-    "version": "1.1.26",
+    "version": "1.1.27",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
       "backgroundColor": "#0D0D1A"
     },
     "ios": {
-      "buildNumber": "45",
+      "buildNumber": "46",
       "supportsTablet": true,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
@@ -21,7 +21,7 @@
       },
       "infoPlist": {
         "NSCameraUsageDescription": "A câmera é usada para escanear QR codes de civis na portaria.",
-        "NSLocationWhenInUseUsageDescription": "A localização é usada para registrar o ponto de checkin do voluntário.",
+        "NSLocationWhenInUseUsageDescription": "A localização é usada para registrar o ponto de checkin do voluntário e sua localização durante a missão.",
         "NSAppTransportSecurity": {
           "NSExceptionDomains": {
             "localhost": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "versionCode": 49,
+      "versionCode": 51,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0D1A"
