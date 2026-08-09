@@ -6,7 +6,23 @@ let _db: SQLite.SQLiteDatabase | null = null;
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (_db) return _db;
+  // Capture into a local before the isDbAlive await: re-reading the mutable
+  // _db afterward let a concurrent caller null it out from under us, so this
+  // could return null typed as SQLiteDatabase and crash the caller instead
+  // of the native handle it was meant to protect against.
+  const cached = _db;
+  if (cached) {
+    if (await isDbAlive(cached)) {
+      return cached;
+    }
+    // The native shared object behind this handle was released (observed on
+    // Android as "Cannot use shared object that was already released" out of
+    // NativeDatabase.prepareAsync, typically after a dev-client/Fast Refresh
+    // bridge reload outlives this module-level singleton) -- drop the stale
+    // handle and reopen instead of letting every caller crash on first query.
+    _db = null;
+    _dbPromise = null;
+  }
   if (_dbPromise) return _dbPromise;
 
   _dbPromise = (async () => {
@@ -22,6 +38,15 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     _dbPromise = null;
     _db = null;
     throw error;
+  }
+}
+
+async function isDbAlive(db: SQLite.SQLiteDatabase): Promise<boolean> {
+  try {
+    await db.getFirstAsync('SELECT 1');
+    return true;
+  } catch {
+    return false;
   }
 }
 
