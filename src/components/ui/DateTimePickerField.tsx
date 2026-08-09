@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  Modal,
-  Pressable,
   TouchableOpacity,
   StyleSheet,
   Platform,
@@ -13,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { parseApiDate, formatDateTime, apiDatetimeFromDate } from '@/utils/date';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 
 interface DateTimePickerFieldProps {
   label: string;
@@ -110,43 +109,25 @@ export function DateTimePickerField({
 
       {/* iOS Modal Picker */}
       {Platform.OS === 'ios' && (
-        <Modal
-          visible={visible}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setVisible(false)}
-        >
-          <Pressable style={styles.overlay} onPress={() => setVisible(false)}>
-            <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-              <View style={styles.handle} />
+        <BottomSheet visible={visible} onClose={() => setVisible(false)} title={label}>
+          <DateTimePicker
+            value={draft}
+            mode="datetime"
+            display="spinner"
+            themeVariant="dark"
+            onChange={handleIosChange}
+            style={styles.picker}
+          />
 
-              <View style={styles.header}>
-                <Text style={styles.title}>{label}</Text>
-                <TouchableOpacity onPress={() => setVisible(false)} style={styles.closeBtn}>
-                  <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-                </TouchableOpacity>
-              </View>
-
-              <DateTimePicker
-                value={draft}
-                mode="datetime"
-                display="spinner"
-                themeVariant="dark"
-                onChange={handleIosChange}
-                style={styles.picker}
-              />
-
-              <View style={styles.actions}>
-                <TouchableOpacity onPress={applyIosDraft} style={styles.action}>
-                  <Text style={styles.actionText}>Aplicar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={clearValue} style={styles.action}>
-                  <Text style={styles.actionText}>Limpar</Text>
-                </TouchableOpacity>
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={applyIosDraft} style={styles.action}>
+              <Text style={styles.actionText}>Aplicar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={clearValue} style={styles.action}>
+              <Text style={styles.actionText}>Limpar</Text>
+            </TouchableOpacity>
+          </View>
+        </BottomSheet>
       )}
 
       {/* Android Dialog Pickers */}
@@ -191,39 +172,6 @@ const styles = StyleSheet.create({
   fieldPlaceholder: {
     color: colors.text.muted,
   },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.background.elevated,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: spacing.xl + spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  closeBtn: { padding: spacing.xs },
   picker: { width: '100%' },
   actions: {
     flexDirection: 'row',

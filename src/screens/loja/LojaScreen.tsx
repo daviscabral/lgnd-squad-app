@@ -945,6 +945,7 @@ export function LojaScreen() {
           <View style={styles.detailOverlay}>
             <TouchableOpacity style={styles.detailOverlayDismiss} activeOpacity={1} onPress={() => setSelectedPedido(null)} />
             <View style={styles.detailSheet}>
+              <View style={styles.detailHandle} />
               <ScrollView contentContainerStyle={styles.detailSheetContent} keyboardShouldPersistTaps="handled">
                 {selectedPedido ? (
                   <>
@@ -956,7 +957,7 @@ export function LojaScreen() {
                         </Text>
                         <Text style={styles.productPrice}>{formatMoney(selectedPedido.valor_total)}</Text>
                       </View>
-                      <TouchableOpacity onPress={() => setSelectedPedido(null)}>
+                      <TouchableOpacity onPress={() => setSelectedPedido(null)} style={styles.detailCloseBtn}>
                         <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
                       </TouchableOpacity>
                     </View>
@@ -1416,10 +1417,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   detailSheet: {
-    backgroundColor: colors.background.elevated,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: colors.background.primary,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     maxHeight: '85%',
+  },
+  detailHandle: {
+    width: 48,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: colors.border,
+    alignSelf: 'center',
+    marginTop: spacing.sm,
   },
   detailSheetContent: {
     padding: spacing.lg,
@@ -1430,6 +1439,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  detailCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   detailMetaBlock: {
     flex: 1,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Modal, Pressable, Image,
+  View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, AppState, Image,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FireLo
 import { getNextStation } from '@/features/fire/getNextStation';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
+import { BottomSheet }  from '@/components/ui/BottomSheet';
 import { LeafletMapView, LeafletMarker } from '@/components/fire/LeafletMapView';
 import { NextStationMapCard } from '@/components/fire/NextStationMapCard';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
@@ -891,47 +892,35 @@ export function FireScreen() {
           )}
         </ScrollView>
 
-        <Modal
+        <BottomSheet
           visible={exerciseDropdownOpen && filteredExercises.length > 1}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setExerciseDropdownOpen(false)}
+          onClose={() => setExerciseDropdownOpen(false)}
+          title="Selecionar exercício"
         >
-          <Pressable style={styles.dropdownOverlay} onPress={() => setExerciseDropdownOpen(false)}>
-            <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
-              <View style={styles.dropdownHandle} />
-              <View style={styles.dropdownHeader}>
-                <Text style={styles.dropdownTitle}>Selecionar exercício</Text>
-                <TouchableOpacity onPress={() => setExerciseDropdownOpen(false)} style={styles.dropdownCloseBtn}>
-                  <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
+          <ScrollView contentContainerStyle={styles.dropdownList}>
+            {filteredExercises.map((item) => {
+              const active = item.id === selectedExercicioId;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.dropdownOption, active && styles.dropdownOptionActive]}
+                  onPress={() => {
+                    setSelectedExercicioId(item.id);
+                    setExerciseDropdownOpen(false);
+                  }}
+                >
+                  <View style={styles.dropdownOptionMain}>
+                    <Text style={styles.dropdownOptionName}>{item.nome}</Text>
+                    <Text style={styles.dropdownOptionMeta}>
+                      {item.status === 'ativo' ? 'Ativo' : item.status === 'encerrado' ? 'Encerrado' : 'Rascunho'}
+                    </Text>
+                  </View>
+                  {active && <MaterialCommunityIcons name="check-circle" size={20} color={colors.brand.primary} />}
                 </TouchableOpacity>
-              </View>
-              <ScrollView contentContainerStyle={styles.dropdownList}>
-                {filteredExercises.map((item) => {
-                  const active = item.id === selectedExercicioId;
-                  return (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[styles.dropdownOption, active && styles.dropdownOptionActive]}
-                      onPress={() => {
-                        setSelectedExercicioId(item.id);
-                        setExerciseDropdownOpen(false);
-                      }}
-                    >
-                      <View style={styles.dropdownOptionMain}>
-                        <Text style={styles.dropdownOptionName}>{item.nome}</Text>
-                        <Text style={styles.dropdownOptionMeta}>
-                          {item.status === 'ativo' ? 'Ativo' : item.status === 'encerrado' ? 'Encerrado' : 'Rascunho'}
-                        </Text>
-                      </View>
-                      {active && <MaterialCommunityIcons name="check-circle" size={20} color={colors.brand.primary} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </Pressable>
-          </Pressable>
-        </Modal>
+              );
+            })}
+          </ScrollView>
+        </BottomSheet>
       </View>
     );
   }
@@ -1371,47 +1360,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-  },
-  dropdownOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
-  dropdownSheet: {
-    backgroundColor: colors.background.primary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
-    minHeight: '36%',
-    maxHeight: '68%',
-  },
-  dropdownHandle: {
-    width: 48,
-    height: 5,
-    borderRadius: 999,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  dropdownHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  dropdownTitle: { color: colors.text.primary, fontSize: 20, fontWeight: '700' },
-  dropdownCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   dropdownList: { gap: spacing.sm, paddingBottom: spacing.lg },
   dropdownOption: {

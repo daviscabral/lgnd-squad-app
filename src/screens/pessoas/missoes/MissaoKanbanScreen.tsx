@@ -6,8 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Modal,
-  Pressable,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +18,7 @@ import { meService, MissionManagementState } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { missoesStyles as styles } from './missoes.styles';
 import { formatMissionDate } from './missoes.utils';
 
@@ -278,60 +277,38 @@ export function MissaoKanbanScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={!!cancelTarget} transparent animationType="slide" onRequestClose={closeCancelModal}>
-        <Pressable style={styles.dtpOverlay} onPress={closeCancelModal}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.kanban.cancel_modal_title')}</Text>
-              <TouchableOpacity onPress={closeCancelModal} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.summaryBody}>{t('missoes.kanban.cancel_modal_body')}</Text>
-            <Input
-              placeholder={t('missoes.kanban.cancel_modal_placeholder')}
-              value={cancelMotivo}
-              onChangeText={(value) => {
-                setCancelMotivo(value);
-                if (value.trim()) setCancelValidationError(false);
-              }}
-              multiline
-              numberOfLines={4}
-              containerStyle={styles.noteInput}
-              error={cancelValidationError ? t('missoes.kanban.cancel_motivo_required') : undefined}
-            />
-            <Button
-              label={t('missoes.kanban.cancel_modal_confirm_cta')}
-              variant="secondary"
-              onPress={confirmCancel}
-              disabled={isOffline}
-              fullWidth
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BottomSheet visible={!!cancelTarget} onClose={closeCancelModal} title={t('missoes.kanban.cancel_modal_title')}>
+        <Text style={styles.summaryBody}>{t('missoes.kanban.cancel_modal_body')}</Text>
+        <Input
+          placeholder={t('missoes.kanban.cancel_modal_placeholder')}
+          value={cancelMotivo}
+          onChangeText={(value) => {
+            setCancelMotivo(value);
+            if (value.trim()) setCancelValidationError(false);
+          }}
+          multiline
+          numberOfLines={4}
+          containerStyle={styles.noteInput}
+          error={cancelValidationError ? t('missoes.kanban.cancel_motivo_required') : undefined}
+        />
+        <Button
+          label={t('missoes.kanban.cancel_modal_confirm_cta')}
+          variant="secondary"
+          onPress={confirmCancel}
+          disabled={isOffline}
+          fullWidth
+        />
+      </BottomSheet>
 
-      <Modal visible={!!detailTarget} transparent animationType="slide" onRequestClose={() => setDetailTarget(null)}>
-        <Pressable style={styles.dtpOverlay} onPress={() => setDetailTarget(null)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{detailTarget?.titulo}</Text>
-              <TouchableOpacity onPress={() => setDetailTarget(null)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            {!!detailTarget?.descricao && <Text style={styles.summaryBody}>{detailTarget.descricao}</Text>}
-            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inicio')}</Text>
-            <Text style={styles.detailMetaValue}>{detailTarget?.inicio_at ? formatMissionDate(detailTarget.inicio_at) : '—'}</Text>
-            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_fim')}</Text>
-            <Text style={styles.detailMetaValue}>{detailTarget?.prazo_at ? formatMissionDate(detailTarget.prazo_at) : '—'}</Text>
-            <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inscritos')}</Text>
-            <Text style={styles.detailMetaValue}>{detailTarget?.membros.length ?? 0}</Text>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BottomSheet visible={!!detailTarget} onClose={() => setDetailTarget(null)} title={detailTarget?.titulo ?? ''}>
+        {!!detailTarget?.descricao && <Text style={styles.summaryBody}>{detailTarget.descricao}</Text>}
+        <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inicio')}</Text>
+        <Text style={styles.detailMetaValue}>{detailTarget?.inicio_at ? formatMissionDate(detailTarget.inicio_at) : '—'}</Text>
+        <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_fim')}</Text>
+        <Text style={styles.detailMetaValue}>{detailTarget?.prazo_at ? formatMissionDate(detailTarget.prazo_at) : '—'}</Text>
+        <Text style={styles.detailMetaLabel}>{t('missoes.detail.meta_inscritos')}</Text>
+        <Text style={styles.detailMetaValue}>{detailTarget?.membros.length ?? 0}</Text>
+      </BottomSheet>
     </View>
   );
 }

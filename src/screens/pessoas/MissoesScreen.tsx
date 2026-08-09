@@ -7,8 +7,7 @@ import {
   Alert,
   TouchableOpacity,
   Platform,
-  Modal,
-  Pressable,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -26,6 +25,7 @@ import { meService, MissionManagementState } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
 import { useNetworkStore } from '@/store/network.store';
@@ -694,6 +694,14 @@ export function MissoesScreen() {
       />
       <ScrollRefreshIndicator visible={scrollRefresh.isRefreshing} topOffset={headerOffset + spacing.xs} />
 
+      <KeyboardAvoidingView
+        style={styles.flex}
+        // Android already resizes the window natively (windowSoftInputMode=
+        // "adjustResize" in AndroidManifest.xml) -- applying behavior="height"
+        // here too double-adjusts and leaves a stale gap once the keyboard
+        // closes or content height changes.
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
       <ScrollView
         onScroll={scrollRefresh.onScroll}
         scrollEventThrottle={scrollRefresh.scrollEventThrottle}
@@ -944,36 +952,6 @@ export function MissoesScreen() {
                     color={colors.text.muted}
                   />
                 </TouchableOpacity>
-                {managerEquipeDropdownOpen && (
-                  <View style={styles.autocompleteList}>
-                    {isSuperadmin && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setSelectedManagerEquipeId(0);
-                          setManagerEquipeDropdownOpen(false);
-                        }}
-                        style={[styles.autocompleteOption, styles.autocompleteOptionFirst]}
-                      >
-                        <Text style={styles.autocompleteOptionTitle}>{t('missoes.manage.all_teams')}</Text>
-                      </TouchableOpacity>
-                    )}
-                    {managementData.equipes.map((equipe, index) => (
-                      <TouchableOpacity
-                        key={equipe.id}
-                        onPress={() => {
-                          setSelectedManagerEquipeId(equipe.id);
-                          setManagerEquipeDropdownOpen(false);
-                        }}
-                        style={[
-                          styles.autocompleteOption,
-                          !isSuperadmin && index === 0 && styles.autocompleteOptionFirst,
-                        ]}
-                      >
-                        <Text style={styles.autocompleteOptionTitle}>{equipe.nome}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
               </Card>
             )}
 
@@ -1658,22 +1636,13 @@ export function MissoesScreen() {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
 
-      <Modal
+      <BottomSheet
         visible={missionMessagesModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setMissionMessagesModalVisible(false)}
+        onClose={() => setMissionMessagesModalVisible(false)}
+        title={t('missoes.messages.section_title')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={() => setMissionMessagesModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.messages.section_title')}</Text>
-              <TouchableOpacity onPress={() => setMissionMessagesModalVisible(false)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
             <ScrollView contentContainerStyle={styles.modalScrollContent}>
               {pagedMissionNotifications.map((notification) => (
                 <MissionNotificationCard
@@ -1718,25 +1687,13 @@ export function MissoesScreen() {
                 </TouchableOpacity>
               </View>
             )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
 
-      <Modal
+      <BottomSheet
         visible={completedMissionsModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setCompletedMissionsModalVisible(false)}
+        onClose={() => setCompletedMissionsModalVisible(false)}
+        title={t('missoes.manage.completed_missions_title')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={() => setCompletedMissionsModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.manage.completed_missions_title')}</Text>
-              <TouchableOpacity onPress={() => setCompletedMissionsModalVisible(false)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
             <ScrollView contentContainerStyle={styles.modalScrollContent}>
               {pagedCompletedMissionFeed.map((missao) => (
                 <MissaoCard
@@ -1783,27 +1740,13 @@ export function MissoesScreen() {
                 </TouchableOpacity>
               </View>
             )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
 
-      <Modal
+      <BottomSheet
         visible={!!missionDatePickerField}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setMissionDatePickerField(null)}
+        onClose={() => setMissionDatePickerField(null)}
+        title={missionDatePickerField === 'start' ? t('missoes.manage.start_label') : t('missoes.manage.deadline_label')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={() => setMissionDatePickerField(null)}>
-          <Pressable style={styles.dtpSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>
-                {missionDatePickerField === 'start' ? t('missoes.manage.start_label') : t('missoes.manage.deadline_label')}
-              </Text>
-              <TouchableOpacity onPress={() => setMissionDatePickerField(null)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
             <View style={styles.choiceList}>
               <TouchableOpacity
                 onPress={() => setMissionDatePickerMode('date')}
@@ -1834,25 +1777,13 @@ export function MissoesScreen() {
                 <Text style={styles.miniActionText}>{t('missoes.manage.clear_cta')}</Text>
               </TouchableOpacity>
             </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
 
-      <Modal
+      <BottomSheet
         visible={!!removeMemberTarget}
-        transparent
-        animationType="slide"
-        onRequestClose={closeRemoveMemberModal}
+        onClose={closeRemoveMemberModal}
+        title={t('missoes.manage.remove_member_modal_title')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={closeRemoveMemberModal}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.manage.remove_member_modal_title')}</Text>
-              <TouchableOpacity onPress={closeRemoveMemberModal} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
             <Text style={styles.summaryBody}>
               {t('missoes.manage.remove_member_modal_body', { name: removeMemberTarget?.nome ?? '' })}
             </Text>
@@ -1875,25 +1806,13 @@ export function MissoesScreen() {
               disabled={isOffline}
               fullWidth
             />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
 
-      <Modal
+      <BottomSheet
         visible={!!reassignTarget}
-        transparent
-        animationType="slide"
-        onRequestClose={closeReassignModal}
+        onClose={closeReassignModal}
+        title={t('missoes.manage.reassign_modal_title')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={closeReassignModal}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.manage.reassign_modal_title')}</Text>
-              <TouchableOpacity onPress={closeReassignModal} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
             <Text style={styles.summaryBody}>
               {t('missoes.manage.reassign_modal_body', { name: reassignTarget?.fromNome ?? '' })}
             </Text>
@@ -1944,9 +1863,49 @@ export function MissoesScreen() {
               disabled={isOffline}
               fullWidth
             />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={managerEquipeDropdownOpen}
+        onClose={() => setManagerEquipeDropdownOpen(false)}
+        title={t('missoes.manage.team_in_management')}
+      >
+            <ScrollView>
+              <View style={styles.autocompleteList}>
+                {isSuperadmin && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSelectedManagerEquipeId(0);
+                      setManagerEquipeDropdownOpen(false);
+                    }}
+                    style={[
+                      styles.autocompleteOption,
+                      styles.autocompleteOptionFirst,
+                      selectedManagerEquipeId === 0 && styles.choiceChipActive,
+                    ]}
+                  >
+                    <Text style={styles.autocompleteOptionTitle}>{t('missoes.manage.all_teams')}</Text>
+                  </TouchableOpacity>
+                )}
+                {managementData?.equipes.map((equipe, index) => (
+                  <TouchableOpacity
+                    key={equipe.id}
+                    onPress={() => {
+                      setSelectedManagerEquipeId(equipe.id);
+                      setManagerEquipeDropdownOpen(false);
+                    }}
+                    style={[
+                      styles.autocompleteOption,
+                      !isSuperadmin && index === 0 && styles.autocompleteOptionFirst,
+                      selectedManagerEquipeId === equipe.id && styles.choiceChipActive,
+                    ]}
+                  >
+                    <Text style={styles.autocompleteOptionTitle}>{equipe.nome}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+      </BottomSheet>
     </View>
   );
 }
