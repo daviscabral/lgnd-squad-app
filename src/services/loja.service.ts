@@ -109,7 +109,7 @@ export const lojaService = {
     const result = await postMultipart<{ ok: boolean; data: { pedido: LojaPedido } }>(
       `/loja/pedido/comprovante?id=${pedidoId}`,
       form,
-      { timeoutMs: 60_000 },
+      { timeoutMs: 60_000, retryOnConnectivityFailure: true }, // LojaPedidoRepository::updateComprovante overwrites by pedido id -- safe to retry
     );
     return result.data.pedido;
   },

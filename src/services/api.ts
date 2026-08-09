@@ -83,12 +83,11 @@ async function doFetchMultipart(
   return { ok: response.ok, status: response.status, parsed };
 }
 
-export async function postMultipart<T>(
+async function attemptMultipart<T>(
   path: string,
   formData: FormData,
-  options?: { timeoutMs?: number },
+  timeoutMs: number,
 ): Promise<T> {
-  const timeoutMs = options?.timeoutMs ?? 60_000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -150,6 +149,42 @@ export async function postMultipart<T>(
     throw error;
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+// A dropped/switched network interface mid-upload (wifi->cellular handoff,
+// flaky cellular) surfaces as a plain connectivity failure or a timeout, and
+// looks identical on the client whether the request never reached the server
+// or the server finished the write and only the response was lost -- so
+// retrying is only safe for endpoints whose write is idempotent (upsert by a
+// natural key, or an unconditional overwrite). It must stay opt-in: a caller
+// that appends/consumes a resource (mission photos, a FIRE passage's proof
+// upload) would get duplicated or wrongly-rejected on a retried "failure"
+// that had actually already succeeded server-side. A real server response
+// (4xx/5xx) is never retried either way. FormData built from
+// {uri, name, type} file descriptors is safe to reuse across attempts: RN
+// re-reads the file from `uri` per request rather than consuming a one-shot
+// stream, unlike a web Blob/stream body.
+const MULTIPART_RETRY_DELAYS_MS = [500, 1500];
+
+export async function postMultipart<T>(
+  path: string,
+  formData: FormData,
+  options?: { timeoutMs?: number; retryOnConnectivityFailure?: boolean },
+): Promise<T> {
+  const timeoutMs = options?.timeoutMs ?? 60_000;
+  const retryEnabled = options?.retryOnConnectivityFailure ?? false;
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await attemptMultipart<T>(path, formData, timeoutMs);
+    } catch (error) {
+      const canRetry = retryEnabled && isConnectivityFailure(error) && attempt < MULTIPART_RETRY_DELAYS_MS.length;
+      if (!canRetry) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, MULTIPART_RETRY_DELAYS_MS[attempt]));
+    }
   }
 }
 

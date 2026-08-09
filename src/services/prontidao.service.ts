@@ -299,7 +299,7 @@ export const prontidaoService = {
     const result = await postMultipart<{ ok: boolean; data: { documentos: DocumentoCandidatura[] } }>(
       `/me/prontidao/documentos?evento_id=${eventoId}`,
       formData,
-      { timeoutMs: 60_000 },
+      { timeoutMs: 60_000, retryOnConnectivityFailure: true }, // same MissaoHumanitariaApiController::uploadDocumento upsert as missaoHumanitaria.service.ts -- safe to retry
     );
 
     return result.data;

@@ -282,6 +282,7 @@ export const meService = {
     const data = await postMultipart<{ ok: boolean; data: AuthUser }>(
       '/me/foto',
       formData,
+      { retryOnConnectivityFailure: true }, // MeApiController::uploadFoto overwrites usuarios.foto -- safe to retry
     );
     return data.data;
   },
@@ -303,7 +304,7 @@ export const meService = {
     const data = await postMultipart<{ ok: boolean; data: { user: AuthUser } }>(
       '/me/documentos/upload',
       formData,
-      { timeoutMs: 60_000 },
+      { timeoutMs: 60_000, retryOnConnectivityFailure: true }, // MeApiController::uploadDocumento upserts by (usuario, tipo, evento) -- safe to retry
     );
     return data.data.user;
   },
@@ -401,7 +402,7 @@ export const meService = {
     const data = await postMultipart<{ ok: boolean; data: { fotos: MissaoFoto[] } }>(
       '/me/missoes/fotos/upload',
       formData,
-      { timeoutMs: 120_000 },
+      { timeoutMs: 120_000 }, // no retry: MeApiController::uploadMissaoFotos purely appends rows, a retry after a lost response would duplicate photos
     );
     return data.data.fotos;
   },
