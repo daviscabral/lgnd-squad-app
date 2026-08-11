@@ -1055,6 +1055,29 @@ const en_US = {
   'missoes.kanban.cancel_modal_placeholder': 'Cancellation reason',
   'missoes.kanban.cancel_modal_confirm_cta': 'Confirm cancellation',
   'missoes.kanban.cancel_motivo_required': 'A reason is required.',
+
+  // ── Documentos ───────────────────────────────────────────────────────────
+  'documentos.title': 'My Documents',
+  'documentos.subtitle': 'Upload and track the validity of your documents.',
+  'documentos.load_error': 'Could not load your documents.',
+  'documentos.retry': 'Try again',
+  'documentos.upload_success': 'Document uploaded successfully.',
+  'documentos.upload_error': 'Could not upload the document.',
+  'documentos.enviar': 'Upload',
+  'documentos.reenviar': 'Re-upload',
+  'documentos.ver_arquivo': 'View uploaded file',
+  'documentos.validade_ate': 'Valid until {{date}}',
+  'documentos.sem_validade': 'No expiration date',
+  'documentos.nao_enviado': 'Not uploaded yet',
+  'documentos.status.pendente': 'Under review',
+  'documentos.status.valido': 'Valid',
+  'documentos.status.invalido': 'Invalid',
+  'documentos.status.expirado': 'Expired',
+  'documentos.tipo.atestado_medico': 'Medical certificate',
+  'documentos.tipo.certificado_curso_teorico_fire': 'FIRE theory course certificate',
+  'documentos.tipo.certidao_antecedentes': 'Background check certificate',
+  'documentos.tipo.documento_identificacao': 'Identification document',
+  'documentos.tipo.carteira_vacinacao': 'Vaccination card',
 } as const;
 
 export default en_US;

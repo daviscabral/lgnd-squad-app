@@ -1055,6 +1055,29 @@ const es_ES = {
   'missoes.kanban.cancel_modal_placeholder': 'Motivo de la cancelación',
   'missoes.kanban.cancel_modal_confirm_cta': 'Confirmar cancelación',
   'missoes.kanban.cancel_motivo_required': 'El motivo es obligatorio.',
+
+  // ── Documentos ───────────────────────────────────────────────────────────
+  'documentos.title': 'Mis Documentos',
+  'documentos.subtitle': 'Envía y controla la vigencia de tus documentos.',
+  'documentos.load_error': 'No fue posible cargar tus documentos.',
+  'documentos.retry': 'Intentar de nuevo',
+  'documentos.upload_success': 'Documento enviado con éxito.',
+  'documentos.upload_error': 'No fue posible enviar el documento.',
+  'documentos.enviar': 'Enviar',
+  'documentos.reenviar': 'Reenviar',
+  'documentos.ver_arquivo': 'Ver archivo enviado',
+  'documentos.validade_ate': 'Válido hasta {{date}}',
+  'documentos.sem_validade': 'Sin fecha de vencimiento',
+  'documentos.nao_enviado': 'Aún no enviado',
+  'documentos.status.pendente': 'En análisis',
+  'documentos.status.valido': 'Válido',
+  'documentos.status.invalido': 'Inválido',
+  'documentos.status.expirado': 'Vencido',
+  'documentos.tipo.atestado_medico': 'Certificado médico',
+  'documentos.tipo.certificado_curso_teorico_fire': 'Certificado del curso teórico FIRE',
+  'documentos.tipo.certidao_antecedentes': 'Certificado de antecedentes',
+  'documentos.tipo.documento_identificacao': 'Documento de identificación',
+  'documentos.tipo.carteira_vacinacao': 'Carné de vacunación',
 } as const;
 
 export default es_ES;
