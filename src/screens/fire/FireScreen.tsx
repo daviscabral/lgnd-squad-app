@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FireLocationsResponse, FirePassage, FireScanResult, FireSquadMember, FireStation, FireUserLocation } from '@/services/fire.service';
 import { getNextStation } from '@/features/fire/getNextStation';
+import { FireStationScanModal } from '@/screens/fire/FireStationScanModal';
 import { Button }       from '@/components/ui/Button';
 import { Card }         from '@/components/ui/Card';
 import { BottomSheet }  from '@/components/ui/BottomSheet';
@@ -105,6 +106,7 @@ export function FireScreen() {
   const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false);
   const [managerView, setManagerView] = useState<ManagerViewState>({ mode: 'list' });
   const [proofPhotos, setProofPhotos] = useState<Array<{ uri: string; name: string }>>([]);
+  const [qrScannerVisible, setQrScannerVisible] = useState(false);
   const appState = useRef(AppState.currentState);
   const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
   const lastLocationSentAt = useRef(0);
@@ -449,6 +451,7 @@ export function FireScreen() {
       && !hasPendingProofLocal
       && !proofMutation.isPending;
     const squadStatusColorLocal = SQUAD_STATUS_COLOR[squadData.status] ?? colors.text.muted;
+    const requiresQrScanLocal = exercicioData.checkin_mode === 'qr';
 
     return (
       <>
@@ -624,15 +627,39 @@ export function FireScreen() {
 
         {canScanLocal && (
           <Button
-            label={scanMutation.isPending ? 'REGISTRANDO...' : 'CHECK-IN NA ESTAÇÃO'}
+            label={
+              scanMutation.isPending
+                ? 'REGISTRANDO...'
+                : requiresQrScanLocal
+                  ? 'ESCANEAR QR DA ESTAÇÃO'
+                  : 'CHECK-IN NA ESTAÇÃO'
+            }
             variant="primary"
             size="lg"
             fullWidth
             loading={scanMutation.isPending}
             disabled={scanMutation.isPending}
-            onPress={() => nextStationData && scanMutation.mutate(nextStationData.code)}
+            onPress={() => {
+              if (!nextStationData) {
+                return;
+              }
+              if (requiresQrScanLocal) {
+                setQrScannerVisible(true);
+              } else {
+                scanMutation.mutate(nextStationData.code);
+              }
+            }}
           />
         )}
+
+        <FireStationScanModal
+          visible={qrScannerVisible}
+          onScanned={(stationCode) => {
+            setQrScannerVisible(false);
+            scanMutation.mutate(stationCode);
+          }}
+          onClose={() => setQrScannerVisible(false)}
+        />
 
         {!canScanLocal && !readOnly && (
           <View style={styles.finishedBanner}>

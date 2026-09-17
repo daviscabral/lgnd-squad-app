@@ -57,6 +57,7 @@ export interface FireExercicio {
   evento_nome?: string;
   nome: string;
   status: 'rascunho' | 'ativo' | 'encerrado';
+  checkin_mode: 'gps' | 'qr';
   iniciado_at: string | null;
   encerrado_at: string | null;
 }
