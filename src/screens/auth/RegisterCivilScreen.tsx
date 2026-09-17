@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,6 +22,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
+import { API_URL } from '@/config/api';
 import { useScrollEndRefresh } from '@/hooks/useScrollEndRefresh';
 import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/store/auth.store';
@@ -31,20 +34,17 @@ import { EventSelector } from '@/components/ui/EventSelector';
 import { FloatingOperationalHeader, useFloatingOperationalHeaderOffset } from '@/components/ui/FloatingOperationalHeader';
 import { Input } from '@/components/ui/Input';
 import { ScrollRefreshIndicator } from '@/components/ui/ScrollRefreshIndicator';
+import { SearchSelectModal } from '@/components/ui/SearchSelectModal';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
-import { DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
+import { COUNTRY_OPTIONS } from '@/utils/countries';
+import { FOREIGN_DOCUMENT_TYPE_OPTIONS } from '@/utils/documentTypes';
 
-type Props = NativeStackScreenProps<
-  {
-    RegisterLegendario: { tipoCivil: 'legendario' };
-    RegisterNaoLegendario: { tipoCivil: 'nao_legendario' };
-  },
-  'RegisterLegendario' | 'RegisterNaoLegendario'
->;
+type Props = NativeStackScreenProps<AuthStackParamList, 'RegisterCivil'>;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
 type LegendarioDocumentMode = 'cpf' | 'other_document';
+type TipoCivil = 'legendario' | 'nao_legendario';
 
 function cleanDigits(value: string) {
   return value.replace(/\D/g, '');
@@ -54,12 +54,23 @@ function normalizeNumericField(value: string) {
   return cleanDigits(value);
 }
 
+const PRIVACY_POLICY_URL = `${API_URL.replace(/\/api\/v1\/?$/, '')}/?r=politica_privacidade`;
+
+function openPrivacyPolicy(): void {
+  void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {});
+}
+
 function formatCpf(value: string) {
   const digits = cleanDigits(value).slice(0, 11);
   if (digits.length <= 3) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
   if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function isBrazilCountry(value: string) {
+  const pais = value.trim().toLowerCase();
+  return pais === '' || ['brasil', 'br', 'brazil'].includes(pais);
 }
 
 function isValidCpf(value: string) {
@@ -80,7 +91,7 @@ function isValidCpf(value: string) {
   return digit === Number(cpf[10]);
 }
 
-function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: LegendarioDocumentMode) {
+function buildSchema(tipoCivil: TipoCivil, documentMode: LegendarioDocumentMode) {
   return z.object({
     nome: z.string().min(3, 'register_civil.error_name_required'),
     email: z.string().email('register_civil.error_email_invalid'),
@@ -88,9 +99,18 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
     cpf: z.string().optional(),
     documento_tipo: z.string().optional(),
     documento_numero: z.string().optional(),
+    pais: z.string().optional(),
     numero_legendario: z.string().optional(),
     numero_squad: z.string().optional(),
+    aceite_termo: z.boolean(),
+    aceite_lgpd: z.boolean(),
   }).superRefine((data, ctx) => {
+    if (!data.aceite_termo) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['aceite_termo'], message: 'register_civil.error_term_required' });
+    }
+    if (!data.aceite_lgpd) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['aceite_lgpd'], message: 'register_civil.error_lgpd_required' });
+    }
     if (tipoCivil === 'legendario') {
       if (documentMode === 'cpf') {
         if (!isValidCpf(data.cpf ?? '')) {
@@ -102,6 +122,9 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
         }
         if (!(data.documento_numero ?? '').trim()) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documento_numero'], message: 'register_civil.error_document_number_required' });
+        }
+        if (isBrazilCountry(data.pais ?? '')) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['pais'], message: 'register_civil.error_country_required' });
         }
       }
       if (!(data.numero_legendario ?? '').trim()) {
@@ -120,6 +143,23 @@ function buildSchema(tipoCivil: 'legendario' | 'nao_legendario', documentMode: L
 
 type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
+// Maps the "field" the API points to on VALIDATION_ERROR/CONFLICT responses to
+// the matching react-hook-form field, so the error lands on the right input
+// instead of always being attached to "senha".
+const API_FIELD_TO_FORM_FIELD: Partial<Record<string, keyof FormData>> = {
+  nome: 'nome',
+  email: 'email',
+  senha: 'senha',
+  cpf: 'cpf',
+  documento_tipo: 'documento_tipo',
+  documento_numero: 'documento_numero',
+  pais: 'pais',
+  numero_legendario: 'numero_legendario',
+  numero_squad: 'numero_squad',
+  aceite_termo: 'aceite_termo',
+  aceite_lgpd: 'aceite_lgpd',
+};
+
 function EventPreview({ event }: { event: Evento }) {
   const { t } = useTranslation();
   return (
@@ -133,7 +173,7 @@ function EventPreview({ event }: { event: Evento }) {
   );
 }
 
-export function RegisterCivilScreen({ route }: Props) {
+export function RegisterCivilScreen(_props: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -142,8 +182,8 @@ export function RegisterCivilScreen({ route }: Props) {
   const pendingAuthIntent = useProntidaoIntentStore((state) => state.pendingAuthIntent);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Evento | null>(null);
+  const [tipoCivil, setTipoCivil] = useState<TipoCivil>('legendario');
   const [legendarioDocumentMode, setLegendarioDocumentMode] = useState<LegendarioDocumentMode>('cpf');
-  const tipoCivil = route.params.tipoCivil;
   const schema = useMemo(() => buildSchema(tipoCivil, legendarioDocumentMode), [tipoCivil, legendarioDocumentMode]);
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
 
@@ -162,8 +202,11 @@ export function RegisterCivilScreen({ route }: Props) {
       cpf: '',
       documento_tipo: '',
       documento_numero: '',
+      pais: '',
       numero_legendario: '',
       numero_squad: '',
+      aceite_termo: false,
+      aceite_lgpd: false,
     },
   });
 
@@ -203,7 +246,7 @@ export function RegisterCivilScreen({ route }: Props) {
       t('register_civil.document_type'),
       undefined,
       [
-        ...DOCUMENT_TYPE_OPTIONS.map((option) => ({
+        ...FOREIGN_DOCUMENT_TYPE_OPTIONS.map((option) => ({
           text: t(option.labelKey),
           onPress: () => onChange(option.value),
         })),
@@ -236,8 +279,13 @@ export function RegisterCivilScreen({ route }: Props) {
         documento_numero: tipoCivil === 'legendario' && legendarioDocumentMode === 'other_document'
           ? data.documento_numero?.trim() || undefined
           : undefined,
+        pais: tipoCivil === 'legendario' && legendarioDocumentMode === 'other_document'
+          ? data.pais?.trim() || undefined
+          : undefined,
         numero_legendario: tipoCivil === 'legendario' ? data.numero_legendario?.trim() || undefined : undefined,
         numero_squad: tipoCivil === 'legendario' ? data.numero_squad?.trim() || undefined : undefined,
+        aceite_termo: data.aceite_termo,
+        aceite_lgpd: data.aceite_lgpd,
       });
 
       const loginIdentifier = tipoCivil === 'legendario' && legendarioDocumentMode === 'cpf'
@@ -256,9 +304,13 @@ export function RegisterCivilScreen({ route }: Props) {
         err?.response?.data?.error?.message ??
         err?.response?.data?.message ??
         t('register_civil.submit_error');
+      const apiField: string | undefined = err?.response?.data?.field;
+      const formField = (apiField && apiField in API_FIELD_TO_FORM_FIELD
+        ? API_FIELD_TO_FORM_FIELD[apiField as keyof typeof API_FIELD_TO_FORM_FIELD]
+        : undefined) ?? 'senha';
 
       setSubmitError(message);
-      setError('senha', { message });
+      setError(formField, { message });
     }
   };
 
@@ -311,6 +363,34 @@ export function RegisterCivilScreen({ route }: Props) {
             <EventPreview event={selectedEvent} />
           ) : null}
 
+          <View style={styles.toggleField}>
+            <Text style={styles.toggleLabel}>{t('register_civil.classification')}</Text>
+            <View style={styles.toggleRow}>
+              <Button
+                label={t('register_civil.type_legendario')}
+                size="sm"
+                variant={tipoCivil === 'legendario' ? 'primary' : 'secondary'}
+                onPress={() => setTipoCivil('legendario')}
+                style={styles.toggleBtn}
+              />
+              <Button
+                label={t('register_civil.type_nao_legendario')}
+                size="sm"
+                variant={tipoCivil === 'nao_legendario' ? 'primary' : 'secondary'}
+                onPress={() => {
+                  setTipoCivil('nao_legendario');
+                  setValue('cpf', '');
+                  setValue('documento_tipo', '');
+                  setValue('documento_numero', '');
+                  setValue('pais', '');
+                  setValue('numero_legendario', '');
+                  setValue('numero_squad', '');
+                }}
+                style={styles.toggleBtn}
+              />
+            </View>
+          </View>
+
           <Controller
             control={control}
             name="nome"
@@ -359,6 +439,7 @@ export function RegisterCivilScreen({ route }: Props) {
                       setLegendarioDocumentMode('cpf');
                       setValue('documento_tipo', '');
                       setValue('documento_numero', '');
+                      setValue('pais', '');
                     }}
                     style={styles.toggleBtn}
                   />
@@ -427,6 +508,26 @@ export function RegisterCivilScreen({ route }: Props) {
                       />
                     )}
                   />
+
+                  <Controller
+                    control={control}
+                    name="pais"
+                    render={({ field: { onChange, value } }) => (
+                      <>
+                        <SearchSelectModal
+                          label={t('register_civil.country')}
+                          placeholder={t('register_civil.country_placeholder')}
+                          value={value ?? ''}
+                          options={COUNTRY_OPTIONS}
+                          onChange={onChange}
+                          searchPlaceholder={t('register_civil.country_placeholder')}
+                        />
+                        {!!errors.pais?.message && (
+                          <Text style={styles.selectError}>{t(errors.pais.message)}</Text>
+                        )}
+                      </>
+                    )}
+                  />
                 </>
               )}
 
@@ -480,6 +581,53 @@ export function RegisterCivilScreen({ route }: Props) {
               />
             )}
           />
+
+          <Controller
+            control={control}
+            name="aceite_termo"
+            render={({ field: { onChange, value } }) => (
+              <TouchableOpacity style={styles.consentItem} onPress={() => onChange(!value)} activeOpacity={0.8}>
+                <View style={styles.consentCheckbox}>
+                  {value && <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />}
+                </View>
+                <Text style={styles.consentText}>{t('register_civil.aceite_termo')}</Text>
+              </TouchableOpacity>
+            )}
+          />
+          {!!errors.aceite_termo?.message && (
+            <Text style={styles.consentError}>{t(errors.aceite_termo.message)}</Text>
+          )}
+
+          <Controller
+            control={control}
+            name="aceite_lgpd"
+            render={({ field: { onChange, value } }) => (
+              // O outer não é mais um TouchableOpacity: aninhar um Text com
+              // onPress (o link) dentro de outro pressable tem hit-testing
+              // inconsistente no Android (toggla o checkbox, abre o link, ou
+              // os dois). Só o quadrado do checkbox é tocável para marcar;
+              // o link mantém seu próprio onPress sem ancestral pressable.
+              <View style={styles.consentItem}>
+                <TouchableOpacity
+                  style={styles.consentCheckbox}
+                  onPress={() => onChange(!value)}
+                  activeOpacity={0.8}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  {value && <MaterialCommunityIcons name="check" size={14} color={colors.brand.primary} />}
+                </TouchableOpacity>
+                <Text style={styles.consentText}>
+                  {t('register_civil.aceite_lgpd')}{' '}
+                  <Text style={styles.consentLink} onPress={openPrivacyPolicy}>
+                    {t('register_civil.aceite_lgpd_link')}
+                  </Text>
+                </Text>
+              </View>
+            )}
+          />
+          {!!errors.aceite_lgpd?.message && (
+            <Text style={styles.consentError}>{t(errors.aceite_lgpd.message)}</Text>
+          )}
 
           {!!submitError && (
             <View style={styles.errorCard}>
@@ -580,4 +728,36 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   errorCardText: { color: colors.text.primary, fontSize: 14, lineHeight: 20 },
+  consentItem: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+  },
+  consentCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  consentText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  consentLink: {
+    color: colors.brand.primary,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  consentError: {
+    fontSize: 12,
+    color: colors.brand.primary,
+    lineHeight: 16,
+  },
 });

@@ -40,7 +40,7 @@ export function ManagedMissionCard({
   const targetNames = missao.usuario_nomes?.length
     ? missao.usuario_nomes
     : (missao.usuario_id ? [`#${missao.usuario_id}`] : []);
-  const podeConcluirDireto = missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA';
+  const podeConcluirDireto = missao.status !== 'CANCELADA';
   const createdAtLabel = formatMissionDateTime(missao.created_at);
 
   return (

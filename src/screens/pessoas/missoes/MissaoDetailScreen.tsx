@@ -6,8 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   TouchableOpacity,
-  Modal,
-  Pressable,
   Image,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -25,6 +23,7 @@ import { meService } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
 import { missoesStyles as styles } from './missoes.styles';
 import { parseMissionDate, formatMissionDate, resolveUploadUrl } from './missoes.utils';
@@ -575,7 +574,7 @@ export function MissaoDetailScreen({ route, navigation }: Props) {
                 style={styles.detailActionButton}
                 onPress={() => navigation.navigate('MissoesList', { editMissaoId: missao.id, editEquipeId: missao.equipe_id! })}
               />
-              {(missao.tipo_conclusao !== 'TODOS' || missao.status === 'CONCLUIDA') && (
+              {missao.status !== 'CANCELADA' && (
                 <Button
                   label={missao.status === 'CONCLUIDA' ? t('missoes.manage.reopen_cta') : t('missoes.manage.conclude_cta')}
                   variant="primary"
@@ -628,44 +627,32 @@ export function MissaoDetailScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      <Modal
+      <BottomSheet
         visible={desistirModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setDesistirModalVisible(false)}
+        onClose={() => setDesistirModalVisible(false)}
+        title={t('missoes.tasks.desistir_modal_title')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={() => setDesistirModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.tasks.desistir_modal_title')}</Text>
-              <TouchableOpacity onPress={() => setDesistirModalVisible(false)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.summaryBody}>{t('missoes.tasks.desistir_modal_body')}</Text>
-            <Input
-              placeholder={t('missoes.tasks.desistir_modal_placeholder')}
-              value={desistirMotivo}
-              onChangeText={(value) => {
-                setDesistirMotivo(value);
-                if (value.trim()) setDesistirValidationError(false);
-              }}
-              multiline
-              numberOfLines={4}
-              containerStyle={styles.noteInput}
-              error={desistirValidationError ? t('missoes.tasks.desistir_motivo_required') : undefined}
-            />
-            <Button
-              label={t('missoes.tasks.desistir_modal_confirm_cta')}
-              variant="secondary"
-              onPress={confirmDesistir}
-              disabled={isOffline}
-              fullWidth
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+        <Text style={styles.summaryBody}>{t('missoes.tasks.desistir_modal_body')}</Text>
+        <Input
+          placeholder={t('missoes.tasks.desistir_modal_placeholder')}
+          value={desistirMotivo}
+          onChangeText={(value) => {
+            setDesistirMotivo(value);
+            if (value.trim()) setDesistirValidationError(false);
+          }}
+          multiline
+          numberOfLines={4}
+          containerStyle={styles.noteInput}
+          error={desistirValidationError ? t('missoes.tasks.desistir_motivo_required') : undefined}
+        />
+        <Button
+          label={t('missoes.tasks.desistir_modal_confirm_cta')}
+          variant="secondary"
+          onPress={confirmDesistir}
+          disabled={isOffline}
+          fullWidth
+        />
+      </BottomSheet>
     </ScrollView>
   );
 }

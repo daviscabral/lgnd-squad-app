@@ -12,6 +12,7 @@ import { SoftUpdateBanner } from '@/components/system/SoftUpdateBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { AppNavigator } from './AppNavigator';
 import { ConfiguracoesScreen } from '@/screens/configuracoes/ConfiguracoesScreen';
+import { MeusDocumentosScreen } from '@/screens/documentos/MeusDocumentosScreen';
 import { ProntidaoNavigator } from './ProntidaoNavigator';
 import { colors } from '@/theme/colors';
 
@@ -78,6 +79,16 @@ export function RootNavigator() {
               <Stack.Screen
                 name="Configuracoes"
                 component={ConfiguracoesScreen}
+                options={{
+                  headerShown: true,
+                  headerStyle: { backgroundColor: colors.background.surface },
+                  headerTintColor: colors.text.primary,
+                  headerTitleStyle: { color: colors.text.primary, fontWeight: '600' },
+                }}
+              />
+              <Stack.Screen
+                name="MeusDocumentos"
+                component={MeusDocumentosScreen}
                 options={{
                   headerShown: true,
                   headerStyle: { backgroundColor: colors.background.surface },

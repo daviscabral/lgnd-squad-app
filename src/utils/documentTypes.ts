@@ -24,3 +24,10 @@ export function isForeignAltDocumentType(value?: string | null): boolean {
     'OUTRO',
   ].includes(tipo);
 }
+
+// RG and CNH are Brazilian-only documents; the API still requires CPF for them
+// even when the "Estrangeiro" flow is picked, so they're excluded here to avoid
+// letting the user choose a document that will still fail validation.
+export const FOREIGN_DOCUMENT_TYPE_OPTIONS = DOCUMENT_TYPE_OPTIONS.filter((option) =>
+  isForeignAltDocumentType(option.value),
+);

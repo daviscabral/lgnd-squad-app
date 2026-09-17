@@ -57,6 +57,7 @@ export interface FireExercicio {
   evento_nome?: string;
   nome: string;
   status: 'rascunho' | 'ativo' | 'encerrado';
+  checkin_mode: 'gps' | 'qr';
   iniciado_at: string | null;
   encerrado_at: string | null;
 }
@@ -204,7 +205,7 @@ export const fireService = {
     const data = await postMultipart<{ ok: boolean; data: FireScanResult }>(
       '/fire/prova',
       formData,
-      { timeoutMs: 120_000 },
+      { timeoutMs: 120_000 }, // no retry: FireApiController@prova consumes the open passage, a retry after a lost response gets a spurious 409
     );
     return data.data;
   },

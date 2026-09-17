@@ -135,6 +135,10 @@ export function FloatingOperationalHeader({
     closeDrawer(() => navigation.navigate('Configuracoes' as never));
   };
 
+  const handleDocumentos = () => {
+    closeDrawer(() => navigation.navigate('MeusDocumentos' as never));
+  };
+
   const handleLeftAction = () => {
     if (leftAction === 'menu') {
       openDrawer();
@@ -291,6 +295,24 @@ export function FloatingOperationalHeader({
                     color={colors.text.secondary}
                   />
                   <Text style={styles.drawerMenuItemText}>{t('profile.title')}</Text>
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={18}
+                    color={colors.text.muted}
+                    style={{ marginLeft: 'auto' }}
+                  />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.drawerMenuItem}
+                  onPress={handleDocumentos}
+                  activeOpacity={0.75}
+                >
+                  <MaterialCommunityIcons
+                    name="file-document-outline"
+                    size={20}
+                    color={colors.text.secondary}
+                  />
+                  <Text style={styles.drawerMenuItemText}>{t('documentos.title')}</Text>
                   <MaterialCommunityIcons
                     name="chevron-right"
                     size={18}

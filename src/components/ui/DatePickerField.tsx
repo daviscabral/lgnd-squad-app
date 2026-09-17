@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  Modal,
-  Pressable,
   TouchableOpacity,
   StyleSheet,
   Platform,
@@ -14,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { parseApiDate, isoDateFromDate } from '@/utils/date';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 
 interface DatePickerFieldProps {
   label: string;
@@ -84,52 +83,34 @@ export function DatePickerField({
         />
       </TouchableOpacity>
 
-      <Modal
-        visible={visible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setVisible(false)}
-      >
-        <Pressable style={styles.overlay} onPress={() => setVisible(false)}>
-          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.handle} />
+      <BottomSheet visible={visible} onClose={() => setVisible(false)} title={label}>
+        <DateTimePicker
+          value={draft}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          themeVariant="dark"
+          locale={pickerLocale}
+          onChange={handleChange}
+          style={styles.picker}
+        />
 
-            <View style={styles.header}>
-              <Text style={styles.title}>{label}</Text>
-              <TouchableOpacity onPress={() => setVisible(false)} style={styles.closeBtn}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
+        {Platform.OS === 'ios' && (
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={applyDraft} style={styles.action}>
+              <Text style={styles.actionText}>{t('common.apply')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={clearValue} style={styles.action}>
+              <Text style={styles.actionText}>{t('common.clear')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
-            <DateTimePicker
-              value={draft}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              themeVariant="dark"
-              locale={pickerLocale}
-              onChange={handleChange}
-              style={styles.picker}
-            />
-
-            {Platform.OS === 'ios' && (
-              <View style={styles.actions}>
-                <TouchableOpacity onPress={applyDraft} style={styles.action}>
-                  <Text style={styles.actionText}>{t('common.apply')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={clearValue} style={styles.action}>
-                  <Text style={styles.actionText}>{t('common.clear')}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {Platform.OS !== 'ios' && (
-              <TouchableOpacity onPress={clearValue} style={[styles.actions, { justifyContent: 'center' }]}>
-                <Text style={styles.actionText}>{t('common.clear')}</Text>
-              </TouchableOpacity>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+        {Platform.OS !== 'ios' && (
+          <TouchableOpacity onPress={clearValue} style={[styles.actions, { justifyContent: 'center' }]}>
+            <Text style={styles.actionText}>{t('common.clear')}</Text>
+          </TouchableOpacity>
+        )}
+      </BottomSheet>
     </View>
   );
 }
@@ -163,39 +144,6 @@ const styles = StyleSheet.create({
   fieldPlaceholder: {
     color: colors.text.muted,
   },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.background.elevated,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: spacing.xl + spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text.primary,
-  },
-  closeBtn: { padding: spacing.xs },
   picker: { width: '100%' },
   actions: {
     flexDirection: 'row',

@@ -1,11 +1,28 @@
 import * as SQLite from 'expo-sqlite';
+import { encryptLocalField, decryptLocalField } from '@/utils/localEncryption';
 
 const DB_NAME = 'hakuna.db';
 let _db: SQLite.SQLiteDatabase | null = null;
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (_db) return _db;
+  // Capture into a local before the isDbAlive await: re-reading the mutable
+  // _db afterward let a concurrent caller null it out from under us, so this
+  // could return null typed as SQLiteDatabase and crash the caller instead
+  // of the native handle it was meant to protect against.
+  const cached = _db;
+  if (cached) {
+    if (await isDbAlive(cached)) {
+      return cached;
+    }
+    // The native shared object behind this handle was released (observed on
+    // Android as "Cannot use shared object that was already released" out of
+    // NativeDatabase.prepareAsync, typically after a dev-client/Fast Refresh
+    // bridge reload outlives this module-level singleton) -- drop the stale
+    // handle and reopen instead of letting every caller crash on first query.
+    _db = null;
+    _dbPromise = null;
+  }
   if (_dbPromise) return _dbPromise;
 
   _dbPromise = (async () => {
@@ -21,6 +38,15 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     _dbPromise = null;
     _db = null;
     throw error;
+  }
+}
+
+async function isDbAlive(db: SQLite.SQLiteDatabase): Promise<boolean> {
+  try {
+    await db.getFirstAsync('SELECT 1');
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -209,7 +235,46 @@ export type MedicalData = {
   outras?: boolean; outras_detalhe?: string | null;
 };
 
-export async function upsertProntuario(db: SQLite.SQLiteDatabase, p: LocalProntuario): Promise<void> {
+// cpf/nome/telefone/nascimento stay plaintext — searchProntuarios() does a LIKE
+// search on nome/cpf, and encrypting them (random IV per value) would break
+// that without a blind index (same tradeoff being deferred on the backend).
+// Health/contact fields below aren't searched, so they're safe to encrypt.
+async function encryptProntuarioFields(p: LocalProntuario): Promise<LocalProntuario> {
+  return {
+    ...p,
+    tipo_sanguineo: await encryptLocalField(p.tipo_sanguineo),
+    emerg_nome: await encryptLocalField(p.emerg_nome),
+    emerg_tel: await encryptLocalField(p.emerg_tel),
+    esposa_nome: await encryptLocalField(p.esposa_nome),
+    esposa_tel: await encryptLocalField(p.esposa_tel),
+    plano_nome: await encryptLocalField(p.plano_nome),
+    plano_numero: await encryptLocalField(p.plano_numero),
+    sus_numero: await encryptLocalField(p.sus_numero),
+    medical_json: await encryptLocalField(p.medical_json),
+  };
+}
+
+async function decryptProntuarioFields(p: LocalProntuario): Promise<LocalProntuario> {
+  return {
+    ...p,
+    tipo_sanguineo: await decryptLocalField(p.tipo_sanguineo),
+    emerg_nome: await decryptLocalField(p.emerg_nome),
+    emerg_tel: await decryptLocalField(p.emerg_tel),
+    esposa_nome: await decryptLocalField(p.esposa_nome),
+    esposa_tel: await decryptLocalField(p.esposa_tel),
+    plano_nome: await decryptLocalField(p.plano_nome),
+    plano_numero: await decryptLocalField(p.plano_numero),
+    sus_numero: await decryptLocalField(p.sus_numero),
+    medical_json: await decryptLocalField(p.medical_json),
+  };
+}
+
+async function decryptProntuarioList(rows: LocalProntuario[]): Promise<LocalProntuario[]> {
+  return Promise.all(rows.map(decryptProntuarioFields));
+}
+
+export async function upsertProntuario(db: SQLite.SQLiteDatabase, prontuarioInput: LocalProntuario): Promise<void> {
+  const p = await encryptProntuarioFields(prontuarioInput);
   await db.runAsync(
     `INSERT OR REPLACE INTO prontuarios
       (id, local_uuid, remote_id, usuario_id, nome, cpf, nascimento, telefone, tipo_sanguineo,
@@ -224,22 +289,23 @@ export async function upsertProntuario(db: SQLite.SQLiteDatabase, p: LocalProntu
   );
 }
 
-export async function upsertRemoteProntuario(db: SQLite.SQLiteDatabase, p: LocalProntuario): Promise<void> {
+export async function upsertRemoteProntuario(db: SQLite.SQLiteDatabase, prontuarioInput: LocalProntuario): Promise<void> {
   const existing = await db.getFirstAsync<{ id: number; sync_status: string | null }>(
     'SELECT id, sync_status FROM prontuarios WHERE remote_id = ? OR id = ? LIMIT 1',
-    [p.remote_id ?? p.id, p.id],
+    [prontuarioInput.remote_id ?? prontuarioInput.id, prontuarioInput.id],
   );
 
   if (!existing) {
-    await upsertProntuario(db, p);
+    await upsertProntuario(db, prontuarioInput);
     return;
   }
 
   if ((existing.sync_status ?? '').startsWith('pending')) {
-    await db.runAsync('UPDATE prontuarios SET synced_at = ? WHERE id = ?', [p.synced_at, existing.id]);
+    await db.runAsync('UPDATE prontuarios SET synced_at = ? WHERE id = ?', [prontuarioInput.synced_at, existing.id]);
     return;
   }
 
+  const p = await encryptProntuarioFields(prontuarioInput);
   await db.runAsync(
     `UPDATE prontuarios
         SET local_uuid = ?, remote_id = ?, usuario_id = ?, nome = ?, cpf = ?, nascimento = ?, telefone = ?,
@@ -257,21 +323,24 @@ export async function upsertRemoteProntuario(db: SQLite.SQLiteDatabase, p: Local
 }
 
 export async function getAllProntuarios(db: SQLite.SQLiteDatabase): Promise<LocalProntuario[]> {
-  return db.getAllAsync<LocalProntuario>(
+  const rows = await db.getAllAsync<LocalProntuario>(
     'SELECT * FROM prontuarios ORDER BY nome ASC',
   );
+  return decryptProntuarioList(rows);
 }
 
 export async function searchProntuarios(db: SQLite.SQLiteDatabase, q: string): Promise<LocalProntuario[]> {
   const like = `%${q}%`;
-  return db.getAllAsync<LocalProntuario>(
+  const rows = await db.getAllAsync<LocalProntuario>(
     'SELECT * FROM prontuarios WHERE nome LIKE ? OR cpf LIKE ? ORDER BY nome ASC',
     [like, like],
   );
+  return decryptProntuarioList(rows);
 }
 
 export async function getProntuarioById(db: SQLite.SQLiteDatabase, id: number): Promise<LocalProntuario | null> {
-  return db.getFirstAsync<LocalProntuario>('SELECT * FROM prontuarios WHERE id = ?', [id]);
+  const row = await db.getFirstAsync<LocalProntuario>('SELECT * FROM prontuarios WHERE id = ?', [id]);
+  return row ? decryptProntuarioFields(row) : null;
 }
 
 export async function clearProntuarios(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -429,7 +498,45 @@ export type QueuedProntuario = {
   synced: number;
 };
 
-export async function enqueueAtendimento(db: SQLite.SQLiteDatabase, a: QueuedAtendimento): Promise<void> {
+// Clinical encounter fields — encrypted at rest, but decrypted back to plain
+// values by getPendingAtendimentos()/getAtendimentosForProntuario() since
+// callers (sync upload, history screens) consume them as real strings/JSON.
+async function encryptAtendimentoFields<T extends {
+  queixa: string | null; conduta: string | null; pa: string | null; fc: string | null;
+  spo2: string | null; temp: string | null; obs: string | null; extended_json: string | null;
+}>(a: T): Promise<T> {
+  return {
+    ...a,
+    queixa: await encryptLocalField(a.queixa),
+    conduta: await encryptLocalField(a.conduta),
+    pa: await encryptLocalField(a.pa),
+    fc: await encryptLocalField(a.fc),
+    spo2: await encryptLocalField(a.spo2),
+    temp: await encryptLocalField(a.temp),
+    obs: await encryptLocalField(a.obs),
+    extended_json: await encryptLocalField(a.extended_json),
+  };
+}
+
+async function decryptAtendimentoFields<T extends {
+  queixa: string | null; conduta: string | null; pa: string | null; fc: string | null;
+  spo2: string | null; temp: string | null; obs: string | null; extended_json: string | null;
+}>(a: T): Promise<T> {
+  return {
+    ...a,
+    queixa: await decryptLocalField(a.queixa),
+    conduta: await decryptLocalField(a.conduta),
+    pa: await decryptLocalField(a.pa),
+    fc: await decryptLocalField(a.fc),
+    spo2: await decryptLocalField(a.spo2),
+    temp: await decryptLocalField(a.temp),
+    obs: await decryptLocalField(a.obs),
+    extended_json: await decryptLocalField(a.extended_json),
+  };
+}
+
+export async function enqueueAtendimento(db: SQLite.SQLiteDatabase, atendimentoInput: QueuedAtendimento): Promise<void> {
+  const a = await encryptAtendimentoFields(atendimentoInput);
   await db.runAsync(
     `INSERT INTO atendimentos_queue
       (local_id, prontuario_id, exercicio_id, evento_id, queixa, conduta, pa, fc, spo2, temp, obs, extended_json, created_at, synced)
@@ -439,12 +546,14 @@ export async function enqueueAtendimento(db: SQLite.SQLiteDatabase, a: QueuedAte
 }
 
 export async function getPendingAtendimentos(db: SQLite.SQLiteDatabase): Promise<QueuedAtendimento[]> {
-  return db.getAllAsync<QueuedAtendimento>(
+  const rows = await db.getAllAsync<QueuedAtendimento>(
     'SELECT * FROM atendimentos_queue WHERE synced = 0 ORDER BY created_at ASC',
   );
+  return Promise.all(rows.map(decryptAtendimentoFields));
 }
 
 export async function enqueueProntuarioSync(db: SQLite.SQLiteDatabase, item: QueuedProntuario): Promise<void> {
+  const payloadJson = await encryptLocalField(item.payload_json);
   await db.runAsync(
     `INSERT OR REPLACE INTO prontuarios_queue
       (local_id, prontuario_local_id, remote_id, usuario_id, payload_json, created_at, updated_at, synced)
@@ -454,7 +563,7 @@ export async function enqueueProntuarioSync(db: SQLite.SQLiteDatabase, item: Que
       item.prontuario_local_id,
       item.remote_id,
       item.usuario_id,
-      item.payload_json,
+      payloadJson,
       item.created_at,
       item.updated_at,
     ],
@@ -462,9 +571,13 @@ export async function enqueueProntuarioSync(db: SQLite.SQLiteDatabase, item: Que
 }
 
 export async function getPendingProntuarios(db: SQLite.SQLiteDatabase): Promise<QueuedProntuario[]> {
-  return db.getAllAsync<QueuedProntuario>(
+  const rows = await db.getAllAsync<QueuedProntuario>(
     'SELECT * FROM prontuarios_queue WHERE synced = 0 ORDER BY updated_at ASC',
   );
+  return Promise.all(rows.map(async (row) => ({
+    ...row,
+    payload_json: (await decryptLocalField(row.payload_json)) ?? row.payload_json,
+  })));
 }
 
 export async function markProntuarioSynced(
@@ -526,7 +639,8 @@ export type LocalAtendimento = {
   created_at: string | null;
 };
 
-export async function upsertAtendimentoHistory(db: SQLite.SQLiteDatabase, a: LocalAtendimento): Promise<void> {
+export async function upsertAtendimentoHistory(db: SQLite.SQLiteDatabase, atendimentoInput: LocalAtendimento): Promise<void> {
+  const a = await encryptAtendimentoFields(atendimentoInput);
   await db.runAsync(
     `INSERT OR REPLACE INTO atendimentos_history
       (id, prontuario_id, exercicio_id, exercicio_nome, evento_id, evento_nome,
@@ -541,8 +655,9 @@ export async function upsertAtendimentoHistory(db: SQLite.SQLiteDatabase, a: Loc
 }
 
 export async function getAtendimentosForProntuario(db: SQLite.SQLiteDatabase, prontuarioId: number): Promise<LocalAtendimento[]> {
-  return db.getAllAsync<LocalAtendimento>(
+  const rows = await db.getAllAsync<LocalAtendimento>(
     'SELECT * FROM atendimentos_history WHERE prontuario_id = ? ORDER BY created_at DESC',
     [prontuarioId],
   );
+  return Promise.all(rows.map(decryptAtendimentoFields));
 }

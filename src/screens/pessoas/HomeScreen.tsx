@@ -26,7 +26,7 @@ import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { maskCpf } from '@/utils/maskCpf';
 import { requiresCpfForProfile } from '@/utils/profileRequirements';
-import { AuthUser } from '@/store/auth.store';
+import { getPendingCompletionItems } from '@/utils/homeCompletion';
 import { useNetworkStore } from '@/store/network.store';
 
 const ROLE_KEYS: Record<string, string> = {
@@ -45,15 +45,6 @@ const ROLE_KEYS: Record<string, string> = {
 
 const ROLE_PRIORITY = ['admin', 'admin_coordenador', 'gestor_pedidos', 'admin_fire', 'hakuna', 'hakuna_atestado', 'hakuna_certificado', 'portaria', 'fire', 'legendario', 'civil'] as const;
 
-type CompletionCard = {
-  key: string;
-  titleKey: string;
-  tone: 'complete' | 'pending';
-  summaryKey: string;
-  summaryOptions?: Record<string, unknown>;
-  buttonLabelKey?: string;
-};
-
 function resolveDisplayRoleKey(roles: string[] | undefined, fallback: string): string {
   const allRoles = roles?.length ? roles : [fallback];
 
@@ -64,10 +55,6 @@ function resolveDisplayRoleKey(roles: string[] | undefined, fallback: string): s
   }
 
   return ROLE_KEYS[fallback] ?? fallback;
-}
-
-function filled(value: string | undefined | null): boolean {
-  return !!String(value ?? '').trim();
 }
 
 function initials(nome: string): string {
@@ -85,83 +72,6 @@ function resolvePhotoUrl(path: string | undefined): string | null {
   const apiUrl = API_URL;
   const baseUrl = apiUrl.replace(/\/api\/v1\/?$/, '');
   return `${baseUrl}/${raw.replace(/^\/+/, '')}`;
-}
-
-function buildCompletionCards(participant: AuthUser | null): CompletionCard[] {
-  if (!participant) {
-    return [];
-  }
-
-  const isLegendario = (participant.tipo_pessoa ?? participant.role) === 'legendario';
-  const shouldRequireCpf = requiresCpfForProfile({
-    tipoPessoa: participant.tipo_pessoa,
-    role: participant.role,
-    documentoTipo: participant.documento_tipo,
-    pais: participant.end_pais,
-  });
-  const isForeign = (() => {
-    const pais = (participant.end_pais ?? '').trim().toLowerCase();
-    return pais !== '' && !['brasil', 'br', 'brazil'].includes(pais);
-  })();
-  const accountOk = filled(participant.nome)
-    && filled(participant.email)
-    && filled(participant.telefone)
-    && (!isLegendario || ((shouldRequireCpf ? filled(participant.cpf) : filled(participant.documento_numero)) && filled(participant.numero_legendario)));
-  const addressOk = isForeign
-    ? filled(participant.end_cidade)
-    : [
-        participant.end_cep,
-        participant.end_rua,
-        participant.end_numero,
-        participant.end_bairro,
-        participant.end_cidade,
-        participant.end_estado,
-      ].every(filled);
-  const healthOk = [
-    participant.contato_emerg_nome,
-    participant.contato_emerg_tel,
-    participant.contato_emerg_parentesco,
-    participant.peso,
-    participant.altura,
-  ].every(filled);
-  const documentos = (participant.documentos_fire ?? []).filter(
-    (documento) => documento.tipo !== 'certidao_antecedentes',
-  );
-  const documentsRequired = isLegendario && documentos.length > 0;
-  const pendingDocuments = documentos.filter((documento) => documento.requer_envio);
-  const documentsOk = !documentsRequired || pendingDocuments.length === 0;
-
-  return [
-    {
-      key: 'account',
-      titleKey: 'home.card_basic',
-      tone: accountOk ? 'complete' : 'pending',
-      summaryKey: accountOk ? 'home.basic_ok' : isLegendario ? (shouldRequireCpf ? 'home.basic_pending_legendario' : 'home.basic_pending_legendario_foreign') : 'home.basic_pending',
-      buttonLabelKey: accountOk ? undefined : 'home.basic_btn',
-    },
-    {
-      key: 'address',
-      titleKey: 'home.card_address',
-      tone: addressOk ? 'complete' : 'pending',
-      summaryKey: addressOk ? 'home.address_ok' : (isForeign ? 'home.address_pending_foreign' : 'home.address_pending'),
-      buttonLabelKey: addressOk ? undefined : 'home.address_btn',
-    },
-    {
-      key: 'health',
-      titleKey: 'home.card_health',
-      tone: healthOk ? 'complete' : 'pending',
-      summaryKey: healthOk ? 'home.health_ok' : 'home.health_pending',
-      buttonLabelKey: healthOk ? undefined : 'home.health_btn',
-    },
-    {
-      key: 'documents',
-      titleKey: 'home.card_documents',
-      tone: documentsOk ? 'complete' : 'pending',
-      summaryKey: !documentsRequired ? 'home.docs_not_required' : documentsOk ? 'home.docs_ok' : 'home.docs_pending',
-      summaryOptions: !documentsRequired || documentsOk ? undefined : { count: pendingDocuments.length },
-      buttonLabelKey: documentsOk ? undefined : 'home.docs_btn',
-    },
-  ];
 }
 
 export function HomeScreen() {
@@ -189,9 +99,9 @@ export function HomeScreen() {
   });
   const displayRole = t(resolveDisplayRoleKey(participant?.roles, participant?.role ?? 'civil'));
   const photoUrl = resolvePhotoUrl(participant?.foto);
-  const completion = buildCompletionCards(participant ?? null);
-  const completedCount = completion.filter((item) => item.tone === 'complete').length;
-  const completionPercent = completion.length > 0 ? Math.round((completedCount / completion.length) * 100) : 0;
+  const pendingCompletion = getPendingCompletionItems(participant ?? null);
+  const primaryPendingItem = pendingCompletion[0];
+  const remainingPendingItems = pendingCompletion.slice(1);
   const headerOffset = useFloatingOperationalHeaderOffset(spacing.md);
   const scrollRefresh = useScrollEndRefresh({
     enabled: !isOffline,
@@ -295,63 +205,46 @@ export function HomeScreen() {
           </View>
         </Card>
 
-        <Card style={styles.completionCard}>
-          <View style={styles.completionHeader}>
+        {!!primaryPendingItem && (
+          <Card style={styles.completionCard}>
             <View>
               <Text style={styles.sectionEyebrow}>{t('home.registration_section')}</Text>
-              <Text style={styles.completionTitle}>{t('home.completion_title')}</Text>
+              <Text style={styles.completionTitle}>{t('home.completion_pending_title')}</Text>
+              <Text style={styles.completionIntro}>{t('home.completion_pending_body')}</Text>
             </View>
-            <View style={styles.completionBadge}>
-              <Text style={styles.completionBadgeText}>{completionPercent}%</Text>
+
+            <View style={styles.nextStepBox}>
+              <Text style={styles.nextStepLabel}>{t('home.next_step_label')}</Text>
+              <Text style={styles.nextStepTitle}>{t(primaryPendingItem.titleKey)}</Text>
+              <Text style={styles.nextStepText}>
+                {t(primaryPendingItem.summaryKey, primaryPendingItem.summaryOptions)}
+              </Text>
+              <Button
+                label={t('home.open_registration')}
+                variant="secondary"
+                size="sm"
+                fullWidth
+                style={styles.completionButton}
+                onPress={() => navigation.navigate('Cadastro')}
+              />
             </View>
-          </View>
 
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${completionPercent}%` }]} />
-          </View>
-
-          <Text style={styles.completionSummary}>
-            {t('home.blocks_completed', { completed: completedCount, total: completion.length })}
-          </Text>
-
-          <View style={styles.completionGrid}>
-            {completion.map((item) => (
-              <Card key={item.key} style={styles.completionItem}>
-                <View style={styles.completionItemHeader}>
-                  <Text style={styles.completionItemTitle}>{t(item.titleKey)}</Text>
-                  <View
-                    style={[
-                      styles.completionPill,
-                      item.tone === 'complete' ? styles.completionPillComplete : styles.completionPillPending,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.completionPillText,
-                        item.tone === 'complete' ? styles.completionPillTextComplete : styles.completionPillTextPending,
-                      ]}
-                    >
-                      {item.tone === 'complete' ? t('home.card_complete') : t('home.card_pending')}
-                    </Text>
+            {remainingPendingItems.length > 0 && (
+              <View style={styles.remainingBox}>
+                <Text style={styles.remainingTitle}>{t('home.remaining_title')}</Text>
+                {remainingPendingItems.map((item) => (
+                  <View key={item.key} style={styles.remainingRow}>
+                    <View style={styles.remainingDot} />
+                    <View style={styles.remainingTextBlock}>
+                      <Text style={styles.remainingItemTitle}>{t(item.titleKey)}</Text>
+                      <Text style={styles.remainingItemText}>{t(item.summaryKey, item.summaryOptions)}</Text>
+                    </View>
                   </View>
-                </View>
-
-                <Text style={styles.completionItemText}>{t(item.summaryKey, item.summaryOptions)}</Text>
-
-                {!!item.buttonLabelKey && (
-                  <Button
-                    label={t(item.buttonLabelKey)}
-                    variant="secondary"
-                    size="sm"
-                    fullWidth
-                    style={styles.completionButton}
-                    onPress={() => navigation.navigate('Cadastro')}
-                  />
-                )}
-              </Card>
-            ))}
-          </View>
-        </Card>
+                ))}
+              </View>
+            )}
+          </Card>
+        )}
 
         {eventoAtivo && !estadoLoading && (
           <View style={styles.statusRow}>
@@ -490,91 +383,75 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   completionCard: { gap: spacing.md },
-  completionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   completionTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: colors.text.primary,
     marginTop: 2,
   },
-  completionBadge: {
-    minWidth: 64,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: 999,
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.35)',
-    alignItems: 'center',
-  },
-  completionBadgeText: {
-    color: colors.brand.accent,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  progressTrack: {
-    height: 10,
-    borderRadius: 999,
-    backgroundColor: colors.background.elevated,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: colors.brand.primary,
-  },
-  completionSummary: {
+  completionIntro: {
     fontSize: 13,
     color: colors.text.secondary,
     lineHeight: 18,
+    marginTop: spacing.xs,
   },
-  completionGrid: { gap: spacing.sm },
-  completionItem: {
-    gap: spacing.sm,
+  nextStepBox: {
     backgroundColor: colors.background.elevated,
-  },
-  completionItemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(245,166,35,0.35)',
+    borderRadius: 8,
+    padding: spacing.md,
     gap: spacing.sm,
   },
-  completionItemTitle: {
+  nextStepLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.brand.accent,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  nextStepTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.text.primary,
-    flex: 1,
   },
-  completionPill: {
-    borderRadius: 999,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  completionPillComplete: {
-    backgroundColor: 'rgba(0,200,81,0.12)',
-  },
-  completionPillPending: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-  },
-  completionPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  completionPillTextComplete: {
-    color: colors.status.active,
-  },
-  completionPillTextPending: {
-    color: colors.brand.accent,
-  },
-  completionItemText: {
+  nextStepText: {
     fontSize: 13,
     lineHeight: 18,
+    color: colors.text.secondary,
+  },
+  remainingBox: {
+    gap: spacing.sm,
+  },
+  remainingTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  remainingRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+  },
+  remainingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.brand.accent,
+    marginTop: 7,
+  },
+  remainingTextBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  remainingItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  remainingItemText: {
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.text.secondary,
   },
   completionButton: {

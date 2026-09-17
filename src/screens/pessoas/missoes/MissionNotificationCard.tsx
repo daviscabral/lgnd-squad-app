@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, Pressable, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { MissionNotification } from '@/services/me.service';
 import { Card } from '@/components/ui/Card';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { colors } from '@/theme/colors';
 import { missoesStyles as styles } from './missoes.styles';
 import { formatMissionMessageDateTime } from './missoes.utils';
@@ -69,30 +70,19 @@ export function MissionNotificationCard({
         </TouchableOpacity>
       </View>
 
-      <Modal visible={detailVisible} transparent animationType="slide" onRequestClose={() => setDetailVisible(false)}>
-        <Pressable style={styles.dtpOverlay} onPress={() => setDetailVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{notification.titulo}</Text>
-              <TouchableOpacity onPress={() => setDetailVisible(false)} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            {(!!notification.usuario_nome || !!notification.equipe_nome) && (
-              <Text style={styles.notifMeta}>
-                {notification.usuario_nome
-                  ? t('missoes.notifications.to_user', { name: notification.usuario_nome })
-                  : t('missoes.notifications.to_team', { team: notification.equipe_nome })}
-              </Text>
-            )}
-            <Text style={styles.summaryBody}>{notification.mensagem}</Text>
-            {!!sentAtLabel && (
-              <Text style={styles.notifTimestamp}>{t('missoes.notifications.sent_at', { date: sentAtLabel })}</Text>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BottomSheet visible={detailVisible} onClose={() => setDetailVisible(false)} title={notification.titulo}>
+        {(!!notification.usuario_nome || !!notification.equipe_nome) && (
+          <Text style={styles.notifMeta}>
+            {notification.usuario_nome
+              ? t('missoes.notifications.to_user', { name: notification.usuario_nome })
+              : t('missoes.notifications.to_team', { team: notification.equipe_nome })}
+          </Text>
+        )}
+        <Text style={styles.summaryBody}>{notification.mensagem}</Text>
+        {!!sentAtLabel && (
+          <Text style={styles.notifTimestamp}>{t('missoes.notifications.sent_at', { date: sentAtLabel })}</Text>
+        )}
+      </BottomSheet>
     </Card>
   );
 }

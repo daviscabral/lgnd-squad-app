@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { WebView } from 'react-native-webview';
 import MapView, { Circle, Marker, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 
 import { colors } from '@/theme/colors';
@@ -32,6 +33,9 @@ function clampDelta(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+// iOS renders Apple Maps natively (no API key/billing required); Android would
+// need a paid Google Maps SDK key, so it renders Leaflet + OpenStreetMap tiles
+// in a WebView instead. See buildLeafletHtml below.
 function buildRegion(markers: LeafletMarker[], circles: LeafletCircle[]): Region {
   const points = [
     ...markers.map((marker) => ({ lat: marker.lat, lng: marker.lng })),
@@ -76,8 +80,116 @@ function buildRegion(markers: LeafletMarker[], circles: LeafletCircle[]): Region
   };
 }
 
-export function LeafletMapView({ markers = [], circles = [], height = 240, interactive = true, emptyLabel }: LeafletMapViewProps) {
-  const { t } = useTranslation();
+function escapeForScriptTag(json: string): string {
+  const retval = json.replace(/</g, '\\u003c');
+
+  return retval;
+}
+
+function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], interactive: boolean): string {
+  const payload = escapeForScriptTag(JSON.stringify({ markers, circles, interactive }));
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map { height: 100%; margin: 0; padding: 0; background: #dfe8f1; }
+    .lgnd-pin {
+      width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+      border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .lgnd-pin.pulse { animation: lgnd-pulse 1.6s infinite; }
+    @keyframes lgnd-pulse {
+      0% { box-shadow: 0 0 0 0 rgba(74,144,217,0.6); }
+      70% { box-shadow: 0 0 0 12px rgba(74,144,217,0); }
+      100% { box-shadow: 0 0 0 0 rgba(74,144,217,0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script id="lgnd-data" type="application/json">${payload}</script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    var data = JSON.parse(document.getElementById('lgnd-data').textContent);
+    var map = L.map('map', {
+      zoomControl: data.interactive,
+      dragging: data.interactive,
+      scrollWheelZoom: data.interactive,
+      doubleClickZoom: data.interactive,
+      touchZoom: data.interactive,
+      boxZoom: false,
+      keyboard: false,
+      // sem view inicial o tile layer nao consegue calcular a posicao dos
+      // tiles (layerPointToLatLng falha); setView/fitBounds abaixo reajusta.
+      center: [-15.8, -47.9],
+      zoom: 4,
+    });
+
+    // tile.openstreetmap.org proibe uso embarcado em apps distribuidos (bloqueia
+    // trafego de app); CARTO serve os mesmos dados OSM em basemaps gratuitos que
+    // permitem esse uso sem API key.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    }).addTo(map);
+
+    var layers = [];
+
+    data.circles.forEach(function (circle) {
+      var color = circle.color || '#E63B2E';
+      var layer = L.circle([circle.lat, circle.lng], {
+        radius: circle.radiusM,
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.12,
+        weight: 2,
+      }).addTo(map);
+
+      layers.push(layer);
+    });
+
+    data.markers.forEach(function (marker) {
+      var color = marker.pulse ? '#4A90D9' : (marker.color || '#E63B2E');
+      var icon = L.divIcon({
+        className: '',
+        html: '<div class="lgnd-pin' + (marker.pulse ? ' pulse' : '') + '" style="background:' + color + '"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 22],
+      });
+      var layer = L.marker([marker.lat, marker.lng], { icon: icon }).addTo(map);
+
+      if (marker.label) {
+        layer.bindTooltip(marker.label, { direction: 'top', offset: [0, -20] });
+      }
+
+      layers.push(layer);
+    });
+
+    var hasLayers = layers.length > 0;
+
+    if (hasLayers) {
+      var group = L.featureGroup(layers);
+      map.fitBounds(group.getBounds().pad(0.35), { maxZoom: 16 });
+    } else {
+      map.setView([-15.8, -47.9], 4);
+    }
+  </script>
+</body>
+</html>`;
+}
+
+interface PlatformMapViewProps {
+  markers: LeafletMarker[];
+  circles: LeafletCircle[];
+  interactive: boolean;
+}
+
+function IosMapView({ markers, circles, interactive }: PlatformMapViewProps) {
   const initialRegion = useMemo(() => buildRegion(markers, circles), [markers, circles]);
   const mapKey = useMemo(
     () => JSON.stringify({
@@ -88,44 +200,77 @@ export function LeafletMapView({ markers = [], circles = [], height = 240, inter
   );
 
   return (
+    <MapView
+      key={mapKey}
+      provider={PROVIDER_DEFAULT}
+      style={StyleSheet.absoluteFill}
+      initialRegion={initialRegion}
+      loadingEnabled
+      toolbarEnabled={false}
+      scrollEnabled={interactive}
+      zoomEnabled={interactive}
+      rotateEnabled={false}
+      pitchEnabled={false}
+      moveOnMarkerPress={false}
+      showsCompass={false}
+      showsScale={false}
+    >
+      {circles.map((circle, index) => (
+        <Circle
+          key={`circle-${index}-${circle.lat}-${circle.lng}-${circle.radiusM}`}
+          center={{ latitude: circle.lat, longitude: circle.lng }}
+          radius={circle.radiusM}
+          strokeColor={circle.color ?? '#E63B2E'}
+          fillColor="rgba(230,59,46,0.12)"
+          strokeWidth={2}
+        />
+      ))}
+
+      {markers.map((marker, index) => (
+        <Marker
+          key={`marker-${index}-${marker.lat}-${marker.lng}-${marker.label ?? ''}`}
+          coordinate={{ latitude: marker.lat, longitude: marker.lng }}
+          title={marker.label}
+          pinColor={marker.pulse ? '#4A90D9' : (marker.color ?? '#E63B2E')}
+        />
+      ))}
+    </MapView>
+  );
+}
+
+function AndroidMapView({ markers, circles, interactive }: PlatformMapViewProps) {
+  const html = useMemo(
+    () => buildLeafletHtml(markers, circles, interactive),
+    [markers, circles, interactive],
+  );
+
+  return (
+    <WebView
+      style={StyleSheet.absoluteFill}
+      source={{ html }}
+      javaScriptEnabled
+      domStorageEnabled
+      scrollEnabled={false}
+      overScrollMode="never"
+      startInLoadingState
+      userAgent="LGNDSquadApp/1.0 (+https://squad.borri.com.br)"
+    />
+  );
+}
+
+export function LeafletMapView({ markers = [], circles = [], height = 240, interactive = true, emptyLabel }: LeafletMapViewProps) {
+  const { t } = useTranslation();
+  const isEmpty = markers.length === 0 && circles.length === 0;
+
+  return (
     <View style={[styles.container, { height }]}>
-      <MapView
-        key={mapKey}
-        provider={PROVIDER_DEFAULT}
-        style={StyleSheet.absoluteFill}
-        initialRegion={initialRegion}
-        loadingEnabled
-        toolbarEnabled={false}
-        scrollEnabled={interactive}
-        zoomEnabled={interactive}
-        rotateEnabled={false}
-        pitchEnabled={false}
-        moveOnMarkerPress={false}
-        showsCompass={false}
-        showsScale={false}
-      >
-        {circles.map((circle, index) => (
-          <Circle
-            key={`circle-${index}-${circle.lat}-${circle.lng}-${circle.radiusM}`}
-            center={{ latitude: circle.lat, longitude: circle.lng }}
-            radius={circle.radiusM}
-            strokeColor={circle.color ?? '#E63B2E'}
-            fillColor="rgba(230,59,46,0.12)"
-            strokeWidth={2}
-          />
-        ))}
+      {Platform.OS === 'ios' ? (
+        <IosMapView markers={markers} circles={circles} interactive={interactive} />
+      ) : (
+        <AndroidMapView markers={markers} circles={circles} interactive={interactive} />
+      )}
 
-        {markers.map((marker, index) => (
-          <Marker
-            key={`marker-${index}-${marker.lat}-${marker.lng}-${marker.label ?? ''}`}
-            coordinate={{ latitude: marker.lat, longitude: marker.lng }}
-            title={marker.label}
-            pinColor={marker.pulse ? '#4A90D9' : (marker.color ?? '#E63B2E')}
-          />
-        ))}
-      </MapView>
-
-      {markers.length === 0 && circles.length === 0 && (
+      {isEmpty && (
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>{emptyLabel ?? t('fire.map_unavailable')}</Text>
         </View>

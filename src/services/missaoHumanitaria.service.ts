@@ -183,7 +183,7 @@ export const missaoHumanitariaService = {
     const result = await postMultipart<{ ok: boolean; data: { documentos: CandidaturaDocument[] } }>(
       '/me/missao-humanitaria/documentos',
       formData,
-      { timeoutMs: 60_000 },
+      { timeoutMs: 60_000, retryOnConnectivityFailure: true }, // MissaoHumanitariaApiController::uploadDocumento upserts by (usuario, tipo, evento, candidatura) -- safe to retry
     );
     return result.data;
   },

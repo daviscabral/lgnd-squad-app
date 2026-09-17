@@ -64,6 +64,7 @@ function resolveCheckinErrorPresentation(err: any, t: TFunc): CheckinErrorPresen
     CHECKIN_FIRE_FUNCAO_REQUIRED: ['checkin.error.fire_funcao_required_title', 'checkin.error.fire_funcao_required'],
     CHECKIN_FIRE_ASSIGNMENT_REQUIRED: ['checkin.error.fire_assignment_required_title', 'checkin.error.fire_assignment_required'],
     CHECKIN_FIRE_FORA_DA_JANELA: ['checkin.error.fire_fora_da_janela_title', 'checkin.error.fire_fora_da_janela'],
+    CHECKIN_FIRE_DOCUMENTS_MISSING: ['checkin.error.fire_documents_missing_title', 'checkin.error.fire_documents_missing'],
     CHECKIN_NO_APPLICATION: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_no_application'],
     CHECKIN_APPLICATION_NOT_APPROVED: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_not_approved'],
     CHECKIN_DOCUMENTS_MISSING: ['prontidao.checkin.blocked_title', 'prontidao.checkin.blocked_documents'],

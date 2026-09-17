@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, Pressable, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -10,6 +10,7 @@ import type { MissoesStackParamList } from '@/navigation/MissoesNavigator';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { colors } from '@/theme/colors';
 import { missoesStyles as styles } from './missoes.styles';
 import { MissaoCard } from './MissaoCard';
@@ -271,44 +272,32 @@ export function TasksPanel({
         </ScrollView>
       )}
 
-      <Modal
+      <BottomSheet
         visible={!!desistirTarget}
-        transparent
-        animationType="slide"
-        onRequestClose={closeDesistirModal}
+        onClose={closeDesistirModal}
+        title={t('missoes.tasks.desistir_modal_title')}
       >
-        <Pressable style={styles.dtpOverlay} onPress={closeDesistirModal}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.dtpHandle} />
-            <View style={styles.dtpHeader}>
-              <Text style={styles.dtpTitle}>{t('missoes.tasks.desistir_modal_title')}</Text>
-              <TouchableOpacity onPress={closeDesistirModal} style={styles.dtpClose}>
-                <MaterialCommunityIcons name="close" size={20} color={colors.text.secondary} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.summaryBody}>{t('missoes.tasks.desistir_modal_body')}</Text>
-            <Input
-              placeholder={t('missoes.tasks.desistir_modal_placeholder')}
-              value={desistirMotivo}
-              onChangeText={(value) => {
-                setDesistirMotivo(value);
-                if (value.trim()) setDesistirValidationError(false);
-              }}
-              multiline
-              numberOfLines={4}
-              containerStyle={styles.noteInput}
-              error={desistirValidationError ? t('missoes.tasks.desistir_motivo_required') : undefined}
-            />
-            <Button
-              label={t('missoes.tasks.desistir_modal_confirm_cta')}
-              variant="secondary"
-              onPress={confirmDesistir}
-              disabled={isOffline}
-              fullWidth
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+        <Text style={styles.summaryBody}>{t('missoes.tasks.desistir_modal_body')}</Text>
+        <Input
+          placeholder={t('missoes.tasks.desistir_modal_placeholder')}
+          value={desistirMotivo}
+          onChangeText={(value) => {
+            setDesistirMotivo(value);
+            if (value.trim()) setDesistirValidationError(false);
+          }}
+          multiline
+          numberOfLines={4}
+          containerStyle={styles.noteInput}
+          error={desistirValidationError ? t('missoes.tasks.desistir_motivo_required') : undefined}
+        />
+        <Button
+          label={t('missoes.tasks.desistir_modal_confirm_cta')}
+          variant="secondary"
+          onPress={confirmDesistir}
+          disabled={isOffline}
+          fullWidth
+        />
+      </BottomSheet>
     </>
   );
 }

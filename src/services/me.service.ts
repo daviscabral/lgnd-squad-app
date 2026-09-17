@@ -173,12 +173,30 @@ export interface SaveProfilePayload {
   timezone?: string;
 }
 
+export type SelfServiceDocumentType =
+  | 'atestado_medico'
+  | 'certificado_curso_teorico_fire'
+  | 'certidao_antecedentes'
+  | 'documento_identificacao'
+  | 'carteira_vacinacao';
+
 export interface UploadDocumentoPayload {
-  tipo: 'atestado_medico' | 'certificado_curso_teorico_fire' | 'certidao_antecedentes';
+  tipo: SelfServiceDocumentType;
   evento_id?: number;
   uri: string;
   name: string;
   mimeType?: string;
+}
+
+export interface MeuDocumento {
+  tipo: SelfServiceDocumentType;
+  status: 'pendente' | 'valido' | 'invalido';
+  arquivo_path: string;
+  validade_ate: string | null;
+  observacoes: string;
+  validado_em: string | null;
+  expirado: boolean;
+  enviado: boolean;
 }
 
 export interface MissionJoinPayload {
@@ -282,6 +300,7 @@ export const meService = {
     const data = await postMultipart<{ ok: boolean; data: AuthUser }>(
       '/me/foto',
       formData,
+      { retryOnConnectivityFailure: true }, // MeApiController::uploadFoto overwrites usuarios.foto -- safe to retry
     );
     return data.data;
   },
@@ -303,9 +322,14 @@ export const meService = {
     const data = await postMultipart<{ ok: boolean; data: { user: AuthUser } }>(
       '/me/documentos/upload',
       formData,
-      { timeoutMs: 60_000 },
+      { timeoutMs: 60_000, retryOnConnectivityFailure: true }, // MeApiController::uploadDocumento upserts by (usuario, tipo, evento) -- safe to retry
     );
     return data.data.user;
+  },
+
+  async documentos(): Promise<MeuDocumento[]> {
+    const { data } = await api.get<{ ok: boolean; data: { documentos: MeuDocumento[] } }>('/me/documentos');
+    return data.data.documentos;
   },
 
   async qrcode(): Promise<QrCodeResponse> {
@@ -401,7 +425,7 @@ export const meService = {
     const data = await postMultipart<{ ok: boolean; data: { fotos: MissaoFoto[] } }>(
       '/me/missoes/fotos/upload',
       formData,
-      { timeoutMs: 120_000 },
+      { timeoutMs: 120_000 }, // no retry: MeApiController::uploadMissaoFotos purely appends rows, a retry after a lost response would duplicate photos
     );
     return data.data.fotos;
   },

@@ -172,20 +172,12 @@ export function LoginScreen() {
 
           <View style={styles.registerBlock}>
             <Text style={styles.registerTitle}>{t('login.first_access')}</Text>
-            <View style={styles.registerActions}>
-              <Button
-                label={t('login.legendary_civil')}
-                variant="secondary"
-                onPress={() => navigation.navigate('RegisterLegendario', { tipoCivil: 'legendario' })}
-                fullWidth
-              />
-              <Button
-                label={t('login.non_legendary_civil')}
-                variant="ghost"
-                onPress={() => navigation.navigate('RegisterNaoLegendario', { tipoCivil: 'nao_legendario' })}
-                fullWidth
-              />
-            </View>
+            <Button
+              label={t('login.register_cta')}
+              variant="secondary"
+              onPress={() => navigation.navigate('RegisterCivil')}
+              fullWidth
+            />
           </View>
 
           {hasMissoesAtivas && (
@@ -221,7 +213,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   registerTitle: { color: colors.text.secondary, fontSize: 13, textTransform: 'uppercase', letterSpacing: 1 },
-  registerActions: { gap: spacing.sm },
   prontidaoCta: {
     marginTop: spacing.lg,
     padding: spacing.md,
