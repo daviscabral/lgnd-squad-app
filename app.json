@@ -13,7 +13,7 @@
       "backgroundColor": "#0D0D1A"
     },
     "ios": {
-      "buildNumber": "47",
+      "buildNumber": "48",
       "supportsTablet": true,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
@@ -21,7 +21,7 @@
       },
       "infoPlist": {
         "NSCameraUsageDescription": "A câmera é usada para escanear QR codes de civis na portaria.",
-        "NSLocationWhenInUseUsageDescription": "A localização é usada para registrar o ponto de checkin do voluntário e sua localização durante a missão.",
+        "NSLocationWhenInUseUsageDescription": "A localização é usada para registrar o ponto de checkin do voluntário.",
         "NSAppTransportSecurity": {
           "NSExceptionDomains": {
             "localhost": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "versionCode": 52,
+      "versionCode": 53,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0D1A"
