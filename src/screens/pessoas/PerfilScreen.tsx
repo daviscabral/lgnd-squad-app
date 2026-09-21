@@ -191,6 +191,8 @@ export function PerfilScreen() {
   const [form, setForm] = useState<EditableProfile | null>(null);
   const [senha, setSenha] = useState('');
   const [senhaConfirmacao, setSenhaConfirmacao] = useState('');
+  const [aceiteTermo, setAceiteTermo] = useState(false);
+  const [aceiteLgpd, setAceiteLgpd] = useState(false);
   const [cepLoading, setCepLoading] = useState(false);
   const [uploadingFoto, setUploadingFoto] = useState(false);
   const scrollRefresh = useScrollEndRefresh({
@@ -428,6 +430,10 @@ export function PerfilScreen() {
       Alert.alert(t('profile.password_invalid'), t('profile.passwords_mismatch'));
       return;
     }
+    if (participant.requires_aceite_confirmation && (!aceiteTermo || !aceiteLgpd)) {
+      Alert.alert(t('profile.error_save'), t('profile.aceite_required'));
+      return;
+    }
     if (
       isLegendario
       && form.numero_legendario.trim() !== ''
@@ -454,12 +460,17 @@ export function PerfilScreen() {
           number: normalizedForm.contato_emerg_tel,
         }),
       };
-      const payload = senha !== '' ? { ...payloadBase, senha, senha_confirmacao: senhaConfirmacao } : payloadBase;
+      const payloadWithSenha = senha !== '' ? { ...payloadBase, senha, senha_confirmacao: senhaConfirmacao } : payloadBase;
+      const payload = participant.requires_aceite_confirmation
+        ? { ...payloadWithSenha, aceite_termo: aceiteTermo, aceite_lgpd: aceiteLgpd }
+        : payloadWithSenha;
       const updated = await meService.saveProfile(payload);
       if (form.idioma) changeLocale(form.idioma);
       await syncUser(updated);
       setSenha('');
       setSenhaConfirmacao('');
+      setAceiteTermo(false);
+      setAceiteLgpd(false);
       Alert.alert(t('profile.saved_title'), t('profile.saved_message'));
     } catch (error: any) {
       Alert.alert(t('profile.error_save'), error?.response?.data?.error?.message ?? t('profile.error_save_generic'));
@@ -750,6 +761,28 @@ export function PerfilScreen() {
         )}
       </Card>
 
+      {participant.requires_aceite_confirmation && (
+        <Card style={styles.infoCard}>
+          <Text style={styles.sectionLabel}>{t('profile.section_terms')}</Text>
+          <Text style={styles.helperText}>{t('profile.aceite_intro')}</Text>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => setAceiteTermo((v) => !v)} style={styles.checkboxRow}>
+            <MaterialCommunityIcons
+              name={aceiteTermo ? 'check-circle' : 'circle-outline'}
+              size={22}
+              color={aceiteTermo ? colors.brand.primary : colors.text.muted}
+            />
+            <Text style={styles.checkboxText}>{t('register_civil.term_ack')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => setAceiteLgpd((v) => !v)} style={styles.checkboxRow}>
+            <MaterialCommunityIcons
+              name={aceiteLgpd ? 'check-circle' : 'circle-outline'}
+              size={22}
+              color={aceiteLgpd ? colors.brand.primary : colors.text.muted}
+            />
+            <Text style={styles.checkboxText}>{t('register_civil.lgpd_ack')}</Text>
+          </TouchableOpacity>
+        </Card>
+      )}
 
       <Button
         label={saving ? t('common.saving') : t('profile.save')}

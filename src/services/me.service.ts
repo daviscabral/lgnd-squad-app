@@ -171,6 +171,8 @@ export interface SaveProfilePayload {
   senha_confirmacao?: string;
   idioma?: string;
   timezone?: string;
+  aceite_termo?: boolean;
+  aceite_lgpd?: boolean;
 }
 
 export type SelfServiceDocumentType =

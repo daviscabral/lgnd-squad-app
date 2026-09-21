@@ -74,6 +74,7 @@ export interface AuthUser {
     expirado: boolean;
     requer_envio: boolean;
   }>;
+  requires_aceite_confirmation?: boolean;
 }
 
 export function hasRole(user: AuthUser | null, role: UserRole): boolean {

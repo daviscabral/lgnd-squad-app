@@ -20,6 +20,7 @@ import { NativeStackNavigationProp, NativeStackScreenProps } from '@react-naviga
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { AuthStackParamList } from '@/navigation/AuthNavigator';
 import { API_URL } from '@/config/api';
@@ -719,6 +720,31 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.brand.primary,
     lineHeight: 16,
+  },
+  acceptItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  checkboxChecked: {
+    backgroundColor: colors.brand.primary,
+  },
+  acceptText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 20,
   },
   errorCard: {
     backgroundColor: 'rgba(180,30,30,0.12)',
