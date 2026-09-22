@@ -373,6 +373,7 @@ const pt_BR = {
   'nav.shop': 'Loja',
   'nav.fire': 'FIRE',
   'fire.map_unavailable': 'Mapa indisponível para esta estação.',
+  'fire.map_load_error': 'Não foi possível carregar o mapa. Verifique sua conexão.',
   'fire.location.current_user': 'Minha posição',
   'fire.location.active_people': 'Pessoas com check-in ativo',
   'fire.location.updated_now': 'GPS em tempo real ativo enquanto o app está aberto.',

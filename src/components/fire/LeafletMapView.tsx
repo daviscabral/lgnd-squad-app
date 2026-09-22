@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { WebView } from 'react-native-webview';
+import { WebViewErrorEvent, WebViewHttpErrorEvent, WebViewRenderProcessGoneEvent } from 'react-native-webview/lib/WebViewTypes';
+import * as Sentry from '@sentry/react-native';
 import MapView, { Circle, Marker, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 
 import { colors } from '@/theme/colors';
@@ -114,6 +116,15 @@ function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], in
   <script id="lgnd-data" type="application/json">${payload}</script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    // Marker labels come from user-editable data (nome/equipe_nome, station names) and
+    // Leaflet's bindTooltip sets innerHTML for string content, so labels must be escaped
+    // before reaching the DOM or a crafted name executes as script inside this WebView.
+    function escapeHtml(value) {
+      var div = document.createElement('div');
+      div.textContent = value;
+      return div.innerHTML;
+    }
+
     var data = JSON.parse(document.getElementById('lgnd-data').textContent);
     var map = L.map('map', {
       zoomControl: data.interactive,
@@ -164,7 +175,7 @@ function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], in
       var layer = L.marker([marker.lat, marker.lng], { icon: icon }).addTo(map);
 
       if (marker.label) {
-        layer.bindTooltip(marker.label, { direction: 'top', offset: [0, -20] });
+        layer.bindTooltip(escapeHtml(marker.label), { direction: 'top', offset: [0, -20] });
       }
 
       layers.push(layer);
@@ -191,10 +202,14 @@ interface PlatformMapViewProps {
 
 function IosMapView({ markers, circles, interactive }: PlatformMapViewProps) {
   const initialRegion = useMemo(() => buildRegion(markers, circles), [markers, circles]);
+  // Key excludes lat/lng on purpose: live GPS heartbeats update coordinates every
+  // few seconds, and remounting Apple's native MapView that often is wasteful and
+  // causes a visible flicker/re-center. Only remount when the marker/circle SET
+  // changes (someone joins/leaves the view), not on every position update.
   const mapKey = useMemo(
     () => JSON.stringify({
-      markers: markers.map((marker) => [marker.lat, marker.lng, marker.label, marker.color, marker.pulse]),
-      circles: circles.map((circle) => [circle.lat, circle.lng, circle.radiusM, circle.color]),
+      markers: markers.map((marker) => [marker.label, marker.color, marker.pulse]),
+      circles: circles.map((circle) => [circle.radiusM, circle.color]),
     }),
     [markers, circles],
   );
@@ -239,10 +254,34 @@ function IosMapView({ markers, circles, interactive }: PlatformMapViewProps) {
 }
 
 function AndroidMapView({ markers, circles, interactive }: PlatformMapViewProps) {
+  const { t } = useTranslation();
+  const [hasError, setHasError] = useState(false);
   const html = useMemo(
     () => buildLeafletHtml(markers, circles, interactive),
     [markers, circles, interactive],
   );
+
+  const handleError = (event: WebViewErrorEvent | WebViewHttpErrorEvent): void => {
+    setHasError(true);
+    Sentry.captureException(new Error('LeafletMapView Android WebView failed to load'), {
+      extra: { nativeEvent: event.nativeEvent },
+    });
+  };
+
+  const handleRenderProcessGone = (event: WebViewRenderProcessGoneEvent): void => {
+    setHasError(true);
+    Sentry.captureException(new Error('LeafletMapView Android WebView render process gone'), {
+      extra: { nativeEvent: event.nativeEvent },
+    });
+  };
+
+  if (hasError) {
+    return (
+      <View style={styles.errorState}>
+        <Text style={styles.emptyText}>{t('fire.map_load_error')}</Text>
+      </View>
+    );
+  }
 
   return (
     <WebView
@@ -254,6 +293,9 @@ function AndroidMapView({ markers, circles, interactive }: PlatformMapViewProps)
       overScrollMode="never"
       startInLoadingState
       userAgent="LGNDSquadApp/1.0 (+https://squad.borri.com.br)"
+      onError={handleError}
+      onHttpError={handleError}
+      onRenderProcessGone={handleRenderProcessGone}
     />
   );
 }
@@ -290,6 +332,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(223,232,241,0.96)',
+    paddingHorizontal: 20,
+  },
+  errorState: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#dfe8f1',
     paddingHorizontal: 20,
   },
   emptyText: {
