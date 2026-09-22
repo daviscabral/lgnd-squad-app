@@ -32,5 +32,16 @@
         "EXPO_PUBLIC_API_URL": "https://squad.borri.com.br/api/v1"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "./lgnd-squad-app-dd7bb7469f13.json",
+        "track": "production"
+      },
+      "ios": {
+        "ascAppId": "6762421460"
+      }
+    }
   }
 }
