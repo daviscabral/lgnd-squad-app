@@ -3,7 +3,7 @@
     "name": "LGND Squad",
     "owner": "lgnd-squad",
     "slug": "lgnd-squad-app",
-    "version": "1.1.31",
+    "version": "1.1.32",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
       "backgroundColor": "#0D0D1A"
     },
     "ios": {
-      "buildNumber": "53",
+      "buildNumber": "54",
       "supportsTablet": true,
       "bundleIdentifier": "com.lgndsquad",
       "entitlements": {
@@ -33,7 +33,7 @@
       }
     },
     "android": {
-      "versionCode": 57,
+      "versionCode": 58,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0D1A"
@@ -50,6 +50,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withUISceneLifecycle",
       [
         "expo-build-properties",
         {
@@ -92,7 +93,10 @@
         }
       ],
       "expo-sqlite",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      "expo-localization",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
