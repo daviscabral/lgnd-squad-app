@@ -89,7 +89,8 @@ function escapeForScriptTag(json: string): string {
 }
 
 function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], interactive: boolean): string {
-  const payload = escapeForScriptTag(JSON.stringify({ markers, circles, interactive }));
+  const cartoApiKey = process.env.EXPO_PUBLIC_CARTO_API_KEY ?? '';
+  const payload = escapeForScriptTag(JSON.stringify({ markers, circles, interactive, cartoApiKey }));
 
   return `<!DOCTYPE html>
 <html>
@@ -141,9 +142,13 @@ function buildLeafletHtml(markers: LeafletMarker[], circles: LeafletCircle[], in
     });
 
     // tile.openstreetmap.org proibe uso embarcado em apps distribuidos (bloqueia
-    // trafego de app); CARTO serve os mesmos dados OSM em basemaps gratuitos que
-    // permitem esse uso sem API key.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // trafego de app); CARTO serve os mesmos dados OSM em basemaps, mas agora exige
+    // uma API key no parametro ?key= (senao os tiles saem com marca d'agua).
+    var tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    if (data.cartoApiKey) {
+      tileUrl += '?key=' + encodeURIComponent(data.cartoApiKey);
+    }
+    L.tileLayer(tileUrl, {
       subdomains: 'abcd',
       maxZoom: 20,
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
