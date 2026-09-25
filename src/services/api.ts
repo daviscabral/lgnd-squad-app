@@ -131,8 +131,11 @@ async function attemptMultipart<T>(
 
     if (!ok) {
       const p = parsed as any;
+      const fallbackMessage = status >= 500
+        ? `Erro interno do servidor (${status}) — provavelmente uma falha não tratada no backend, não um dado inválido enviado pelo app.`
+        : `Servidor recusou a requisição (${status}) sem detalhes.`;
       throw new ApiRequestError(
-        p?.error?.message ?? `Request failed with status ${status}`,
+        p?.error?.message ?? fallbackMessage,
         { status, data: parsed },
       );
     }

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import * as Sentry from '@sentry/react-native';
 
 import { fireService, FireExercicio, FireExercicioData, FireLiveResponse, FireLocationsResponse, FirePassage, FireScanResult, FireSquadMember, FireStation, FireUserLocation } from '@/services/fire.service';
 import { getNextStation } from '@/features/fire/getNextStation';
@@ -86,6 +87,25 @@ function numberOrNull(value: unknown): number | null {
   }
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+// err.response.data.error.message covers axios responses; err.message covers
+// ApiRequestError from postMultipart (timeouts, non-JSON responses, network
+// failures) — without this fallback those all collapse into the same
+// uninformative default message, hiding the real cause (e.g. "Request timed
+// out") from both the user and Sentry.
+function extractApiErrorMessage(err: unknown, fallback: string): string {
+  const axiosMessage = (err as any)?.response?.data?.error?.message;
+  if (typeof axiosMessage === 'string' && axiosMessage !== '') {
+    return axiosMessage;
+  }
+
+  const errorMessage = err instanceof Error ? err.message : null;
+  if (errorMessage) {
+    return errorMessage;
+  }
+
+  return fallback;
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -291,7 +311,8 @@ export function FireScreen() {
       setScreenMode({ mode: 'result', result });
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Erro ao registrar scan. Tente novamente.';
+      Sentry.captureException(err, { tags: { feature: 'fire_scan' } });
+      const msg = extractApiErrorMessage(err, 'Erro ao registrar scan. Tente novamente.');
       Alert.alert('Erro', msg, [
         { text: 'OK', onPress: () => setScreenMode({ mode: 'overview' }) },
       ]);
@@ -304,7 +325,8 @@ export function FireScreen() {
       queryClient.invalidateQueries({ queryKey: ['fire', 'exercicio'] });
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível atualizar o mensageiro.';
+      Sentry.captureException(err, { tags: { feature: 'fire_mensageiro' } });
+      const msg = extractApiErrorMessage(err, 'Não foi possível atualizar o mensageiro.');
       Alert.alert('Erro', msg);
     },
   });
@@ -325,7 +347,8 @@ export function FireScreen() {
       setScreenMode({ mode: 'result', result });
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.error?.message ?? 'Não foi possível enviar as fotos de comprovação.';
+      Sentry.captureException(err, { tags: { feature: 'fire_prova' } });
+      const msg = extractApiErrorMessage(err, 'Não foi possível enviar as fotos de comprovação.');
       Alert.alert('Erro', msg);
     },
   });
