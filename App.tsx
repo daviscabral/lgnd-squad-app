@@ -4,6 +4,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Sentry from '@sentry/react-native';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { useActiveEvento } from '@/hooks/useActiveEvento';
+import { useDynamicAppIcon } from '@/hooks/useDynamicAppIcon';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { queryClient } from '@/lib/queryClient';
 import '@/i18n';
@@ -45,6 +47,8 @@ Sentry.init({
 
 function AppInner() {
   usePushNotifications();
+  useActiveEvento();
+  useDynamicAppIcon();
   return (
     <>
       <StatusBar style="light" />

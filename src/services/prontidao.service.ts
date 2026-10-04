@@ -1,5 +1,6 @@
 import { api, postMultipart } from './api';
 import { toBackendLangCode } from '@/utils/langCode';
+import { createFilePart } from '@/utils/multipartFile';
 
 export type DocumentoTipo = 'passaporte' | 'documento_identidade' | 'civp' | 'seguro_viagem' | 'atestado_medico_missao';
 
@@ -290,11 +291,11 @@ export const prontidaoService = {
 
     const ext = file.name.split('.').pop()?.toLowerCase();
     const fallbackMime = ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
-    formData.append('arquivo', {
+    formData.append('arquivo', createFilePart({
       uri: file.uri,
       name: file.name,
       type: file.mimeType ?? fallbackMime,
-    } as unknown as Blob);
+    }) as unknown as Blob);
 
     const result = await postMultipart<{ ok: boolean; data: { documentos: DocumentoCandidatura[] } }>(
       `/me/prontidao/documentos?evento_id=${eventoId}`,

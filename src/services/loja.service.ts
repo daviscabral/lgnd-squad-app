@@ -1,4 +1,5 @@
 import { api, postMultipart } from './api';
+import { createFilePart } from '@/utils/multipartFile';
 
 export interface LojaProduto {
   id: number;
@@ -101,11 +102,11 @@ export const lojaService = {
     params: { comprovanteUri: string; comprovanteNome: string; comprovanteMimeType: string },
   ): Promise<LojaPedido> {
     const form = new FormData();
-    form.append('comprovante', {
+    form.append('comprovante', createFilePart({
       uri: params.comprovanteUri,
       name: params.comprovanteNome,
       type: params.comprovanteMimeType,
-    } as any);
+    }) as any);
     const result = await postMultipart<{ ok: boolean; data: { pedido: LojaPedido } }>(
       `/loja/pedido/comprovante?id=${pedidoId}`,
       form,
@@ -225,11 +226,11 @@ export const lojaService = {
     form.append('preco', payload.preco ?? '');
 
     if (payload.fotoUri && payload.fotoNome && payload.fotoMimeType) {
-      form.append('foto', {
+      form.append('foto', createFilePart({
         uri: payload.fotoUri,
         name: payload.fotoNome,
         type: payload.fotoMimeType,
-      } as any);
+      }) as any);
     }
 
     return form;

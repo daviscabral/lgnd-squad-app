@@ -1,5 +1,6 @@
 import { api, postMultipart } from './api';
 import { AuthUser } from '@/store/auth.store';
+import { createFilePart } from '@/utils/multipartFile';
 
 export interface Alocacao {
   equipe_id: number | null;
@@ -293,11 +294,11 @@ export const meService = {
 
   async uploadFoto(uri: string, name: string, mimeType?: string): Promise<AuthUser> {
     const formData = new FormData();
-    formData.append('foto', {
+    formData.append('foto', createFilePart({
       uri,
       name,
       type: mimeType ?? 'image/jpeg',
-    } as any);
+    }) as any);
 
     const data = await postMultipart<{ ok: boolean; data: AuthUser }>(
       '/me/foto',
@@ -315,11 +316,11 @@ export const meService = {
     }
     const ext = payload.name.split('.').pop()?.toLowerCase();
     const fallbackMime = ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
-    formData.append('arquivo', {
+    formData.append('arquivo', createFilePart({
       uri: payload.uri,
       name: payload.name,
       type: payload.mimeType ?? fallbackMime,
-    } as any);
+    }) as any);
 
     const data = await postMultipart<{ ok: boolean; data: { user: AuthUser } }>(
       '/me/documentos/upload',
@@ -417,11 +418,11 @@ export const meService = {
     // montado quando o nome do campo termina em "[]" -- sem isso, o PHP
     // mantém apenas o último arquivo enviado, descartando os demais.
     files.forEach((file) => {
-      formData.append('fotos[]', {
+      formData.append('fotos[]', createFilePart({
         uri: file.uri,
         name: file.name,
         type: file.mimeType ?? 'image/jpeg',
-      } as any);
+      }) as any);
     });
 
     const data = await postMultipart<{ ok: boolean; data: { fotos: MissaoFoto[] } }>(

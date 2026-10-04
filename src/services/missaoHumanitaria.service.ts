@@ -1,4 +1,5 @@
 import { api, postMultipart } from './api';
+import { createFilePart } from '@/utils/multipartFile';
 
 export interface Profissao {
   id: number;
@@ -174,11 +175,11 @@ export const missaoHumanitariaService = {
 
     const ext = payload.name.split('.').pop()?.toLowerCase();
     const fallbackMime = ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
-    formData.append('arquivo', {
+    formData.append('arquivo', createFilePart({
       uri: payload.uri,
       name: payload.name,
       type: payload.mimeType ?? fallbackMime,
-    } as any);
+    }) as any);
 
     const result = await postMultipart<{ ok: boolean; data: { documentos: CandidaturaDocument[] } }>(
       '/me/missao-humanitaria/documentos',

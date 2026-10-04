@@ -1,4 +1,5 @@
 import { api, postMultipart } from './api';
+import { createFilePart } from '@/utils/multipartFile';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -193,11 +194,11 @@ export const fireService = {
     // Nome de campo precisa terminar em "[]" pro PHP montar $_FILES['fotos']
     // como array multi-arquivo -- sem isso só o último arquivo sobrevive.
     params.files.forEach((file) => {
-      formData.append('fotos[]', {
+      formData.append('fotos[]', createFilePart({
         uri: file.uri,
         name: file.name,
         type: file.mimeType ?? 'image/jpeg',
-      } as any);
+      }) as any);
     });
     formData.append('prova_lat', String(params.lat));
     formData.append('prova_lng', String(params.lng));
