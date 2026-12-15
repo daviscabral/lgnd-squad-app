@@ -2,6 +2,36 @@
 
 Mobile app for LGND Squad volunteers. Built with Expo / React Native.
 
+<p align="center">
+  <a href="https://apps.apple.com/br/app/id6762421460">
+    <img alt="Download on the App Store" src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83" height="56">
+  </a>
+  &nbsp;
+  <a href="https://play.google.com/store/apps/details?id=com.lgndsquad">
+    <img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="56">
+  </a>
+</p>
+
+## Download
+
+| Platform | Link |
+| --- | --- |
+| iOS (iPhone / iPad) | [App Store](https://apps.apple.com/br/app/id6762421460) |
+| Android | [Google Play](https://play.google.com/store/apps/details?id=com.lgndsquad) |
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01.jpg" width="150" alt="LGND Squad screenshot 1">
+  <img src="docs/screenshots/02.jpg" width="150" alt="LGND Squad screenshot 2">
+  <img src="docs/screenshots/03.jpg" width="150" alt="LGND Squad screenshot 3">
+</p>
+<p align="center">
+  <img src="docs/screenshots/04.jpg" width="150" alt="LGND Squad screenshot 4">
+  <img src="docs/screenshots/05.jpg" width="150" alt="LGND Squad screenshot 5">
+  <img src="docs/screenshots/06.jpg" width="150" alt="LGND Squad screenshot 6">
+</p>
+
 ---
 
 ## Prerequisites (macOS)
